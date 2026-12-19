@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { Notice } from "@/components/notice";
+import { TextLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 
 import { ProducerNav } from "./producer-nav";
@@ -11,7 +12,7 @@ import {
 } from "./stripe-section";
 
 export const metadata: Metadata = {
-  title: "生産者の画面",
+  title: "森びとの画面",
 };
 
 const path = "/producer";
@@ -46,7 +47,7 @@ async function ProducerHome() {
   const { producer } = await requireProducer(path);
   return (
     <>
-      <h1 className="text-2xl font-semibold">生産者の画面</h1>
+      <h1 className="font-heading text-title">森びとの画面</h1>
       <ProducerNav current={path} />
       {producer.stripeAccountId === null ? (
         <PreparingStripeAccount />
@@ -78,7 +79,7 @@ function StripeStatus({
     return null;
   }
   return (
-    <section className="mt-6 rounded border border-gray-300 p-4">
+    <Notice kind="info" className="mt-6">
       {requirementsDue && (
         <>
           <p>
@@ -111,14 +112,11 @@ function StripeStatus({
       )}
       {requirementsDue && (
         <p className="mt-4">
-          <Link
-            href="/producer/onboarding"
-            className="font-semibold text-blue-700 underline"
-          >
+          <TextLink href="/producer/onboarding" className="font-bold">
             受け取りの登録へ進む
-          </Link>
+          </TextLink>
         </p>
       )}
-    </section>
+    </Notice>
   );
 }

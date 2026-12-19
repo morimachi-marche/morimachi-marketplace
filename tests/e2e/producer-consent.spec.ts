@@ -197,7 +197,7 @@ test("会員が招待に同意すると生産者になり、Stripe のアカウ�
   await expect(page.getByText("利用規約に同意してください。")).toBeVisible();
 
   await page
-    .getByRole("checkbox", { name: "利用規約(森びと向け)に同意する" })
+    .getByRole("checkbox", { name: "利用規約(販売者向け)に同意する" })
     .check();
   await submit.click();
   await expect(page).toHaveURL(/\/producer-invitation\/done$/);
@@ -236,7 +236,7 @@ test("会員でない人は、パスワードを決め、規約に同意する�
   });
   await page.getByLabel("パスワード", { exact: true }).fill(password);
   await page
-    .getByRole("checkbox", { name: "利用規約(森びと向け)に同意する" })
+    .getByRole("checkbox", { name: "利用規約(販売者向け)に同意する" })
     .check();
   // 購入者向けの利用規約とプライバシーポリシーに同意しないと、アカウントを作らない(FR-212)。
   await submit.click();
@@ -245,7 +245,7 @@ test("会員でない人は、パスワードを決め、規約に同意する�
   await page.getByLabel("パスワード", { exact: true }).fill(password);
   await page
     .getByRole("checkbox", {
-      name: "利用規約(購入者向け)とプライバシーポリシーに同意する",
+      name: "利用規約とプライバシーポリシーに同意する",
     })
     .check();
   await submit.click();
@@ -277,13 +277,21 @@ test("期限の過ぎたリンクのページから、新しいリンクを送�
   ).toBeVisible();
 });
 
-test("ページの下に、規約へのリンクがある(SCR-013〜SCR-015)", async ({
+test("購入者の画面のページの下には、利用規約(購入者向け)だけがあり、販売者向けの規約は置かない(SCR-013〜SCR-015)", async ({
   page,
 }) => {
   await page.goto("/");
   const footer = page.getByRole("navigation", { name: "このサイトについて" });
-  await footer.getByRole("link", { name: "利用規約(森びと向け)" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "利用規約(生産者向け)" }),
+    footer.getByRole("link", { name: "利用規約(販売者向け)" }),
+  ).toHaveCount(0);
+  await footer.getByRole("link", { name: "利用規約", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "利用規約" }),
+  ).toBeVisible();
+
+  await page.goto("/producer-terms");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "利用規約(販売者向け)" }),
   ).toBeVisible();
 });

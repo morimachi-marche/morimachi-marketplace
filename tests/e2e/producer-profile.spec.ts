@@ -32,12 +32,12 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
   // 生産者の画面の枠のリンクから開ける。
   await page.goto("/producer");
   await page
-    .getByRole("navigation", { name: "生産者の画面" })
-    .getByRole("link", { name: "生産者の情報" })
+    .getByRole("navigation", { name: "森びとの画面" })
+    .getByRole("link", { name: "森びとの情報" })
     .click();
   await expect(page).toHaveURL(/\/producer\/profile$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "生産者の情報" }),
+    page.getByRole("heading", { level: 1, name: "森びとの情報" }),
   ).toBeVisible();
 
   const legalNotice = page.getByRole("region", {
@@ -144,7 +144,7 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
   ).toHaveValue("テストビル 2階");
 
   // 生産者のページの情報(FR-014)。
-  const producerPage = page.getByRole("region", { name: "生産者のページ" });
+  const producerPage = page.getByRole("region", { name: "森びとのページ" });
   await producerPage
     .getByRole("textbox", { name: "表示名(なければ空のまま)" })
     .fill("見本農園");
@@ -152,12 +152,12 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
     .getByRole("textbox", { name: "紹介文(なければ空のまま)" })
     .fill("野菜を育てています。\n漬物も出します。");
   await producerPage
-    .getByRole("button", { name: "生産者のページの情報を保存する" })
+    .getByRole("button", { name: "森びとのページの情報を保存する" })
     .click();
   await expect(page).toHaveURL(/\?result=page_saved$/);
   await expect(
     visibleMain(page).getByRole("status").filter({
-      hasText: "生産者のページの情報を保存しました。",
+      hasText: "森びとのページの情報を保存しました。",
     }),
   ).toBeVisible();
   await expect(
@@ -241,7 +241,7 @@ test("ログインしていない人は、生産者の情報の画面を開く�
   await expect(
     page.getByRole("heading", { level: 1, name: "ページが見つかりません" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "生産者の情報" })).toHaveCount(
+  await expect(page.getByRole("heading", { name: "森びとの情報" })).toHaveCount(
     0,
   );
 });

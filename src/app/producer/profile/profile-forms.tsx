@@ -2,7 +2,10 @@
 
 import { useActionState, useState } from "react";
 
-import { Field, fieldDescribedBy } from "@/components/field";
+import { buttonClass } from "@/components/button";
+import { RadioGroup } from "@/components/choice";
+import { Field, fieldDescribedBy, INPUT_CLASS } from "@/components/field";
+import { errorCountTitle, Notice } from "@/components/notice";
 import { Textarea } from "@/components/textarea";
 import { PREFECTURES } from "@/lib/japanese-address";
 import { characterLength } from "@/lib/text-length";
@@ -28,6 +31,7 @@ import { initialProfileFormState, profileErrorMessage } from "./state";
 // 発送元の都道府県(FR-028)、ヤマト運輸との掛売り契約の有無(FR-286)を、別々に保存する。
 // 入力は、状態(useState)で持つ。誤りを返したときに、入れた値を消さないためである。
 // 長さの上限は、サーバーのページから受け取る(モジュールは、サーバーだけが読み込むため)。
+// 誤りを返したときは、フォームの上に、直す項目の数を誤りの帯で示し、欄の下に直し方を示す(議事録_2026_1219)。
 
 export type ProfileFormLimits = {
   sellerNameMaxLength: number;
@@ -40,6 +44,16 @@ export type ProfileFormLimits = {
 
 // 誤りを返したが、項目ごとの誤りがないとき(データベースの決まりで断られたとき)の文。
 const FORM_ERROR = "保存できませんでした。入力を確かめてください。";
+
+const SELLER_TYPE_OPTIONS = [
+  { value: "individual", label: "個人" },
+  { value: "corporation", label: "法人" },
+] as const;
+
+const CONTRACT_OPTIONS = [
+  { value: "yes", label: "結んでいる" },
+  { value: "no", label: "結んでいない" },
+] as const;
 
 // prefilled は、入力欄の最初の値が、生産者が Stripe に登録した情報から作ったものかである(FR-282)。
 // そのときは、まだ保存も公開もしていないことを示す。
@@ -63,51 +77,34 @@ export function LegalNoticeForm({
   const update = (key: LegalNoticeField, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   const prefix = "legal-notice";
+  const prefectureError = errors.prefectureCode
+    ? profileErrorMessage(errors.prefectureCode)
+    : undefined;
 
   return (
-    <form action={formAction} className="mt-4 space-y-5" noValidate>
-      <FormError
-        show={state.status === "invalid" && Object.keys(errors).length === 0}
-      />
+    <form action={formAction} className="space-y-6" noValidate>
+      <FormErrors invalid={state.status === "invalid"} errors={errors} />
       {prefilled && (
-        <p
-          role="note"
-          className="rounded border border-gray-300 bg-gray-50 p-3 text-sm"
-        >
+        <Notice kind="info" role="note">
           Stripe
           の受け取りの登録で入れた情報を、入力欄に入れてあります。まだ保存していません。公開してよい内容かを確かめ、違うところを直してから、保存してください。
-        </p>
+        </Notice>
       )}
-      <fieldset className="space-y-2">
-        <legend className="font-medium">個人か法人か</legend>
-        {(
-          [
-            ["individual", "個人"],
-            ["corporation", "法人"],
-          ] as const
-        ).map(([value, label]) => (
-          <div key={value} className="flex items-center gap-2">
-            <input
-              id={`${prefix}-sellerType-${value}`}
-              name="sellerType"
-              type="radio"
-              value={value}
-              checked={values.sellerType === value}
-              onChange={() => update("sellerType", value)}
-              aria-describedby={
-                errors.sellerType ? `${prefix}-sellerType-error` : undefined
-              }
-              className="size-4"
-            />
-            <label htmlFor={`${prefix}-sellerType-${value}`}>{label}</label>
-          </div>
-        ))}
-        {/* 選ぶ項目のため、空のときも「入力してください」ではなく、選ぶように示す */}
-        <ErrorText
-          id={`${prefix}-sellerType-error`}
-          error={errors.sellerType && "seller_type_invalid"}
-        />
-      </fieldset>
+      <RadioGroup
+        id={`${prefix}-sellerType`}
+        name="sellerType"
+        legend="個人か法人か"
+        options={SELLER_TYPE_OPTIONS}
+        value={values.sellerType}
+        onChange={(value) => update("sellerType", value)}
+        required
+        // 選ぶ項目のため、空のときも「入力してください」ではなく、選ぶように示す
+        error={
+          errors.sellerType
+            ? profileErrorMessage("seller_type_invalid")
+            : undefined
+        }
+      />
       <TextField
         id={`${prefix}-sellerName`}
         name="sellerName"
@@ -138,42 +135,25 @@ export function LegalNoticeForm({
         hint="7桁の数字。ハイフンは、あってもなくてもかまいません。"
         autoComplete="postal-code"
         inputMode="numeric"
+        widthClass="tablet:max-w-field-postal"
         value={values.postalCode}
         error={errors.postalCode}
         onChange={(value) => update("postalCode", value)}
       />
-      <div className="space-y-1">
-        <label
-          htmlFor={`${prefix}-prefectureCode`}
-          className="block font-medium"
-        >
-          都道府県
-        </label>
-        <select
+      <Field
+        id={`${prefix}-prefectureCode`}
+        label="都道府県"
+        required
+        error={prefectureError}
+      >
+        <PrefectureSelect
           id={`${prefix}-prefectureCode`}
-          name="prefectureCode"
           autoComplete="address-level1"
-          required
           value={values.prefectureCode}
-          onChange={(event) => update("prefectureCode", event.target.value)}
-          aria-invalid={errors.prefectureCode !== undefined}
-          aria-describedby={
-            errors.prefectureCode ? `${prefix}-prefectureCode-error` : undefined
-          }
-          className="w-full rounded border border-gray-400 px-3 py-2"
-        >
-          <option value="">選んでください</option>
-          {PREFECTURES.map((name, index) => (
-            <option key={name} value={String(index + 1)}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <ErrorText
-          id={`${prefix}-prefectureCode-error`}
-          error={errors.prefectureCode}
+          error={prefectureError}
+          onChange={(value) => update("prefectureCode", value)}
         />
-      </div>
+      </Field>
       <TextField
         id={`${prefix}-addressLine`}
         name="addressLine"
@@ -203,6 +183,7 @@ export function LegalNoticeForm({
         hint="ハイフンは、あってもなくてもかまいません。"
         autoComplete="tel-national"
         inputMode="tel"
+        widthClass="tablet:max-w-field-phone"
         value={values.phone}
         error={errors.phone}
         onChange={(value) => update("phone", value)}
@@ -231,10 +212,8 @@ export function PageForm({
   const prefix = "producer-page";
 
   return (
-    <form action={formAction} className="mt-4 space-y-5" noValidate>
-      <FormError
-        show={state.status === "invalid" && Object.keys(errors).length === 0}
-      />
+    <form action={formAction} className="space-y-6" noValidate>
+      <FormErrors invalid={state.status === "invalid"} errors={errors} />
       <TextField
         id={`${prefix}-displayName`}
         name="displayName"
@@ -280,7 +259,7 @@ export function PageForm({
           })}
         />
       </Field>
-      <SubmitButton pending={pending} label="生産者のページの情報を保存する" />
+      <SubmitButton pending={pending} label="森びとのページの情報を保存する" />
     </form>
   );
 }
@@ -299,36 +278,23 @@ export function ShippingOriginForm({
       ? state.input.prefectureCode
       : initial.prefectureCode,
   );
-  const error =
-    state.status === "invalid" ? state.errors.prefectureCode : undefined;
+  const errors = state.status === "invalid" ? state.errors : {};
+  const error = errors.prefectureCode
+    ? profileErrorMessage(errors.prefectureCode)
+    : undefined;
   const id = "shipping-origin-prefectureCode";
 
   return (
-    <form action={formAction} className="mt-4 space-y-5" noValidate>
-      <FormError show={state.status === "invalid" && error === undefined} />
-      <div className="space-y-1">
-        <label htmlFor={id} className="block font-medium">
-          発送元の都道府県
-        </label>
-        <select
+    <form action={formAction} className="space-y-6" noValidate>
+      <FormErrors invalid={state.status === "invalid"} errors={errors} />
+      <Field id={id} label="発送元の都道府県" required error={error}>
+        <PrefectureSelect
           id={id}
-          name="prefectureCode"
-          required
           value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-invalid={error !== undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className="w-full rounded border border-gray-400 px-3 py-2"
-        >
-          <option value="">選んでください</option>
-          {PREFECTURES.map((name, index) => (
-            <option key={name} value={String(index + 1)}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <ErrorText id={`${id}-error`} error={error} />
-      </div>
+          error={error}
+          onChange={setValue}
+        />
+      </Field>
       <SubmitButton pending={pending} label="発送元を保存する" />
     </form>
   );
@@ -347,39 +313,25 @@ export function YamatoCreditContractForm({
   const [value, setValue] = useState(
     state.status === "invalid" ? state.input.hasContract : initial.hasContract,
   );
-  const error =
-    state.status === "invalid" ? state.errors.hasContract : undefined;
-  const prefix = "yamato-credit-contract";
+  const errors = state.status === "invalid" ? state.errors : {};
 
   return (
-    <form action={formAction} className="mt-4 space-y-5" noValidate>
-      <FormError show={state.status === "invalid" && error === undefined} />
-      <fieldset className="space-y-2">
-        <legend className="font-medium">
-          ヤマト運輸と掛売り契約を結んでいますか
-        </legend>
-        {(
-          [
-            ["yes", "結んでいる"],
-            ["no", "結んでいない"],
-          ] as const
-        ).map(([option, label]) => (
-          <div key={option} className="flex items-center gap-2">
-            <input
-              id={`${prefix}-${option}`}
-              name="hasContract"
-              type="radio"
-              value={option}
-              checked={value === option}
-              onChange={() => setValue(option)}
-              aria-describedby={error ? `${prefix}-error` : undefined}
-              className="size-4"
-            />
-            <label htmlFor={`${prefix}-${option}`}>{label}</label>
-          </div>
-        ))}
-        <ErrorText id={`${prefix}-error`} error={error} />
-      </fieldset>
+    <form action={formAction} className="space-y-6" noValidate>
+      <FormErrors invalid={state.status === "invalid"} errors={errors} />
+      <RadioGroup
+        id="yamato-credit-contract-hasContract"
+        name="hasContract"
+        legend="ヤマト運輸と掛売り契約を結んでいますか"
+        options={CONTRACT_OPTIONS}
+        value={value}
+        onChange={setValue}
+        required
+        error={
+          errors.hasContract
+            ? profileErrorMessage(errors.hasContract)
+            : undefined
+        }
+      />
       <SubmitButton pending={pending} label="掛売り契約の有無を保存する" />
     </form>
   );
@@ -394,6 +346,7 @@ function TextField({
   inputMode,
   maxLength,
   optional = false,
+  widthClass,
   value,
   error,
   onChange,
@@ -406,18 +359,21 @@ function TextField({
   inputMode?: "numeric" | "tel";
   maxLength?: number;
   optional?: boolean;
+  // 短い値の欄を、中身の長さに合わせて狭くするクラス(globals.css の「フォームの幅」)
+  widthClass?: string;
   value: string;
   error: ProfileInputError | undefined;
   onChange: (value: string) => void;
 }) {
-  const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""]
-    .filter(Boolean)
-    .join(" ");
+  const errorText = error ? profileErrorMessage(error) : undefined;
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block font-medium">
-        {label}
-      </label>
+    <Field
+      id={id}
+      label={label}
+      required={!optional}
+      hint={hint}
+      error={errorText}
+    >
       <input
         id={id}
         name={name}
@@ -429,42 +385,72 @@ function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error !== undefined}
-        aria-describedby={describedBy || undefined}
-        className="w-full rounded border border-gray-400 px-3 py-2"
+        aria-describedby={fieldDescribedBy(id, { hint, error: errorText })}
+        className={`${INPUT_CLASS} ${widthClass ?? ""}`}
       />
-      {hint && (
-        <p id={`${id}-hint`} className="text-sm text-gray-600">
-          {hint}
-        </p>
-      )}
-      <ErrorText id={`${id}-error`} error={error} />
-    </div>
+    </Field>
   );
 }
 
-function ErrorText({
+function PrefectureSelect({
   id,
+  autoComplete,
+  value,
   error,
+  onChange,
 }: {
   id: string;
-  error: ProfileInputError | undefined;
+  autoComplete?: string;
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
 }) {
-  return error ? (
-    <p id={id} className="text-sm text-red-700">
-      {profileErrorMessage(error)}
-    </p>
-  ) : null;
+  return (
+    <select
+      id={id}
+      name="prefectureCode"
+      autoComplete={autoComplete}
+      required
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      aria-invalid={error !== undefined}
+      aria-describedby={fieldDescribedBy(id, { error })}
+      className={`${INPUT_CLASS} tablet:max-w-field-prefecture`}
+    >
+      <option value="">選んでください</option>
+      {PREFECTURES.map((name, index) => (
+        <option key={name} value={String(index + 1)}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
 }
 
-function FormError({ show }: { show: boolean }) {
-  return show ? (
-    <p
-      role="alert"
-      className="rounded border border-red-300 bg-red-50 p-3 text-red-800"
-    >
-      {FORM_ERROR}
-    </p>
-  ) : null;
+// フォームの上の誤りの帯。項目ごとの誤りがあるときは、直す項目の数を示す。
+// 項目ごとの誤りがないのに断られたとき(データベースの決まりで断られたとき)は、確かめるよう示す。
+function FormErrors({
+  invalid,
+  errors,
+}: {
+  invalid: boolean;
+  errors: Partial<Record<string, ProfileInputError>>;
+}) {
+  if (!invalid) return null;
+  const kinds = Object.values(errors);
+  if (kinds.length === 0) {
+    return <Notice kind="error">{FORM_ERROR}</Notice>;
+  }
+  return (
+    <Notice
+      kind="error"
+      title={errorCountTitle(kinds.length, {
+        allMissing: kinds.every(
+          (error) => error === "required" || error === "choice_required",
+        ),
+      })}
+    />
+  );
 }
 
 function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
@@ -472,7 +458,7 @@ function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="w-full rounded bg-gray-900 px-4 py-3 font-semibold text-white disabled:opacity-50"
+      className={buttonClass({ fullWidth: true })}
     >
       {pending ? "保存しています" : label}
     </button>

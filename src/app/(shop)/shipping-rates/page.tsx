@@ -18,6 +18,7 @@ import {
   ROW_HEADER_CLASS,
   TableScroll,
 } from "@/components/table";
+import { TEXT_LINK_CLASS } from "@/components/text-link";
 
 export const metadata: Metadata = {
   title: "運賃表",
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 export default function ShippingRatesPage() {
   return (
     <main className="mx-auto w-full max-w-content flex-1 px-4 py-8">
-      <h1 className="text-2xl font-semibold">運賃表</h1>
+      <h1 className="font-heading text-title">運賃表</h1>
       {/* 管理者が取り込んだ運賃をすぐ示すため、求めのたびに読む。Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
         <ShippingRates />
@@ -49,7 +50,7 @@ async function ShippingRates() {
       </p>
 
       <section aria-labelledby="about-heading" className="mt-8">
-        <h2 id="about-heading" className="text-xl font-semibold">
+        <h2 id="about-heading" className="font-heading text-heading">
           この運賃表について
         </h2>
         <div className="mt-4 space-y-2">
@@ -57,23 +58,23 @@ async function ShippingRates() {
             ヤマト運輸の宅急便の基本料金(現金でのお支払いの額)です。額は、消費税を含む円です。
           </p>
           <p>
-            送料の決め方が「地域別」の商品の送料は、生産者の発送元の都道府県が入る地域、送り先の都道府県が入る地域、商品のサイズで、この表から決まります。クール宅急便の商品は、クール宅急便の料金を足します。
+            送料の決め方が「地域別」の商品の送料は、森びとの発送元の都道府県が入る地域、送り先の都道府県が入る地域、商品のサイズで、この表から決まります。クール宅急便の商品は、クール宅急便の料金を足します。
           </p>
           <p>送料無料と全国一律の商品の送料は、商品ページに示す額です。</p>
           <p>
-            同じ都道府県に送るときは、生産者によって、同一都道府県内運賃か通常の運賃になります。実際の送料は、商品ページと購入手続きの画面で示します。
+            同じ都道府県に送るときは、森びとによって、同一都道府県内運賃か通常の運賃になります。実際の送料は、商品ページと購入手続きの画面で示します。
           </p>
         </div>
       </section>
 
       <section aria-labelledby="regions-heading" className="mt-10">
-        <h2 id="regions-heading" className="text-xl font-semibold">
+        <h2 id="regions-heading" className="font-heading text-heading">
           地域と都道府県
         </h2>
         <dl className="mt-4 space-y-2">
           {SHIPPING_REGIONS.map((region) => (
             <div key={region}>
-              <dt className="inline font-semibold">{region}: </dt>
+              <dt className="inline font-bold">{region}: </dt>
               <dd className="inline">
                 {prefecturesOfShippingRegion(region).join("、")}
               </dd>
@@ -83,16 +84,16 @@ async function ShippingRates() {
       </section>
 
       <section aria-labelledby="rates-heading" className="mt-10">
-        <h2 id="rates-heading" className="text-xl font-semibold">
+        <h2 id="rates-heading" className="font-heading text-heading">
           宅急便の運賃
         </h2>
         <p className="mt-4">発送元の地域を選んでください。</p>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <ul className="mt-2 flex flex-wrap gap-x-4">
           {SHIPPING_REGIONS.map((region, index) => (
             <li key={region}>
               <a
                 href={`#from-${index + 1}`}
-                className="text-blue-700 underline"
+                className={`inline-flex min-h-11 items-center ${TEXT_LINK_CLASS}`}
               >
                 {region}
               </a>
@@ -108,7 +109,7 @@ async function ShippingRates() {
           >
             <h3
               id={`from-${originIndex + 1}-heading`}
-              className="text-lg font-semibold"
+              className="font-heading text-price"
             >
               {region}から送るとき
             </h3>
@@ -155,7 +156,7 @@ async function ShippingRates() {
       </section>
 
       <section aria-labelledby="cool-heading" className="mt-10">
-        <h2 id="cool-heading" className="text-xl font-semibold">
+        <h2 id="cool-heading" className="font-heading text-heading">
           クール宅急便の料金
         </h2>
         <p className="mt-4">

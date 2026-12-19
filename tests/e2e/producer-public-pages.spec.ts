@@ -30,12 +30,34 @@ test("ログインしていない人が、生産者のページと表記のペ�
     shippingPrefectureCode: 47,
   });
 
+  // 共有の機能(Web Share API)があるかは、ブラウザーと OS で変わるため、ないブラウザーとして確かめる。
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { share?: unknown }).share;
+  });
   await page.goto(`/producers/${producer.producerId}`);
   const main = page.getByRole("main");
   await expect(
     main.getByRole("heading", { level: 1, name: "テスト農園" }),
   ).toBeVisible();
   await expect(main.getByText("毎朝、収穫しています。")).toBeVisible();
+
+  // SNS で共有したときの題名とページの URL を設定する(FR-310)。
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    "テスト農園",
+  );
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+    "content",
+    new RegExp(`/producers/${producer.producerId}$`),
+  );
+  // 「シェアする」で、共有の機能が使えないブラウザーでは、X、Facebook、LINE のリンクと URL のコピーを示す(FR-308)。
+  await main.getByRole("button", { name: "シェアする" }).click();
+  for (const name of ["X でポスト", "Facebook でシェア", "LINE で送る"]) {
+    await expect(main.getByRole("link", { name })).toBeVisible();
+  }
+  await expect(
+    main.getByRole("button", { name: "URL をコピー" }),
+  ).toBeVisible();
 
   await main.getByRole("link", { name: "特定商取引法に基づく表記" }).click();
   await expect(page).toHaveURL(
@@ -95,17 +117,19 @@ test("表示名と表記をまだ入れていない生産者のページは、�
   await page.goto(`/producers/${producer.producerId}`);
   const main = page.getByRole("main");
   await expect(
-    main.getByRole("heading", { level: 1, name: "準備中の生産者" }),
+    main.getByRole("heading", { level: 1, name: "準備中の森びと" }),
   ).toBeVisible();
   await expect(
-    main.getByText("この生産者のページは、準備中です。"),
+    main.getByText("この森びとのページは、準備中です。"),
   ).toBeVisible();
+  // 準備中のページには、「シェアする」を置かない。
+  await expect(main.getByRole("button", { name: "シェアする" })).toHaveCount(0);
 
   await page.goto(`/producers/${producer.producerId}/legal-notice`);
   await expect(
     page
       .getByRole("region", { name: "販売事業者" })
-      .getByText("この生産者は、まだ表記を登録していません。", {
+      .getByText("この販売者は、まだ表記を登録していません。", {
         exact: false,
       }),
   ).toBeVisible();

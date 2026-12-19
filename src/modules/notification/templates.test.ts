@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  producerInvitationMail,
   producerStripeRequirementsMail,
   secondFactorAllRemovedMail,
   secondFactorRemovedMail,
@@ -88,5 +89,20 @@ describe("secondFactorAllRemovedMail", () => {
     expect(all.subject).not.toBe(one.subject);
     expect(one.text).toContain("1つ削除されました");
     expect(all.text).not.toContain("1つ削除されました");
+  });
+});
+
+// 森びとの招待(IF-090)の文面。メールでは、生産者を「森びと」と書き、同意する規約は法的な名前で書く(議事録_2026_1219)。
+describe("producerInvitationMail", () => {
+  it("森びと(出店する方)としての登録の案内で、同意する規約を「利用規約(販売者向け)」と書き、リンクを入れる", () => {
+    const inviteUrl = "https://example.com/producer-invitation#token";
+    const mail = producerInvitationMail("p@example.com", inviteUrl);
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toContain("森びと(出店する方)としての登録のご案内");
+    expect(mail.text).toContain("利用規約(販売者向け)に同意すると");
+    expect(mail.text).toContain(inviteUrl);
+    expect(mail.subject).not.toContain("生産者");
+    expect(mail.text).not.toContain("生産者");
   });
 });

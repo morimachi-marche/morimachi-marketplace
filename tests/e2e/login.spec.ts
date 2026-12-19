@@ -110,11 +110,11 @@ test("2段階認証が要る会員は、最初の手段を登録したあとの�
   await page.getByRole("link", { name: "サイトに戻る" }).click();
   await expect(page).toHaveURL(/\/producer$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "生産者の画面" }),
+    page.getByRole("heading", { level: 1, name: "森びとの画面" }),
   ).toBeVisible();
   // 生産者の画面から、ルーターの中で、注文の履歴へ移る。
   await page
-    .getByRole("navigation", { name: "生産者の画面" })
+    .getByRole("navigation", { name: "森びとの画面" })
     .getByRole("link", { name: "注文の履歴(購入者の画面)" })
     .click();
   await expect(page).toHaveURL(/\/account\/orders$/);

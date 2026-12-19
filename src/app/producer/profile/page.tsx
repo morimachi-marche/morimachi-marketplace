@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { FormSection } from "@/components/form-section";
 import { requireProducer } from "@/lib/current-producer";
 import {
   DISPLAY_NAME_MAX_LENGTH,
@@ -24,7 +25,7 @@ import {
 import { PROFILE_PATH, PROFILE_RESULTS } from "./state";
 
 export const metadata: Metadata = {
-  title: "生産者の情報",
+  title: "森びとの情報",
 };
 
 const limits: ProfileFormLimits = {
@@ -42,7 +43,7 @@ export default function ProducerProfilePage({
   searchParams,
 }: PageProps<"/producer/profile">) {
   return (
-    <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
+    <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
       {/* ログインの状態と生産者の役割は、求めのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components)。
           見出しも中に置き、生産者でない会員には、生産者の画面の見出しを示さない */}
       <Suspense>
@@ -107,77 +108,65 @@ async function ProducerProfile({
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">生産者の情報</h1>
+      <h1 className="font-heading text-title">森びとの情報</h1>
       <ProducerNav current={PROFILE_PATH} />
       {message && (
         <p
           role="status"
-          className="mt-6 rounded border border-gray-300 bg-gray-50 p-3"
+          className="mt-6 rounded-input border border-brand bg-brand-surface p-3"
         >
           {message}
         </p>
       )}
 
-      <section aria-labelledby="legal-notice-heading" className="mt-8">
-        <h2 id="legal-notice-heading" className="text-xl font-semibold">
-          特定商取引法に基づく表記
-        </h2>
-        <p className="mt-2 text-sm text-gray-700">
-          購入者が商品を買う前に確かめられるよう、サイトで公開されます。表記を入れるまでは、商品を出品できません。
-        </p>
-        <LegalNoticeForm
-          key={JSON.stringify(legalNoticeInitial)}
-          initial={legalNoticeInitial}
-          prefilled={prefilled}
-          limits={limits}
-        />
-      </section>
-
-      <section aria-labelledby="producer-page-heading" className="mt-10">
-        <h2 id="producer-page-heading" className="text-xl font-semibold">
-          生産者のページ
-        </h2>
-        <p className="mt-2 text-sm text-gray-700">
-          生産者(販売者)のページで公開されます。
-        </p>
-        <PageForm
-          key={JSON.stringify(pageInitial)}
-          initial={pageInitial}
-          limits={limits}
-        />
-      </section>
-
-      <section aria-labelledby="shipping-origin-heading" className="mt-10">
-        <h2 id="shipping-origin-heading" className="text-xl font-semibold">
-          発送元
-        </h2>
-        <p className="mt-2 text-sm text-gray-700">
-          ヤマト運輸の基本料金は、発送元の都道府県と、送り先の都道府県で決まります。発送元を入れるまでは、商品を出品できません。
-        </p>
-        <ShippingOriginForm
-          key={JSON.stringify(shippingOriginInitial)}
-          initial={shippingOriginInitial}
-        />
-      </section>
-
-      <section
-        aria-labelledby="yamato-credit-contract-heading"
-        className="mt-10"
-      >
-        <h2
-          id="yamato-credit-contract-heading"
-          className="text-xl font-semibold"
+      <div className="mt-8 flex flex-col gap-10">
+        <FormSection
+          id="legal-notice"
+          title="特定商取引法に基づく表記"
+          description="購入者が商品を買う前に確かめられるよう、サイトで公開されます。表記を入れるまでは、商品を出品できません。"
         >
-          ヤマト運輸との掛売り契約
-        </h2>
-        <p className="mt-2 text-sm text-gray-700">
-          送料の決め方が「地域別(ヤマト運輸の基本料金)」の商品で、発送元と同じ都道府県に送るときの送料に使います。結んでいない場合は、ヤマト運輸の同一都道府県内運賃になります(同一都道府県内運賃がない発送元を除きます)。結んでいる場合と、答えるまでは、通常の運賃になります。購入者が見るページには表示されません。
-        </p>
-        <YamatoCreditContractForm
-          key={JSON.stringify(yamatoCreditContractInitial)}
-          initial={yamatoCreditContractInitial}
-        />
-      </section>
+          <LegalNoticeForm
+            key={JSON.stringify(legalNoticeInitial)}
+            initial={legalNoticeInitial}
+            prefilled={prefilled}
+            limits={limits}
+          />
+        </FormSection>
+
+        <FormSection
+          id="producer-page"
+          title="森びとのページ"
+          description="森びとのページで公開されます。"
+        >
+          <PageForm
+            key={JSON.stringify(pageInitial)}
+            initial={pageInitial}
+            limits={limits}
+          />
+        </FormSection>
+
+        <FormSection
+          id="shipping-origin"
+          title="発送元"
+          description="ヤマト運輸の基本料金は、発送元の都道府県と、送り先の都道府県で決まります。発送元を入れるまでは、商品を出品できません。"
+        >
+          <ShippingOriginForm
+            key={JSON.stringify(shippingOriginInitial)}
+            initial={shippingOriginInitial}
+          />
+        </FormSection>
+
+        <FormSection
+          id="yamato-credit-contract"
+          title="ヤマト運輸との掛売り契約"
+          description="送料の決め方が「地域別(ヤマト運輸の基本料金)」の商品で、発送元と同じ都道府県に送るときの送料に使います。結んでいない場合は、ヤマト運輸の同一都道府県内運賃になります(同一都道府県内運賃がない発送元を除きます)。結んでいる場合と、答えるまでは、通常の運賃になります。購入者が見るページには表示されません。"
+        >
+          <YamatoCreditContractForm
+            key={JSON.stringify(yamatoCreditContractInitial)}
+            initial={yamatoCreditContractInitial}
+          />
+        </FormSection>
+      </div>
     </>
   );
 }

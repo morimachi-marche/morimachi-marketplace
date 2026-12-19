@@ -33,7 +33,7 @@ async function ProducerSettings() {
   const { producer } = await requireProducer(path);
   return (
     <>
-      <h1 className="text-2xl font-semibold">受け取りの設定</h1>
+      <h1 className="font-heading text-title">受け取りの設定</h1>
       <ProducerNav current={path} />
       {producer.stripeAccountId === null ? (
         <PreparingStripeAccount />

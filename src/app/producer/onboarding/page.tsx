@@ -35,7 +35,7 @@ async function ProducerOnboarding() {
   const { producer } = await requireProducer(path);
   return (
     <>
-      <h1 className="text-2xl font-semibold">受け取りの登録</h1>
+      <h1 className="font-heading text-title">受け取りの登録</h1>
       <ProducerNav current={path} />
       <section className="mt-6">
         <p>
@@ -43,7 +43,9 @@ async function ProducerOnboarding() {
           に、本人確認の情報と、売上を受け取る銀行口座を登録します。入力した情報は、Stripe
           に直接送られます。
         </p>
-        <h2 className="mt-4 font-semibold">登録の前に用意するもの</h2>
+        <h2 className="mt-6 font-heading text-heading">
+          登録の前に用意するもの
+        </h2>
         <ul className="mt-2 list-disc pl-6">
           <li>写真付きの身分証明書</li>
           <li>

@@ -143,7 +143,7 @@ export function ConsentForm({
                   target="_blank"
                   className="text-brand underline hover:text-brand-dark"
                 >
-                  利用規約(購入者向け)
+                  利用規約
                 </Link>
                 と
                 <Link
@@ -175,7 +175,7 @@ export function ConsentForm({
                 target="_blank"
                 className="text-brand underline hover:text-brand-dark"
               >
-                利用規約(森びと向け)
+                利用規約(販売者向け)
               </Link>
               に同意する
             </>

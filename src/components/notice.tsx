@@ -12,21 +12,24 @@ const KINDS: Record<NoticeKind, { box: string; icon: string }> = {
   info: { box: "border-info bg-info-surface", icon: "text-info" },
 };
 
+// role は、初めから画面にある補足の案内(読み上げで割り込ませない)に "note" を渡すときだけ使う。
 export function Notice({
   kind,
   title,
   children,
   className,
+  role,
 }: {
   kind: NoticeKind;
   title?: ReactNode;
   children?: ReactNode;
   className?: string;
+  role?: "note";
 }) {
   const style = KINDS[kind];
   return (
     <div
-      role={kind === "error" ? "alert" : "status"}
+      role={role ?? (kind === "error" ? "alert" : "status")}
       className={`flex items-start gap-3 rounded-input border-l-4 p-4 text-body text-text ${style.box} ${className ?? ""}`}
     >
       <NoticeIcon kind={kind} className={`mt-0.5 shrink-0 ${style.icon}`} />

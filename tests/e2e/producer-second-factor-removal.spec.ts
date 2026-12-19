@@ -41,7 +41,7 @@ async function signInAsProducer(page: Page, email: string): Promise<void> {
   await enrollFirstFactor(page, email);
   await page.goto("/producer");
   await expect(
-    page.getByRole("heading", { level: 1, name: "生産者の画面" }),
+    page.getByRole("heading", { level: 1, name: "森びとの画面" }),
   ).toBeVisible();
 }
 
@@ -81,7 +81,7 @@ test("スタッフが、生産者の2段階認証の手段の登録をすべて�
   );
   await producerPage.reload();
   await expect(
-    producerPage.getByRole("heading", { level: 1, name: "生産者の画面" }),
+    producerPage.getByRole("heading", { level: 1, name: "森びとの画面" }),
   ).toBeVisible();
 
   // 確かめのページで押すと、手段の登録をすべて消し、消した記録が、操作した管理者とともに出る(FR-234、FR-254)。

@@ -42,7 +42,7 @@ export const initialProfileFormState = { status: "idle" } as const;
 // 保存したあとに示す結果(?result=)。
 export const PROFILE_RESULTS = {
   legal_notice_saved: "特定商取引法に基づく表記を保存しました。",
-  page_saved: "生産者のページの情報を保存しました。",
+  page_saved: "森びとのページの情報を保存しました。",
   shipping_origin_saved: "発送元の都道府県を保存しました。",
   yamato_credit_contract_saved:
     "ヤマト運輸との掛売り契約の有無を保存しました。",

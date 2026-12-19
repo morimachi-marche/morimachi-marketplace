@@ -46,14 +46,22 @@ test("Stripe のアカウントがまだない生産者は、注文の履歴か�
   await page.getByRole("link", { name: "森びとの画面へ" }).click();
   await expect(page).toHaveURL(/\/producer$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "生産者の画面" }),
+    page.getByRole("heading", { level: 1, name: "森びとの画面" }),
   ).toBeVisible();
   await expect(
     visibleMain(page).getByText("売上の受け取りの登録を準備しています。"),
   ).toBeVisible();
+  // 森びとの画面のページの下には、利用規約と、利用規約(販売者向け)を置く(SCR-059)。
+  const footer = page.getByRole("navigation", { name: "このサイトについて" });
+  await expect(
+    footer.getByRole("link", { name: "利用規約", exact: true }),
+  ).toHaveAttribute("href", "/terms");
+  await expect(
+    footer.getByRole("link", { name: "利用規約(販売者向け)" }),
+  ).toHaveAttribute("href", "/producer-terms");
 
   // 枠のリンクから、受け取りの登録に移れる。用意するものの案内があり、部品の代わりに準備中と示す。
-  const nav = page.getByRole("navigation", { name: "生産者の画面" });
+  const nav = page.getByRole("navigation", { name: "森びとの画面" });
   await expect(
     nav.getByRole("link", { name: "注文の履歴(購入者の画面)" }),
   ).toBeVisible();
@@ -73,7 +81,7 @@ test("Stripe のアカウントがまだない生産者は、注文の履歴か�
   ).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "生産者の画面" })
+    .getByRole("navigation", { name: "森びとの画面" })
     .getByRole("link", { name: "受け取りの設定" })
     .click();
   await expect(page).toHaveURL(/\/producer\/settings$/);
@@ -151,21 +159,21 @@ test("生産者の画面のあいだを移ったときは、そのときの Stri
 
   await page.goto("/producer");
   await expect(
-    page.getByRole("heading", { level: 1, name: "生産者の画面" }),
+    page.getByRole("heading", { level: 1, name: "森びとの画面" }),
   ).toBeVisible();
   await expect(visibleMain(page).getByText(stopped)).toHaveCount(0);
 
   // 受け取りの登録に移り、生産者の画面へ戻るリンクが表示されるまで待つ。
   await page
-    .getByRole("navigation", { name: "生産者の画面" })
+    .getByRole("navigation", { name: "森びとの画面" })
     .getByRole("link", { name: "受け取りの登録" })
     .click();
   await expect(
     page.getByRole("heading", { level: 1, name: "受け取りの登録" }),
   ).toBeVisible();
   const backLink = page
-    .getByRole("navigation", { name: "生産者の画面" })
-    .getByRole("link", { name: "生産者の画面" });
+    .getByRole("navigation", { name: "森びとの画面" })
+    .getByRole("link", { name: "森びとの画面" });
   await expect(backLink).toBeVisible();
 
   // その間に、Stripe が支払いの受け付けを止めた(知らせの入口が状態を書いた)ことにする。
@@ -199,7 +207,7 @@ test("ログインしていない人は、生産者の画面を開くとログ�
   await expect(
     page.getByRole("heading", { level: 1, name: "ページが見つかりません" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "生産者の画面" })).toHaveCount(
+  await expect(page.getByRole("heading", { name: "森びとの画面" })).toHaveCount(
     0,
   );
   await expect(page.getByRole("link", { name: "受け取りの登録" })).toHaveCount(
@@ -275,8 +283,8 @@ test("Stripe の部品のスクリプトが読み込めないときは、部品�
   // 部品を使わないリンクは、そのまま使える。
   await expect(
     page
-      .getByRole("navigation", { name: "生産者の画面" })
-      .getByRole("link", { name: "生産者の画面" }),
+      .getByRole("navigation", { name: "森びとの画面" })
+      .getByRole("link", { name: "森びとの画面" }),
   ).toBeVisible();
 });
 
