@@ -99,3 +99,22 @@ export async function createProducerScreenSession(
     .createProducerAccountSession(producer.stripe_account_id, screen);
   return { status: "created", clientSecret };
 }
+
+// 森びとの、今のアプリケーション手数料の率(FR-015)を返す。商品の登録の画面で、受け取る額の見込みを示すために使う(FR-320)。
+// 自分の行だけを、その人のログインの状態で読む(producers_select_own。AUTH-040)。森びとでないときは null を返す。
+export async function getOwnApplicationFeePercent(
+  deps: Pick<ProducerScreenDeps, "createUserClient">,
+  member: Pick<LoggedInMember, "memberId" | "accessToken">,
+): Promise<number | null> {
+  const { data, error } = await deps
+    .createUserClient(member.accessToken)
+    .from("producers")
+    .select("application_fee_percent")
+    .eq("member_id", member.memberId)
+    .is("removed_at", null)
+    .maybeSingle();
+  if (error) {
+    throw error;
+  }
+  return data === null ? null : Number(data.application_fee_percent);
+}

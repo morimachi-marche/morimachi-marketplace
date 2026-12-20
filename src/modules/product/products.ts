@@ -32,6 +32,18 @@ export const DELIVERY_DAYS_MAX = 30;
 // 準備の日数の上限。購入者が選べる日の終わりは、注文の日の28日後である(議事録_2026_1220)。
 export const PREPARATION_DAYS_MAX = 27;
 export const REGIONAL_SIZES = [60, 80, 100, 120, 140, 160, 180, 200] as const;
+// 新しい商品の説明の欄に、初めから入れておく見出し(FR-321)。森びとが、何を書けばよいか迷わないようにするため。
+// 要らない見出しは、森びとが消せる。
+export const DESCRIPTION_TEMPLATE = [
+  "▼ どんな商品か",
+  "",
+  "▼ 量、大きさ",
+  "",
+  "▼ こだわり",
+  "",
+  "▼ 注文の前に知ってほしいこと",
+  "",
+].join("\n");
 // クール宅急便で選べるサイズの上限(FR-024)。
 export const COOL_SIZE_MAX = 120;
 

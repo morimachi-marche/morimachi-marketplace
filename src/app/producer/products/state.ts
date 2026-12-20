@@ -1,0 +1,128 @@
+import type {
+  ProductField,
+  ProductInput,
+  ProductInputError,
+  PublishProductResult,
+} from "@/modules/product";
+
+// 商品の登録と更新の画面(SCR-038)のフォームの状態。
+//   idle: まだ送っていない。
+//   invalid: 入力に誤りがある。errors に、項目ごとの誤りが入る。保存はしていない。
+//   save_failed: データベースが保存を断った(conflict、fulfillment_locked、invalid)。保存はしていない。
+//   not_published: 下書きには保存したが、公開できなかった。publish に理由が、missing に足りない商品の項目が入る。
+// input は、入れられた値である。誤りを返したときも、入れた値を入力欄に戻すために返す。
+// target は、保存した商品と、保存したあとの版の番号である。下書きに保存したあとも同じフォームで続けるため、次の送信で使う。
+export type ProductFormTarget = { productId: string; version: number } | null;
+
+export type SaveFailure = "conflict" | "fulfillment_locked" | "invalid";
+
+export type ProductFormState =
+  | { status: "idle" }
+  | {
+      status: "invalid";
+      errors: Partial<Record<ProductField, ProductInputError>>;
+      input: ProductInput;
+      target: ProductFormTarget;
+      licenseConfirmed: boolean;
+    }
+  | {
+      status: "save_failed";
+      failure: SaveFailure;
+      // 公開中の商品で、出品の条件を外す入力を保存しようとしたときの、足りない項目(FR-312)。
+      missing: ProductField[];
+      input: ProductInput;
+      target: ProductFormTarget;
+      licenseConfirmed: boolean;
+    }
+  | {
+      status: "not_published";
+      publish: Exclude<PublishProductResult, "published">;
+      missing: ProductField[];
+      input: ProductInput;
+      target: ProductFormTarget;
+      licenseConfirmed: boolean;
+    };
+
+export const initialProductFormState = { status: "idle" } as const;
+
+export const PRODUCT_NEW_PATH = "/producer/products/new";
+
+export function productEditPath(productId: string): string {
+  return `/producer/products/${productId}`;
+}
+
+export function productPublishedPath(productId: string): string {
+  return `/producer/products/${productId}/published`;
+}
+
+// 保存したあとに示す結果(?result=)。
+export const PRODUCT_RESULTS = {
+  draft_saved: "下書きに保存しました。お客さんには、まだ見えません。",
+  saved: "変更を保存しました。",
+} as const;
+
+export type ProductResult = keyof typeof PRODUCT_RESULTS;
+
+export function productErrorMessage(
+  field: ProductField,
+  error: ProductInputError,
+): string {
+  switch (error) {
+    case "required":
+      return "入力してください。";
+    case "too_long":
+      return "長すぎます。短くしてください。";
+    case "number_invalid":
+      return "半角か全角の数字で入れてください。";
+    case "out_of_range":
+      return outOfRangeMessage(field);
+    case "choice_invalid":
+      return "選び直してください。";
+    case "time_invalid":
+      return "時刻を選んでください。";
+    case "cool_size_too_large":
+      return "クール宅急便は、120 サイズまでです。";
+  }
+}
+
+// 範囲の文。範囲は、モジュールとデータベースの決まり(products の check)と同じにする。
+function outOfRangeMessage(field: ProductField): string {
+  switch (field) {
+    case "price":
+      return "50円から9,999,999円までで入れてください。";
+    case "stock":
+      return "0から99,999までで入れてください。";
+    case "maxQuantity":
+      return "1から99までで入れてください。";
+    case "flatShippingFee":
+      return "1円から99,999円までで入れてください。";
+    case "deliveryDays":
+      return "1日から30日までで入れてください。";
+    case "preparationDays":
+      return "店で受け取る商品は0日から、発送する商品は1日から、27日までで入れてください。";
+    case "cancellationFeePercent":
+      return "0%から100%までで入れてください。";
+    default:
+      return "入れられる範囲を超えています。";
+  }
+}
+
+// 公開に足りない項目を、欄の下に示す文。選ぶ項目は、選ぶように示す。
+export function missingMessage(field: ProductField): string {
+  switch (field) {
+    case "taxRate":
+    case "fulfillmentMethod":
+    case "shippingFeeType":
+    case "acceptsBuyerReturns":
+    case "regionalSize":
+    case "sameDayOrderDeadline":
+      return "公開するには、選んでください。";
+    default:
+      return "公開するには、入力してください。";
+  }
+}
+
+// 購入者が見る商品ページ(SCR-009)の URL のパス。ページは「商品の一覧と商品ページ」の作業で作る。
+export function productPagePath(productId: string): string {
+  return `/products/${productId}`;
+}
