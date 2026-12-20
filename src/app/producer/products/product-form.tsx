@@ -337,25 +337,24 @@ export function ProductForm({
           </>
         ) : null}
 
-        {isShipping || isPickup ? (
-          <TextField
-            id="product-maxQuantity"
-            name="maxQuantity"
-            label="1回の注文で買える数"
-            required
-            hint={
-              isShipping
-                ? "1つの箱で送れる数です。"
-                : "1回の注文で、お客さんが買える数です。"
-            }
-            inputMode="numeric"
-            suffix="点まで"
-            widthClass="tablet:max-w-field-postal"
-            value={values.maxQuantity}
-            error={error("maxQuantity")}
-            onChange={(value) => update("maxQuantity", value)}
-          />
-        ) : null}
+        {/* 受け渡しの方法を選ぶ前から示す。どの商品にも要る項目で、隠すと、公開に足りない項目として示せないため */}
+        <TextField
+          id="product-maxQuantity"
+          name="maxQuantity"
+          label="1回の注文で買える数"
+          required
+          hint={
+            isShipping
+              ? "1つの箱で送れる数です。"
+              : "1回の注文で、お客さんが買える数です。"
+          }
+          inputMode="numeric"
+          suffix="点まで"
+          widthClass="tablet:max-w-field-postal"
+          value={values.maxQuantity}
+          error={error("maxQuantity")}
+          onChange={(value) => update("maxQuantity", value)}
+        />
 
         {isShipping ? (
           <>
