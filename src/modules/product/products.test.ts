@@ -526,6 +526,7 @@ const ROW = {
   license_confirmed_at: "2026-12-20T06:00:00+00:00",
   published_at: "2026-12-20T06:00:00+00:00",
   updated_at: "2026-12-20T06:30:00+00:00",
+  version: 3,
 };
 
 describe("getOwnProduct と listOwnProducts", () => {
@@ -541,6 +542,7 @@ describe("getOwnProduct と listOwnProducts", () => {
       fulfillmentMethod: "pickup",
       sameDayOrderDeadline: "15:00",
       salesStopped: true,
+      version: 3,
       licenseConfirmedAt: "2026-12-20T06:00:00+00:00",
     });
   });
@@ -605,7 +607,7 @@ describe("getOwnProduct と listOwnProducts", () => {
 describe("saveProduct と copyProduct", () => {
   it("空の値は渡さず、真偽の値はいつも渡す", async () => {
     const fake = fakeUserClient({
-      data: { status: "saved", product_id: PRODUCT_ID },
+      data: { status: "saved", product_id: PRODUCT_ID, version: 1 },
       error: null,
     });
     const result = await saveProduct(fake.deps, ACCESS_TOKEN, null, {
@@ -618,32 +620,69 @@ describe("saveProduct と copyProduct", () => {
       p_order_answer_required: false,
       p_name: "りんご",
     });
-    expect(result).toEqual({ status: "saved", productId: PRODUCT_ID });
+    expect(result).toEqual({
+      status: "saved",
+      productId: PRODUCT_ID,
+      version: 1,
+    });
   });
 
-  it("直すときは、商品の id を渡す", async () => {
+  it("直すときは、商品の id と、画面を開いたときの版の番号を渡す", async () => {
     const fake = fakeUserClient({
-      data: { status: "invalid", product_id: null },
+      data: { status: "invalid", product_id: null, version: null },
       error: null,
     });
     const result = await saveProduct(
       fake.deps,
       ACCESS_TOKEN,
-      PRODUCT_ID,
+      { productId: PRODUCT_ID, version: 3 },
       EMPTY_VALUE,
     );
     expect(fake.rpc).toHaveBeenCalledWith(
       "product_save",
-      expect.objectContaining({ p_product_id: PRODUCT_ID }),
+      expect.objectContaining({
+        p_product_id: PRODUCT_ID,
+        p_expected_version: 3,
+      }),
     );
     expect(result).toEqual({ status: "invalid" });
+  });
+
+  it.each(["conflict", "fulfillment_locked"] as const)(
+    "保存の結果 %s をそのまま返す",
+    async (status) => {
+      const fake = fakeUserClient({
+        data: { status, product_id: null, version: null },
+        error: null,
+      });
+      expect(
+        await saveProduct(
+          fake.deps,
+          ACCESS_TOKEN,
+          { productId: PRODUCT_ID, version: 3 },
+          EMPTY_VALUE,
+        ),
+      ).toEqual({ status });
+    },
+  );
+
+  it("コピーは、新しい下書きの id と版の番号を返す", async () => {
+    const fake = fakeUserClient({
+      data: { status: "saved", product_id: PRODUCT_ID, version: 1 },
+      error: null,
+    });
+    expect(await copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
+      status: "saved",
+      productId: PRODUCT_ID,
+      version: 1,
+    });
   });
 
   it.each(["not_found", "not_producer"] as const)(
     "%s をそのまま返す",
     async (status) => {
       const fake = fakeUserClient({
-        data: { status, product_id: null },
+        data: { status, product_id: null, version: null },
         error: null,
       });
       expect(await copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
@@ -657,19 +696,25 @@ describe("saveProduct と copyProduct", () => {
 
   it("保存していない結果は、商品の id があっても、そのまま返す", async () => {
     const fake = fakeUserClient({
-      data: { status: "not_found", product_id: PRODUCT_ID },
+      data: { status: "not_found", product_id: PRODUCT_ID, version: 2 },
       error: null,
     });
     expect(
-      await saveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID, EMPTY_VALUE),
+      await saveProduct(
+        fake.deps,
+        ACCESS_TOKEN,
+        { productId: PRODUCT_ID, version: 1 },
+        EMPTY_VALUE,
+      ),
     ).toEqual({ status: "not_found" });
   });
 
-  it("決めていない結果は、誤りとして投げる", async () => {
-    const fake = fakeUserClient({
-      data: { status: "saved", product_id: null },
-      error: null,
-    });
+  it.each([
+    { status: "saved", product_id: null, version: 1 },
+    { status: "saved", product_id: PRODUCT_ID, version: null },
+    { status: "unknown", product_id: null, version: null },
+  ])("決めていない結果は、誤りとして投げる(%o)", async (data) => {
+    const fake = fakeUserClient({ data, error: null });
     await expect(
       saveProduct(fake.deps, ACCESS_TOKEN, null, EMPTY_VALUE),
     ).rejects.toThrow("商品の保存の結果が正しくありません");

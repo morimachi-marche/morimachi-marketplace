@@ -107,6 +107,10 @@ create table public.products (
   -- 森びとが販売を止めているか(FR-033)。
   sales_stopped boolean not null default false,
   published_at timestamptz,
+  -- 版の番号。保存と、在庫を変える処理(注文で減らす、取り消しで戻す)のたびに1つ上げる。保存の関数は、画面を開いたときの版の番号を受け取り、
+  -- 違うときは保存しない(楽観的ロック)。画面を開いている間に注文で減った在庫や、ほかのタブで直した値を、開いたときの値で上書きしないためである。
+  -- 公開と、販売の停止と再開は、保存が書き換えない列だけを変えるため、上げない。
+  version integer not null default 1,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
@@ -191,15 +195,22 @@ create policy products_select_own on public.products
 -- 入力の確かめは Next.js のアプリでも行い、ここでは表の決まり(check)で、もう一度確かめる(SYS-017)。
 
 -- 保存と、コピーの結果。status: saved(保存した)、invalid(入力が決まりに合わない。公開した商品で、公開の条件を外す入力を含む)、
--- not_found(自分の商品にない)、not_producer(ログインを終えた、役割が外れていない森びとでない)。product_id は、saved のときの商品の id である。
+-- conflict(画面を開いたあとに、商品が変わった)、fulfillment_locked(公開した商品の受け渡しの方法を変えようとした)、
+-- not_found(自分の商品にない)、not_producer(ログインを終えた、役割が外れていない森びとでない)。
+-- product_id と version は、saved のときの商品の id と、保存したあとの版の番号である。
 create type public.product_save_result as (
   status text,
-  product_id uuid
+  product_id uuid,
+  version integer
 );
 
 -- 商品を保存する。p_product_id が空のときは、新しい下書きを作る。空でないときは、その商品を、渡した値で置き換える(渡さない値と空の値は、空にする)。
 -- 下書きでは多くの項目が空のため、空でよい引数は、既定の値を空にする(値がないときは渡さない。送り先の住所の建物名と同じ形)。
 -- 下書きは、必須の項目が空でも保存できる。公開した商品は、公開の条件を満たす値でだけ保存できる(products_published_check)。
+-- 直すときは、画面を開いたときの版の番号(p_expected_version)を渡す。違うときは conflict を返し、保存しない。
+-- 公開した商品は、受け渡しの方法を変えられない(fulfillment_locked)。変えるときは、コピーして別の商品にする(FR-312、FR-313)。
+-- 受け渡しの方法が変わると、送料、キャンセル料、日の選び方が変わり、別の商品と同じになるためである。公開の条件のうち森びとの項目
+-- (発送元の都道府県)を、公開の関数の1か所で確かめるだけで守れるためでもある。
 -- 停止されている森びとも、すでにある商品を直せる(FR-018)。
 create function public.product_save(
   p_no_hokkaido_okinawa boolean,
@@ -207,6 +218,8 @@ create function public.product_save(
   p_order_answer_required boolean,
   -- 空のときは、新しい下書きを作る。
   p_product_id uuid default null,
+  -- 直すときに要る。画面を開いたときの版の番号。
+  p_expected_version integer default null,
   p_name text default null,
   p_description text default null,
   p_price integer default null,
@@ -235,13 +248,16 @@ as $$
 declare
   v_producer_id uuid := private.producer_current_producer_id();
   v_product_id uuid;
+  v_version integer;
+  v_status text;
+  v_fulfillment_method text;
 begin
   if v_producer_id is null then
-    return row('not_producer', null)::public.product_save_result;
+    return row('not_producer', null, null)::public.product_save_result;
   end if;
   -- 真偽の値を空で渡されたときは、決まりに合わない入力とする(表の列は空を持てないため)。
   if p_no_hokkaido_okinawa is null or p_accepts_delivery_date is null or p_order_answer_required is null then
-    return row('invalid', null)::public.product_save_result;
+    return row('invalid', null, null)::public.product_save_result;
   end if;
 
   begin
@@ -259,8 +275,22 @@ begin
         p_same_day_order_deadline, p_pickup_place, p_cancellation_fee_percent, p_accepts_buyer_returns,
         p_order_question, p_order_answer_required
       )
-      returning id into v_product_id;
+      returning id, version into v_product_id, v_version;
     else
+      select status, fulfillment_method, version into v_status, v_fulfillment_method, v_version
+      from public.products
+      where id = p_product_id
+        and producer_id = v_producer_id
+      for update;
+      if not found then
+        return row('not_found', null, null)::public.product_save_result;
+      end if;
+      if p_expected_version is distinct from v_version then
+        return row('conflict', null, null)::public.product_save_result;
+      end if;
+      if v_status = 'published' and p_fulfillment_method is distinct from v_fulfillment_method then
+        return row('fulfillment_locked', null, null)::public.product_save_result;
+      end if;
       update public.products
       set name = p_name,
           description = p_description,
@@ -284,24 +314,22 @@ begin
           accepts_buyer_returns = p_accepts_buyer_returns,
           order_question = p_order_question,
           order_answer_required = p_order_answer_required,
+          version = version + 1,
           updated_at = now()
       where id = p_product_id
-        and producer_id = v_producer_id
-      returning id into v_product_id;
-      if v_product_id is null then
-        return row('not_found', null)::public.product_save_result;
-      end if;
+      returning version into v_version;
+      v_product_id := p_product_id;
     end if;
   exception
     when check_violation then
-      return row('invalid', null)::public.product_save_result;
+      return row('invalid', null, null)::public.product_save_result;
   end;
-  return row('saved', v_product_id)::public.product_save_result;
+  return row('saved', v_product_id, v_version)::public.product_save_result;
 end;
 $$;
 
 grant execute on function public.product_save(
-  boolean, boolean, boolean, uuid, text, text, integer, integer, text, text, smallint, text, text, integer, smallint,
+  boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint,
   boolean, smallint, smallint, time, text, smallint, boolean, text
 ) to authenticated;
 
@@ -421,9 +449,10 @@ as $$
 declare
   v_producer_id uuid := private.producer_current_producer_id();
   v_product_id uuid;
+  v_version integer;
 begin
   if v_producer_id is null then
-    return row('not_producer', null)::public.product_save_result;
+    return row('not_producer', null, null)::public.product_save_result;
   end if;
   insert into public.products (
     producer_id, name, description, price, stock, labeling, tax_rate, max_quantity, fulfillment_method,
@@ -439,11 +468,11 @@ begin
   from public.products
   where id = p_product_id
     and producer_id = v_producer_id
-  returning id into v_product_id;
+  returning id, version into v_product_id, v_version;
   if v_product_id is null then
-    return row('not_found', null)::public.product_save_result;
+    return row('not_found', null, null)::public.product_save_result;
   end if;
-  return row('saved', v_product_id)::public.product_save_result;
+  return row('saved', v_product_id, v_version)::public.product_save_result;
 end;
 $$;
 

@@ -21,6 +21,7 @@ export type {
   ProductValue,
   PublishProductResult,
   SaveProductResult,
+  SaveProductTarget,
   SetSalesStoppedResult,
   ShippingFeeType,
   TaxRate,
@@ -53,18 +54,13 @@ export function getOwnProduct(accessToken: string, productId: string) {
   return products.getOwnProduct({ createUserClient }, accessToken, productId);
 }
 
-// 商品を保存する。productId が null のときは、新しい下書きを作る。
+// 商品を保存する。target が null のときは、新しい下書きを作る。直すときは、画面を開いたときの版の番号を渡す。
 export function saveProduct(
   accessToken: string,
-  productId: string | null,
+  target: products.SaveProductTarget,
   value: products.ProductValue,
 ) {
-  return products.saveProduct(
-    { createUserClient },
-    accessToken,
-    productId,
-    value,
-  );
+  return products.saveProduct({ createUserClient }, accessToken, target, value);
 }
 
 // 下書きを公開する(出品。FR-036、TRN-046)。

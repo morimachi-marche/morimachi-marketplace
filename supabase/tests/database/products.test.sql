@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(73);
+select plan(85);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -23,7 +23,7 @@ select ok(
   '商品の書き込みの関数は、authenticated だけが呼べる'
 )
 from unnest(array[
-  'public.product_save(boolean, boolean, boolean, uuid, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text)',
+  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text)',
   'public.product_publish(uuid, boolean)',
   'public.product_set_sales_stopped(uuid, boolean)',
   'public.product_copy(uuid)'
@@ -97,7 +97,8 @@ insert into public.login_sessions (session_id, auth_user_id, second_factor_verif
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000003';
 
 -- 保存の関数を、項目の名前で呼ぶための道具。p に入っていない項目は空(真偽の値は false)で渡す。
-create function pg_temp.save(p_id uuid, p jsonb)
+-- 版の番号を渡さないときは、今の版の番号を渡す(画面を開いた直後に保存したときと同じ)。
+create function pg_temp.save(p_id uuid, p jsonb, p_version integer default null)
 returns public.product_save_result
 language sql
 as $$
@@ -106,6 +107,7 @@ as $$
     p_accepts_delivery_date => coalesce((p ->> 'accepts_delivery_date')::boolean, false),
     p_order_answer_required => coalesce((p ->> 'order_answer_required')::boolean, false),
     p_product_id => p_id,
+    p_expected_version => coalesce(p_version, (select version from public.products where id = p_id)),
     p_name => p ->> 'name', p_description => p ->> 'description', p_price => (p ->> 'price')::integer,
     p_stock => (p ->> 'stock')::integer, p_labeling => p ->> 'labeling', p_tax_rate => p ->> 'tax_rate',
     p_max_quantity => (p ->> 'max_quantity')::smallint, p_fulfillment_method => p ->> 'fulfillment_method',
@@ -117,7 +119,7 @@ as $$
     p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question'
   );
 $$;
-grant execute on function pg_temp.save(uuid, jsonb) to anon, authenticated;
+grant execute on function pg_temp.save(uuid, jsonb, integer) to anon, authenticated;
 
 -- 公開の条件を満たす、発送する商品と、店で受け取る商品の値。
 create function pg_temp.shipping() returns jsonb language sql as $$
@@ -254,6 +256,15 @@ grant select, insert on ids to authenticated;
 
 insert into ids select 'empty', (pg_temp.save(null, '{}')).product_id;
 select isnt((select id from ids where name = 'empty'), null, '下書きは、項目がすべて空でも保存できる');
+select is((select version from public.products where id = (select id from ids where name = 'empty')), 1,
+  '新しい下書きの版の番号は、1である');
+select is((pg_temp.save((select id from ids where name = 'empty'), '{"fulfillment_method": "shipping"}')).status,
+  'saved', '下書きは、受け渡しの方法を選んで保存できる');
+select is(
+  (pg_temp.save((select id from ids where name = 'empty'),
+    '{"fulfillment_method": "pickup", "accepts_delivery_date": true}')).status,
+  'saved', '下書きは、受け渡しの方法を変えられる(変えられないのは、公開した商品だけ)'
+);
 select is((select status from public.products where id = (select id from ids where name = 'empty')), 'draft',
   '保存した商品は、下書きである');
 select is((pg_temp.save(null, '{"price": 10}')).status, 'invalid', '決まりに合わない値は、下書きでも保存しない');
@@ -286,6 +297,14 @@ select is((pg_temp.save((select id from ids where name = 'pick'), pg_temp.pickup
   '下書きを直して保存できる');
 select is(public.product_publish((select id from ids where name = 'pick'), true), 'published',
   '発送元の都道府県がない森びとも、店で受け取る商品は公開できる');
+select is((select version from public.products where id = (select id from ids where name = 'pick')), 2,
+  '公開しても、版の番号は変わらない(保存で1から2になったまま)');
+select is(
+  (pg_temp.save((select id from ids where name = 'pick'), pg_temp.shipping())).status, 'fulfillment_locked',
+  '公開した商品は、受け渡しの方法を変えられない(発送元の都道府県のない発送する商品を公開させない)'
+);
+select is((select fulfillment_method from public.products where id = (select id from ids where name = 'pick')),
+  'pickup', '受け渡しの方法を変えられなかった商品は、前のまま');
 select ok(
   (select status = 'published' and license_confirmed_at is not null and published_at is not null
    from public.products where id = (select id from ids where name = 'pick')),
@@ -334,11 +353,33 @@ select is((select sales_stopped from public.products where id = (select id from 
   '販売を止めた商品は、販売停止中になる');
 select is(public.product_set_sales_stopped((select id from ids where name = 'ship'), false), 'saved',
   '販売を再開できる');
+select is((select version from public.products where id = (select id from ids where name = 'ship')), 3,
+  '販売の停止と再開では、版の番号は変わらない(保存した2回で3になったまま)');
+
+-- 版の番号(楽観的ロック)。画面を開いたあとに変わった商品は、保存しない。
+select is(
+  (pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping() || '{"stock": 1}', 2)).status,
+  'conflict', '画面を開いたときの版の番号が今と違うときは、保存しない'
+);
+select is((select stock from public.products where id = (select id from ids where name = 'ship')), 10,
+  '保存しなかったときは、在庫の数を、開いたときの値で上書きしない');
+select is(
+  (public.product_save(p_no_hokkaido_okinawa => false, p_accepts_delivery_date => false,
+    p_order_answer_required => false, p_product_id => (select id from ids where name = 'ship'))).status,
+  'conflict', '直すときに版の番号を渡さないと、保存しない'
+);
+select row_eq(
+  $$select (s).status, (s).version from (select pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping()) s) x$$,
+  row('saved'::text, 4),
+  '今の版の番号で保存すると、版の番号を1つ上げて返す'
+);
 select is((select sales_stopped from public.products where id = (select id from ids where name = 'ship')), false,
   '再開した商品は、販売停止中でなくなる');
 
 -- コピー。
 insert into ids select 'copy', (public.product_copy((select id from ids where name = 'pick'))).product_id;
+select is((select version from public.products where id = (select id from ids where name = 'copy')), 1,
+  'コピーの版の番号は、1から始まる');
 select row_eq(
   $$select status, name, price, pickup_place, preparation_days, same_day_order_deadline, cancellation_fee_percent,
            order_answer_required, license_confirmed_at, published_at, sales_stopped

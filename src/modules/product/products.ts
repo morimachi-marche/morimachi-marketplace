@@ -80,6 +80,8 @@ export type Product = ProductValue & {
   licenseConfirmedAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  // 版の番号。直すときに保存の関数へ渡し、画面を開いたあとに変わっていないかを確かめる(楽観的ロック)。
+  version: number;
 };
 
 // 画面の入力。どの項目も、フォームの文字のまま受け取る。チェックボックスは、チェックがあると "on" になる。
@@ -305,18 +307,30 @@ export function missingForPublish(value: ProductValue): ProductField[] {
 }
 
 // 保存とコピーの結果。データベースの関数の返す値と同じである。
-//   saved: 保存した(productId は、その商品の id)。
+//   saved: 保存した(productId は、その商品の id。version は、保存したあとの版の番号)。
 //   invalid: データベースの決まりに合わなかった(公開した商品で、公開の条件を外す入力を含む)。
+//   conflict: 画面を開いたあとに、商品が変わった(注文で在庫が減った、ほかのタブで直したなど)。開き直してもらう。
+//   fulfillment_locked: 公開した商品の受け渡しの方法を変えようとした。変えるときは、コピーして別の商品にする。
 //   not_found: 自分の商品にない。
 //   not_producer: ログインを終えた、役割が外れていない森びとでない。
 export type SaveProductResult =
-  | { status: "saved"; productId: string }
-  | { status: "invalid" | "not_found" | "not_producer" };
+  | { status: "saved"; productId: string; version: number }
+  | {
+      status:
+        | "invalid"
+        | "conflict"
+        | "fulfillment_locked"
+        | "not_found"
+        | "not_producer";
+    };
+
+// 直す商品と、画面を開いたときの版の番号。新しい下書きを作るときは null にする。
+export type SaveProductTarget = { productId: string; version: number } | null;
 
 export async function saveProduct(
   deps: ProductDeps,
   accessToken: string,
-  productId: string | null,
+  target: SaveProductTarget,
   value: ProductValue,
 ): Promise<SaveProductResult> {
   const { data, error } = await deps
@@ -327,7 +341,8 @@ export async function saveProduct(
       p_order_answer_required: value.orderAnswerRequired,
       // 空の値は渡さず、データベースで空にする。
       ...present({
-        p_product_id: productId,
+        p_product_id: target?.productId ?? null,
+        p_expected_version: target?.version ?? null,
         p_name: value.name,
         p_description: value.description,
         p_price: value.price,
@@ -373,12 +388,23 @@ export async function copyProduct(
 function toSaveProductResult(data: {
   status: string | null;
   product_id: string | null;
+  version: number | null;
 }): SaveProductResult {
-  if (data.status === "saved" && data.product_id !== null) {
-    return { status: "saved", productId: data.product_id };
+  if (
+    data.status === "saved" &&
+    data.product_id !== null &&
+    data.version !== null
+  ) {
+    return {
+      status: "saved",
+      productId: data.product_id,
+      version: data.version,
+    };
   }
   if (
     data.status === "invalid" ||
+    data.status === "conflict" ||
+    data.status === "fulfillment_locked" ||
     data.status === "not_found" ||
     data.status === "not_producer"
   ) {
@@ -454,7 +480,7 @@ export async function setProductSalesStopped(
 }
 
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at, updated_at";
+  "id, status, name, description, price, stock, labeling, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at, updated_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -486,6 +512,7 @@ type ProductRow = Pick<
   | "license_confirmed_at"
   | "published_at"
   | "updated_at"
+  | "version"
 >;
 
 // 森びとの商品を、新しく直したものから並べて読む(商品の一覧。SCR-037)。行ごとの決まりで、自分の商品だけが返る。
@@ -564,6 +591,7 @@ function toProduct(row: ProductRow): Product {
     licenseConfirmedAt: row.license_confirmed_at,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    version: row.version,
   };
 }
 
