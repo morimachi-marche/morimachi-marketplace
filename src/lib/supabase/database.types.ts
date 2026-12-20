@@ -219,6 +219,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"products": {
+                  Row: {
+                    "accepts_buyer_returns": boolean | null,"accepts_delivery_date": boolean,"cancellation_fee_percent": number | null,"created_at": string,"delivery_days": number | null,"description": string | null,"flat_shipping_fee": number | null,"fulfillment_method": string | null,"id": string,"labeling": string | null,"license_confirmed_at": string | null,"max_quantity": number | null,"name": string | null,"no_hokkaido_okinawa": boolean,"order_answer_required": boolean,"order_question": string | null,"pickup_place": string | null,"preparation_days": number | null,"price": number | null,"producer_id": string,"published_at": string | null,"regional_cool": boolean | null,"regional_size": number | null,"sales_stopped": boolean,"same_day_order_deadline": string | null,"shipping_fee_type": string | null,"status": string,"stock": number | null,"tax_rate": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepts_buyer_returns"?: boolean | null,"accepts_delivery_date"?: boolean,"cancellation_fee_percent"?: number | null,"created_at"?: string,"delivery_days"?: number | null,"description"?: string | null,"flat_shipping_fee"?: number | null,"fulfillment_method"?: string | null,"id"?: string,"labeling"?: string | null,"license_confirmed_at"?: string | null,"max_quantity"?: number | null,"name"?: string | null,"no_hokkaido_okinawa"?: boolean,"order_answer_required"?: boolean,"order_question"?: string | null,"pickup_place"?: string | null,"preparation_days"?: number | null,"price"?: number | null,"producer_id": string,"published_at"?: string | null,"regional_cool"?: boolean | null,"regional_size"?: number | null,"sales_stopped"?: boolean,"same_day_order_deadline"?: string | null,"shipping_fee_type"?: string | null,"status"?: string,"stock"?: number | null,"tax_rate"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "accepts_buyer_returns"?: boolean | null,"accepts_delivery_date"?: boolean,"cancellation_fee_percent"?: number | null,"created_at"?: string,"delivery_days"?: number | null,"description"?: string | null,"flat_shipping_fee"?: number | null,"fulfillment_method"?: string | null,"id"?: string,"labeling"?: string | null,"license_confirmed_at"?: string | null,"max_quantity"?: number | null,"name"?: string | null,"no_hokkaido_okinawa"?: boolean,"order_answer_required"?: boolean,"order_question"?: string | null,"pickup_place"?: string | null,"preparation_days"?: number | null,"price"?: number | null,"producer_id"?: string,"published_at"?: string | null,"regional_cool"?: boolean | null,"regional_size"?: number | null,"sales_stopped"?: boolean,"same_day_order_deadline"?: string | null,"shipping_fee_type"?: string | null,"status"?: string,"stock"?: number | null,"tax_rate"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "products_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"second_factor_removals": {
                   Row: {
                     "id": string,"removed_admin_id": string | null,"removed_at": string,"removed_by_admin_id": string,"removed_member_id": string | null
@@ -703,8 +723,30 @@ isOneToOne: true
 "producer_sync_stripe_account":
 { Args: { "p_deadline"?: string,"p_expected_version": number,"p_notification_id": string,"p_payments_enabled": boolean,"p_payouts_enabled"?: boolean,"p_producer_id": string,"p_requirements_due": boolean }; Returns: string
                            },
+"product_copy":
+{ Args: { "p_product_id": string }; Returns: Database["public"]['CompositeTypes']["product_save_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "product_save_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "product_import_shipping_rate_table":
 { Args: { "p_auth_user_id": string,"p_checked_on": string,"p_cool_fees": Json,"p_intra_prefecture_rates": Json,"p_rates": Json,"p_session_id": string }; Returns: string
+                           },
+"product_publish":
+{ Args: { "p_license_confirmed": boolean,"p_product_id": string }; Returns: string
+                           },
+"product_save":
+{ Args: { "p_accepts_buyer_returns"?: boolean,"p_accepts_delivery_date": boolean,"p_cancellation_fee_percent"?: number,"p_delivery_days"?: number,"p_description"?: string,"p_flat_shipping_fee"?: number,"p_fulfillment_method"?: string,"p_labeling"?: string,"p_max_quantity"?: number,"p_name"?: string,"p_no_hokkaido_okinawa": boolean,"p_order_answer_required": boolean,"p_order_question"?: string,"p_pickup_place"?: string,"p_preparation_days"?: number,"p_price"?: number,"p_product_id"?: string,"p_regional_cool"?: boolean,"p_regional_size"?: number,"p_same_day_order_deadline"?: string,"p_shipping_fee_type"?: string,"p_stock"?: number,"p_tax_rate"?: string }; Returns: Database["public"]['CompositeTypes']["product_save_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "product_save_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"product_set_sales_stopped":
+{ Args: { "p_product_id": string,"p_stopped": boolean }; Returns: string
                            },
 "product_shipping_rate_table":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -732,6 +774,8 @@ isOneToOne: true
                         "status": string | null,"address_id": string | null
                       },"producer_invitation_link_check": {
                         "status": string | null,"email": string | null,"has_member": boolean | null
+                      },"product_save_result": {
+                        "status": string | null,"product_id": string | null
                       }
           }
         }

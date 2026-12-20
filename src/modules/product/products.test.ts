@@ -1,0 +1,778 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+import { createProducer } from "../../../tests/support/producer-fixtures";
+import {
+  createTestAnonClient,
+  createTestSupabase,
+} from "../../../tests/support/supabase";
+import {
+  copyProduct,
+  getOwnProduct,
+  listOwnProducts,
+  missingForPublish,
+  type ProductDeps,
+  type ProductInput,
+  type ProductValue,
+  publishProduct,
+  saveProduct,
+  setProductSalesStopped,
+  validateProductInput,
+} from "./products";
+
+// 商品(Issue #398。ENT-009)。
+// 入力の確かめと、データベースの結果を画面に返す結果へ分ける処理は、データベースを置き換えて確かめる。
+// データベースの行ごとの決まりと書き込みの関数が、実際にその結果を返すこと(森びとが自分の商品だけを読み書きできること、
+// 合わない値を持てないこと、出品の条件を満たさない商品を公開できないこと)は、pgTAP のテスト
+// (supabase/tests/database/products.test.sql)で確かめている。
+// ログインしていない人が商品の表と書き込みの関数を使えないことと、private のスキーマの関数を呼べないことは、ローカルの Supabase で確かめる。
+
+const ACCESS_TOKEN = "access-token";
+const PRODUCT_ID = "40000000-0000-4000-8000-000000000001";
+
+const EMPTY_INPUT: ProductInput = {
+  name: "",
+  description: "",
+  price: "",
+  stock: "",
+  labeling: "",
+  taxRate: "",
+  maxQuantity: "",
+  fulfillmentMethod: "",
+  shippingFeeType: "",
+  flatShippingFee: "",
+  regionalSize: "",
+  regionalCool: "",
+  noHokkaidoOkinawa: "",
+  deliveryDays: "",
+  acceptsDeliveryDate: "",
+  preparationDays: "",
+  sameDayOrderDeadline: "",
+  pickupPlace: "",
+  cancellationFeePercent: "",
+  acceptsBuyerReturns: "",
+  orderQuestion: "",
+  orderAnswerRequired: "",
+};
+
+const EMPTY_VALUE: ProductValue = {
+  name: null,
+  description: null,
+  price: null,
+  stock: null,
+  labeling: null,
+  taxRate: null,
+  maxQuantity: null,
+  fulfillmentMethod: null,
+  shippingFeeType: null,
+  flatShippingFee: null,
+  regionalSize: null,
+  regionalCool: null,
+  noHokkaidoOkinawa: false,
+  deliveryDays: null,
+  acceptsDeliveryDate: false,
+  preparationDays: null,
+  sameDayOrderDeadline: null,
+  pickupPlace: null,
+  cancellationFeePercent: null,
+  acceptsBuyerReturns: null,
+  orderQuestion: null,
+  orderAnswerRequired: false,
+};
+
+const SHIPPING_INPUT: ProductInput = {
+  ...EMPTY_INPUT,
+  name: " りんご 5kg ",
+  description: "\n朝どりのりんごです。\n",
+  price: "３,０００",
+  stock: "10",
+  taxRate: "reduced",
+  maxQuantity: "2",
+  fulfillmentMethod: "shipping",
+  shippingFeeType: "flat",
+  flatShippingFee: "800",
+  deliveryDays: "3",
+  acceptsBuyerReturns: "no",
+};
+
+const PICKUP_INPUT: ProductInput = {
+  ...EMPTY_INPUT,
+  name: "おにぎりの詰め合わせ",
+  description: "注文を受けてから握ります。",
+  price: "300",
+  stock: "20",
+  taxRate: "reduced",
+  maxQuantity: "10",
+  fulfillmentMethod: "pickup",
+  preparationDays: "0",
+  sameDayOrderDeadline: "15:00",
+  pickupPlace: "森町森1-1 おにぎり屋",
+  cancellationFeePercent: "20",
+  acceptsBuyerReturns: "no",
+  orderQuestion: "種類と数を書いてください",
+  orderAnswerRequired: "on",
+};
+
+describe("validateProductInput", () => {
+  it("下書きは、項目がすべて空でも保存できる", () => {
+    expect(validateProductInput(EMPTY_INPUT)).toEqual({
+      ok: true,
+      value: EMPTY_VALUE,
+    });
+  });
+
+  it("発送する商品を、前後の空白を外し、全角の数字とカンマを直した形にする", () => {
+    expect(validateProductInput(SHIPPING_INPUT)).toEqual({
+      ok: true,
+      value: {
+        ...EMPTY_VALUE,
+        name: "りんご 5kg",
+        description: "朝どりのりんごです。",
+        price: 3000,
+        stock: 10,
+        taxRate: "reduced",
+        maxQuantity: 2,
+        fulfillmentMethod: "shipping",
+        shippingFeeType: "flat",
+        flatShippingFee: 800,
+        deliveryDays: 3,
+        acceptsBuyerReturns: false,
+      },
+    });
+  });
+
+  it("店で受け取る商品は、日時の指定を必ず受け、準備の日数は0日にできる", () => {
+    const result = validateProductInput(PICKUP_INPUT);
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        ...EMPTY_VALUE,
+        name: "おにぎりの詰め合わせ",
+        description: "注文を受けてから握ります。",
+        price: 300,
+        stock: 20,
+        taxRate: "reduced",
+        maxQuantity: 10,
+        fulfillmentMethod: "pickup",
+        acceptsDeliveryDate: true,
+        preparationDays: 0,
+        sameDayOrderDeadline: "15:00",
+        pickupPlace: "森町森1-1 おにぎり屋",
+        cancellationFeePercent: 20,
+        acceptsBuyerReturns: false,
+        orderQuestion: "種類と数を書いてください",
+        orderAnswerRequired: true,
+      },
+    });
+  });
+
+  it("店で受け取る商品では、送料と引渡時期の入力を捨てる", () => {
+    const result = validateProductInput({
+      ...PICKUP_INPUT,
+      shippingFeeType: "flat",
+      flatShippingFee: "800",
+      noHokkaidoOkinawa: "on",
+      deliveryDays: "3",
+    });
+    expect(result.ok && result.value).toMatchObject({
+      shippingFeeType: null,
+      flatShippingFee: null,
+      noHokkaidoOkinawa: false,
+      deliveryDays: null,
+    });
+  });
+
+  it("発送する商品では、受け取る場所とキャンセル料の率の入力を捨てる", () => {
+    const result = validateProductInput({
+      ...SHIPPING_INPUT,
+      pickupPlace: "森町",
+      cancellationFeePercent: "20",
+    });
+    expect(result.ok && result.value).toMatchObject({
+      pickupPlace: null,
+      cancellationFeePercent: null,
+    });
+  });
+
+  it("送料の決め方に合わない入力を捨てる", () => {
+    const free = validateProductInput({
+      ...SHIPPING_INPUT,
+      shippingFeeType: "free",
+      regionalSize: "60",
+      regionalCool: "on",
+    });
+    expect(free.ok && free.value).toMatchObject({
+      flatShippingFee: null,
+      regionalSize: null,
+      regionalCool: null,
+    });
+    const regional = validateProductInput({
+      ...SHIPPING_INPUT,
+      shippingFeeType: "regional",
+      regionalSize: "120",
+      regionalCool: "on",
+      noHokkaidoOkinawa: "on",
+    });
+    expect(regional.ok && regional.value).toMatchObject({
+      flatShippingFee: null,
+      regionalSize: 120,
+      regionalCool: true,
+      noHokkaidoOkinawa: false,
+    });
+  });
+
+  it("日時の指定を受けない発送する商品では、準備の日数と締め切りの時刻の入力を捨てる", () => {
+    const result = validateProductInput({
+      ...SHIPPING_INPUT,
+      preparationDays: "3",
+      sameDayOrderDeadline: "15:00",
+    });
+    expect(result.ok && result.value).toMatchObject({
+      acceptsDeliveryDate: false,
+      preparationDays: null,
+      sameDayOrderDeadline: null,
+    });
+  });
+
+  it("準備の日数が0日でないときは、締め切りの時刻の入力を捨てる", () => {
+    const result = validateProductInput({
+      ...PICKUP_INPUT,
+      preparationDays: "1",
+    });
+    expect(result.ok && result.value.sameDayOrderDeadline).toBeNull();
+  });
+
+  it("質問がないときは、答えを必須にしない", () => {
+    const result = validateProductInput({
+      ...EMPTY_INPUT,
+      orderAnswerRequired: "on",
+    });
+    expect(result.ok && result.value.orderAnswerRequired).toBe(false);
+  });
+
+  it("「北海道と沖縄には送らない」は、送料無料と全国一律の商品で残す", () => {
+    for (const shippingFeeType of ["free", "flat"]) {
+      const result = validateProductInput({
+        ...SHIPPING_INPUT,
+        shippingFeeType,
+        noHokkaidoOkinawa: "on",
+      });
+      expect(result.ok && result.value.noHokkaidoOkinawa).toBe(true);
+    }
+  });
+
+  it("購入者の都合の返品を受けるときは true にする", () => {
+    const result = validateProductInput({
+      ...SHIPPING_INPUT,
+      acceptsBuyerReturns: "yes",
+    });
+    expect(result.ok && result.value.acceptsBuyerReturns).toBe(true);
+  });
+
+  it("文の前後の空白と改行をすべて外し、数字と時刻の前後の空白も外す", () => {
+    const result = validateProductInput({
+      ...PICKUP_INPUT,
+      name: "  \n おにぎり \n\n",
+      stock: " 20 ",
+      sameDayOrderDeadline: " 15:00 ",
+    });
+    expect(result.ok && result.value).toMatchObject({
+      name: "おにぎり",
+      stock: 20,
+      sameDayOrderDeadline: "15:00",
+    });
+  });
+
+  it("締め切りの時刻が空のときは、空のまま保存する(下書き)", () => {
+    const result = validateProductInput({
+      ...PICKUP_INPUT,
+      sameDayOrderDeadline: "",
+    });
+    expect(result.ok && result.value.sameDayOrderDeadline).toBeNull();
+  });
+
+  it("範囲の上限ちょうどの値は、受け付ける", () => {
+    const result = validateProductInput({
+      ...SHIPPING_INPUT,
+      price: "9999999",
+      stock: "99999",
+      maxQuantity: "99",
+      flatShippingFee: "99999",
+      deliveryDays: "30",
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("通常の宅急便では、140以上のサイズを選べる", () => {
+    const result = validateProductInput({
+      ...SHIPPING_INPUT,
+      shippingFeeType: "regional",
+      regionalSize: "200",
+    });
+    expect(result.ok && result.value).toMatchObject({
+      regionalSize: 200,
+      regionalCool: false,
+    });
+  });
+
+  it.each<[Partial<ProductInput>, keyof ProductInput, string]>([
+    [{ name: "あ".repeat(41) }, "name", "too_long"],
+    [{ description: "あ".repeat(3001) }, "description", "too_long"],
+    [{ labeling: "あ".repeat(3001) }, "labeling", "too_long"],
+    [{ shippingFeeType: "cash" }, "shippingFeeType", "choice_invalid"],
+    [{ price: "49" }, "price", "out_of_range"],
+    [{ price: "10000000" }, "price", "out_of_range"],
+    [{ price: "1.5" }, "price", "number_invalid"],
+    [{ price: "-1" }, "price", "number_invalid"],
+    [{ stock: "100000" }, "stock", "out_of_range"],
+    [{ maxQuantity: "0" }, "maxQuantity", "out_of_range"],
+    [{ taxRate: "eight" }, "taxRate", "choice_invalid"],
+    [{ fulfillmentMethod: "delivery" }, "fulfillmentMethod", "choice_invalid"],
+    [{ flatShippingFee: "0" }, "flatShippingFee", "out_of_range"],
+    [{ deliveryDays: "31" }, "deliveryDays", "out_of_range"],
+    [{ acceptsBuyerReturns: "maybe" }, "acceptsBuyerReturns", "choice_invalid"],
+  ])(
+    "発送する商品の決まりに合わない入力は、誤りにする(%o)",
+    (change, field, error) => {
+      const result = validateProductInput({ ...SHIPPING_INPUT, ...change });
+      expect(result).toEqual({ ok: false, errors: { [field]: error } });
+    },
+  );
+
+  it.each<[Partial<ProductInput>, keyof ProductInput, string]>([
+    [
+      { shippingFeeType: "regional", regionalSize: "70" },
+      "regionalSize",
+      "choice_invalid",
+    ],
+    [
+      { shippingFeeType: "regional", regionalSize: "40" },
+      "regionalSize",
+      "out_of_range",
+    ],
+    [
+      { shippingFeeType: "regional", regionalSize: "140", regionalCool: "on" },
+      "regionalSize",
+      "cool_size_too_large",
+    ],
+    [
+      { acceptsDeliveryDate: "on", preparationDays: "0" },
+      "preparationDays",
+      "out_of_range",
+    ],
+  ])("発送する商品の、送料と日時の指定の誤り(%o)", (change, field, error) => {
+    const result = validateProductInput({ ...SHIPPING_INPUT, ...change });
+    expect(result).toEqual({ ok: false, errors: { [field]: error } });
+  });
+
+  it.each<[Partial<ProductInput>, keyof ProductInput, string]>([
+    [{ preparationDays: "28" }, "preparationDays", "out_of_range"],
+    [{ sameDayOrderDeadline: "24:00" }, "sameDayOrderDeadline", "time_invalid"],
+    [{ sameDayOrderDeadline: "9:00" }, "sameDayOrderDeadline", "time_invalid"],
+    [
+      { sameDayOrderDeadline: "a15:00" },
+      "sameDayOrderDeadline",
+      "time_invalid",
+    ],
+    [
+      { sameDayOrderDeadline: "15:00a" },
+      "sameDayOrderDeadline",
+      "time_invalid",
+    ],
+    [
+      { cancellationFeePercent: "101" },
+      "cancellationFeePercent",
+      "out_of_range",
+    ],
+    [{ pickupPlace: "あ".repeat(201) }, "pickupPlace", "too_long"],
+    [{ orderQuestion: "あ".repeat(201) }, "orderQuestion", "too_long"],
+  ])("店で受け取る商品の誤り(%o)", (change, field, error) => {
+    const result = validateProductInput({ ...PICKUP_INPUT, ...change });
+    expect(result).toEqual({ ok: false, errors: { [field]: error } });
+  });
+
+  it("長さは、サロゲートペアの文字を1文字と数える(データベースの char_length と同じ)", () => {
+    expect(
+      validateProductInput({ ...SHIPPING_INPUT, name: "𠮷".repeat(40) }).ok,
+    ).toBe(true);
+  });
+});
+
+describe("missingForPublish", () => {
+  const shipping = validateProductInput(SHIPPING_INPUT);
+  const pickup = validateProductInput(PICKUP_INPUT);
+  if (!shipping.ok || !pickup.ok) {
+    throw new Error("用意の入力が正しくありません");
+  }
+
+  it("公開の条件を満たす商品は、足りない項目がない", () => {
+    expect(missingForPublish(shipping.value)).toEqual([]);
+    expect(missingForPublish(pickup.value)).toEqual([]);
+  });
+
+  it("空の下書きでは、どの受け渡しの方法にも要る項目を返す", () => {
+    expect(missingForPublish(EMPTY_VALUE)).toEqual([
+      "name",
+      "description",
+      "price",
+      "stock",
+      "taxRate",
+      "maxQuantity",
+      "fulfillmentMethod",
+      "acceptsBuyerReturns",
+    ]);
+  });
+
+  it("発送する商品では、送料の決め方と引渡時期を求める", () => {
+    expect(
+      missingForPublish({
+        ...shipping.value,
+        shippingFeeType: null,
+        flatShippingFee: null,
+        deliveryDays: null,
+      }),
+    ).toEqual(["shippingFeeType", "deliveryDays"]);
+    expect(
+      missingForPublish({ ...shipping.value, flatShippingFee: null }),
+    ).toEqual(["flatShippingFee"]);
+    expect(
+      missingForPublish({
+        ...shipping.value,
+        shippingFeeType: "regional",
+        flatShippingFee: null,
+        regionalCool: false,
+      }),
+    ).toEqual(["regionalSize"]);
+    expect(
+      missingForPublish({
+        ...shipping.value,
+        shippingFeeType: "regional",
+        flatShippingFee: null,
+        regionalSize: 100,
+        regionalCool: false,
+      }),
+    ).toEqual([]);
+    expect(
+      missingForPublish({ ...shipping.value, acceptsDeliveryDate: true }),
+    ).toEqual(["preparationDays"]);
+  });
+
+  it("店で受け取る商品では、受け取る場所、キャンセル料の率、準備の日数、当日の締め切りの時刻を求める", () => {
+    expect(
+      missingForPublish({
+        ...pickup.value,
+        pickupPlace: null,
+        cancellationFeePercent: null,
+        sameDayOrderDeadline: null,
+      }),
+    ).toEqual([
+      "pickupPlace",
+      "cancellationFeePercent",
+      "sameDayOrderDeadline",
+    ]);
+    expect(
+      missingForPublish({
+        ...pickup.value,
+        preparationDays: null,
+        sameDayOrderDeadline: null,
+      }),
+    ).toEqual(["preparationDays"]);
+  });
+});
+
+type Result = { data: unknown; error: unknown };
+
+// その人のログインの状態のクライアントを置き換える。表の読み取りと、データベースの関数の呼び出しに、決めた結果を返す。
+function fakeUserClient(result: Result) {
+  const query = {
+    select: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    order: vi.fn(() => query),
+    maybeSingle: vi.fn(async () => result),
+    then: (resolve: (value: Result) => unknown) => resolve(result),
+  };
+  const from = vi.fn(() => query);
+  const rpc = vi.fn(async () => result);
+  const createUserClient = vi.fn(() => ({ from, rpc }));
+  const deps = { createUserClient } as unknown as ProductDeps;
+  return { deps, createUserClient, from, query, rpc };
+}
+
+const ROW = {
+  id: PRODUCT_ID,
+  status: "published",
+  name: "おにぎりの詰め合わせ",
+  description: "注文を受けてから握ります。",
+  price: 300,
+  stock: 20,
+  labeling: null,
+  tax_rate: "reduced",
+  max_quantity: 10,
+  fulfillment_method: "pickup",
+  shipping_fee_type: null,
+  flat_shipping_fee: null,
+  regional_size: null,
+  regional_cool: null,
+  no_hokkaido_okinawa: false,
+  delivery_days: null,
+  accepts_delivery_date: true,
+  preparation_days: 0,
+  same_day_order_deadline: "15:00:00",
+  pickup_place: "森町森1-1 おにぎり屋",
+  cancellation_fee_percent: 20,
+  accepts_buyer_returns: false,
+  order_question: "種類と数を書いてください",
+  order_answer_required: true,
+  sales_stopped: true,
+  license_confirmed_at: "2026-12-20T06:00:00+00:00",
+  published_at: "2026-12-20T06:00:00+00:00",
+  updated_at: "2026-12-20T06:30:00+00:00",
+};
+
+describe("getOwnProduct と listOwnProducts", () => {
+  it("表の行を、画面の形にする(締め切りの時刻は HH:MM にする)", async () => {
+    const fake = fakeUserClient({ data: ROW, error: null });
+    const product = await getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID);
+    expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(fake.from).toHaveBeenCalledWith("products");
+    expect(fake.query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
+    expect(product).toMatchObject({
+      productId: PRODUCT_ID,
+      status: "published",
+      fulfillmentMethod: "pickup",
+      sameDayOrderDeadline: "15:00",
+      salesStopped: true,
+      licenseConfirmedAt: "2026-12-20T06:00:00+00:00",
+    });
+  });
+
+  it("下書きの行と、締め切りの時刻がない行を読む", async () => {
+    const fake = fakeUserClient({
+      data: { ...ROW, status: "draft", same_day_order_deadline: null },
+      error: null,
+    });
+    const product = await getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID);
+    expect(product).toMatchObject({
+      status: "draft",
+      sameDayOrderDeadline: null,
+    });
+    expect(fake.query.select).toHaveBeenCalledWith(
+      expect.stringContaining("same_day_order_deadline"),
+    );
+  });
+
+  it("データベースの誤りは、そのまま投げる", async () => {
+    const error = new Error("database");
+    const fake = fakeUserClient({ data: null, error });
+    await expect(
+      getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toBe(error);
+  });
+
+  it("自分の商品にないときは null を返す", async () => {
+    const fake = fakeUserClient({ data: null, error: null });
+    expect(await getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toBeNull();
+  });
+
+  it("商品の id の形でない値は、データベースに渡さずに null を返す", async () => {
+    const fake = fakeUserClient({ data: null, error: null });
+    expect(
+      await getOwnProduct(fake.deps, ACCESS_TOKEN, "not-a-uuid"),
+    ).toBeNull();
+    expect(
+      await getOwnProduct(fake.deps, ACCESS_TOKEN, `x${PRODUCT_ID}`),
+    ).toBeNull();
+    expect(
+      await getOwnProduct(fake.deps, ACCESS_TOKEN, `${PRODUCT_ID}x`),
+    ).toBeNull();
+    expect(fake.createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("一覧は、新しく直したものから並べる", async () => {
+    const fake = fakeUserClient({ data: [ROW], error: null });
+    const products = await listOwnProducts(fake.deps, ACCESS_TOKEN);
+    expect(fake.from).toHaveBeenCalledWith("products");
+    expect(fake.query.select).toHaveBeenCalledWith(
+      expect.stringContaining("sales_stopped"),
+    );
+    expect(fake.query.order).toHaveBeenNthCalledWith(1, "updated_at", {
+      ascending: false,
+    });
+    expect(fake.query.order).toHaveBeenNthCalledWith(2, "id");
+    expect(products.map((p) => p.productId)).toEqual([PRODUCT_ID]);
+  });
+});
+
+describe("saveProduct と copyProduct", () => {
+  it("空の値は渡さず、真偽の値はいつも渡す", async () => {
+    const fake = fakeUserClient({
+      data: { status: "saved", product_id: PRODUCT_ID },
+      error: null,
+    });
+    const result = await saveProduct(fake.deps, ACCESS_TOKEN, null, {
+      ...EMPTY_VALUE,
+      name: "りんご",
+    });
+    expect(fake.rpc).toHaveBeenCalledWith("product_save", {
+      p_no_hokkaido_okinawa: false,
+      p_accepts_delivery_date: false,
+      p_order_answer_required: false,
+      p_name: "りんご",
+    });
+    expect(result).toEqual({ status: "saved", productId: PRODUCT_ID });
+  });
+
+  it("直すときは、商品の id を渡す", async () => {
+    const fake = fakeUserClient({
+      data: { status: "invalid", product_id: null },
+      error: null,
+    });
+    const result = await saveProduct(
+      fake.deps,
+      ACCESS_TOKEN,
+      PRODUCT_ID,
+      EMPTY_VALUE,
+    );
+    expect(fake.rpc).toHaveBeenCalledWith(
+      "product_save",
+      expect.objectContaining({ p_product_id: PRODUCT_ID }),
+    );
+    expect(result).toEqual({ status: "invalid" });
+  });
+
+  it.each(["not_found", "not_producer"] as const)(
+    "%s をそのまま返す",
+    async (status) => {
+      const fake = fakeUserClient({
+        data: { status, product_id: null },
+        error: null,
+      });
+      expect(await copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
+        status,
+      });
+      expect(fake.rpc).toHaveBeenCalledWith("product_copy", {
+        p_product_id: PRODUCT_ID,
+      });
+    },
+  );
+
+  it("保存していない結果は、商品の id があっても、そのまま返す", async () => {
+    const fake = fakeUserClient({
+      data: { status: "not_found", product_id: PRODUCT_ID },
+      error: null,
+    });
+    expect(
+      await saveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID, EMPTY_VALUE),
+    ).toEqual({ status: "not_found" });
+  });
+
+  it("決めていない結果は、誤りとして投げる", async () => {
+    const fake = fakeUserClient({
+      data: { status: "saved", product_id: null },
+      error: null,
+    });
+    await expect(
+      saveProduct(fake.deps, ACCESS_TOKEN, null, EMPTY_VALUE),
+    ).rejects.toThrow("商品の保存の結果が正しくありません");
+  });
+});
+
+describe("publishProduct と setProductSalesStopped", () => {
+  it.each([
+    "published",
+    "not_draft",
+    "cannot_publish",
+    "license_not_confirmed",
+    "legal_notice_missing",
+    "shipping_origin_missing",
+    "incomplete",
+    "not_found",
+    "not_producer",
+  ])("公開の結果 %s をそのまま返す", async (data) => {
+    const fake = fakeUserClient({ data, error: null });
+    expect(
+      await publishProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID, true),
+    ).toBe(data);
+    expect(fake.rpc).toHaveBeenCalledWith("product_publish", {
+      p_product_id: PRODUCT_ID,
+      p_license_confirmed: true,
+    });
+  });
+
+  it("決めていない公開の結果は、誤りとして投げる", async () => {
+    const fake = fakeUserClient({ data: "unknown", error: null });
+    await expect(
+      publishProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID, true),
+    ).rejects.toThrow("商品の公開の結果が正しくありません");
+  });
+
+  it.each(["saved", "not_published", "not_found", "not_producer"])(
+    "販売の停止の結果 %s をそのまま返す",
+    async (data) => {
+      const fake = fakeUserClient({ data, error: null });
+      expect(
+        await setProductSalesStopped(fake.deps, ACCESS_TOKEN, PRODUCT_ID, true),
+      ).toBe(data);
+      expect(fake.rpc).toHaveBeenCalledWith("product_set_sales_stopped", {
+        p_product_id: PRODUCT_ID,
+        p_stopped: true,
+      });
+    },
+  );
+
+  it("決めていない販売の停止の結果は、誤りとして投げる", async () => {
+    const fake = fakeUserClient({ data: "invalid", error: null });
+    await expect(
+      setProductSalesStopped(fake.deps, ACCESS_TOKEN, PRODUCT_ID, true),
+    ).rejects.toThrow("販売の停止の結果が正しくありません");
+  });
+
+  it("データベースの誤りは、そのまま投げる", async () => {
+    const error = new Error("database");
+    const fake = fakeUserClient({ data: null, error });
+    await expect(
+      publishProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID, true),
+    ).rejects.toBe(error);
+    await expect(
+      setProductSalesStopped(fake.deps, ACCESS_TOKEN, PRODUCT_ID, false),
+    ).rejects.toBe(error);
+    await expect(
+      saveProduct(fake.deps, ACCESS_TOKEN, null, EMPTY_VALUE),
+    ).rejects.toBe(error);
+    await expect(copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).rejects.toBe(
+      error,
+    );
+    await expect(listOwnProducts(fake.deps, ACCESS_TOKEN)).rejects.toBe(error);
+  });
+});
+
+describe("ローカルの Supabase での商品", () => {
+  const db = createTestSupabase();
+  const anon = createTestAnonClient();
+
+  afterAll(async () => {
+    await anon.removeAllChannels();
+  });
+
+  it("ログインしていない人は、商品の表を読めず、書き込みの関数を呼べない", async () => {
+    await createProducer(db);
+    const read = await anon.from("products").select("id");
+    expect(read.error).toMatchObject({ code: "42501" });
+    const save = await anon.rpc("product_save", {
+      p_no_hokkaido_okinawa: false,
+      p_accepts_delivery_date: false,
+      p_order_answer_required: false,
+    });
+    expect(save.error).toMatchObject({ code: "42501" });
+  });
+
+  it("新しく公開できるかを返す関数は、private のスキーマにあり、RPC から呼べない", async () => {
+    const producer = await createProducer(db);
+    const { data, error } = await anon
+      .schema("private")
+      .rpc("product_producer_can_publish", {
+        p_producer_id: producer.producerId,
+      });
+    expect(data).toBeNull();
+    expect(error).toMatchObject({ code: "PGRST106" });
+  });
+});

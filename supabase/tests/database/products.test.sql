@@ -1,0 +1,375 @@
+-- 商品(Issue #398。ENT-009)を確かめる。
+-- 森びとが自分の商品だけを読み書きでき、ほかの森びとの商品を読めず変えられないこと(AUTH-039、AUTH-040、TST-036)、
+-- 送料の決め方と受け渡しの方法に合わない値を持てないこと(ENT-009)、下書きは必須の項目が空でも保存でき、公開は出品の条件(FR-036)と
+-- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、コピーで同じ内容の下書きを作れることを確かめる。
+-- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
+begin;
+select plan(73);
+
+-- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
+select ok(
+  has_table_privilege('authenticated', 'public.products', 'select')
+  and not has_table_privilege('anon', 'public.products', 'select, insert, update, delete')
+  and not has_table_privilege('authenticated', 'public.products', 'insert, update, delete')
+  and not has_table_privilege('service_role', 'public.products', 'select, insert, update, delete'),
+  '商品の表は、authenticated が読めるだけで、どの立場も直接は書けない'
+);
+select ok(
+  bool_and(
+    has_function_privilege('authenticated', f, 'execute')
+    and not has_function_privilege('anon', f, 'execute')
+    and not has_function_privilege('service_role', f, 'execute')
+  ),
+  '商品の書き込みの関数は、authenticated だけが呼べる'
+)
+from unnest(array[
+  'public.product_save(boolean, boolean, boolean, uuid, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text)',
+  'public.product_publish(uuid, boolean)',
+  'public.product_set_sales_stopped(uuid, boolean)',
+  'public.product_copy(uuid)'
+]::regprocedure[]) f;
+select ok(
+  not has_function_privilege('anon', 'private.product_producer_can_publish(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'private.product_producer_can_publish(uuid)', 'execute')
+  and not has_function_privilege('service_role', 'private.product_producer_can_publish(uuid)', 'execute'),
+  '新しく公開できるかを返す関数は、どの立場も直接は呼べない(公開の関数の中だけで使う)'
+);
+select policies_are(
+  'public', 'products', array['products_select_own'],
+  '商品の表の行ごとの決まりは、森びとが自分の商品を読むものだけである'
+);
+
+-- 用意: 会員 M(d1。生産者でない)、森びと P1(11。2段階目を終えた 11、ログインの途中 12)、森びと P2(21)、
+-- 役割が外れた森びと PR(31。会員は退会していない)、オーナー O(a1)。
+delete from public.products;
+delete from public.login_sessions;
+delete from public.producer_fee_rate_changes;
+delete from public.producer_stripe_notices;
+delete from public.sent_notifications;
+delete from public.second_factor_removals;
+delete from public.expiring_links;
+delete from public.producers;
+delete from public.producer_invitations;
+delete from public.members;
+delete from public.admins;
+delete from auth.mfa_factors;
+delete from auth.sessions;
+delete from auth.users;
+
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000a1', 'owner@example.com'),
+  ('00000000-0000-0000-0000-0000000000d1', 'member@example.com'),
+  ('00000000-0000-0000-0000-000000000011', 'p1@example.com'),
+  ('00000000-0000-0000-0000-000000000021', 'p2@example.com'),
+  ('00000000-0000-0000-0000-000000000031', 'removed@example.com');
+insert into public.admins (id, auth_user_id, role, removed_at) values
+  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', 'owner', null);
+insert into public.members (id, auth_user_id, terms_agreed_at, withdrawn_at) values
+  ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1', now(), null),
+  ('00000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000011', now(), null),
+  ('00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000021', now(), null),
+  ('00000000-0000-0000-0000-000000000032', '00000000-0000-0000-0000-000000000031', now(), null);
+insert into public.producer_invitations (id, email, invited_by_admin_id, accepted_at) values
+  ('20000000-0000-0000-0000-000000000001', null, '00000000-0000-0000-0000-0000000000a2', now()),
+  ('20000000-0000-0000-0000-000000000002', null, '00000000-0000-0000-0000-0000000000a2', now()),
+  ('20000000-0000-0000-0000-000000000003', null, '00000000-0000-0000-0000-0000000000a2', now());
+insert into public.producers (id, member_id, invitation_id, terms_agreed_at, removed_at) values
+  ('30000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012',
+   '20000000-0000-0000-0000-000000000001', now(), null),
+  ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000022',
+   '20000000-0000-0000-0000-000000000002', now(), null),
+  ('30000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000032',
+   '20000000-0000-0000-0000-000000000003', now(), null);
+insert into auth.sessions (id, user_id, aal) values
+  ('10000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'aal2'),
+  ('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', 'aal1'),
+  ('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011', 'aal2'),
+  ('10000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000011', 'aal1'),
+  ('10000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000021', 'aal2'),
+  ('10000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'aal2');
+insert into public.login_sessions (session_id, auth_user_id, second_factor_verified_at, created_at) values
+  ('10000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', now(), now()),
+  ('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', null, now()),
+  ('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011', now(), now()),
+  ('10000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000011', null, now()),
+  ('10000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000021', now(), now()),
+  ('10000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', now(), now());
+update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000003';
+
+-- 保存の関数を、項目の名前で呼ぶための道具。p に入っていない項目は空(真偽の値は false)で渡す。
+create function pg_temp.save(p_id uuid, p jsonb)
+returns public.product_save_result
+language sql
+as $$
+  select public.product_save(
+    p_no_hokkaido_okinawa => coalesce((p ->> 'no_hokkaido_okinawa')::boolean, false),
+    p_accepts_delivery_date => coalesce((p ->> 'accepts_delivery_date')::boolean, false),
+    p_order_answer_required => coalesce((p ->> 'order_answer_required')::boolean, false),
+    p_product_id => p_id,
+    p_name => p ->> 'name', p_description => p ->> 'description', p_price => (p ->> 'price')::integer,
+    p_stock => (p ->> 'stock')::integer, p_labeling => p ->> 'labeling', p_tax_rate => p ->> 'tax_rate',
+    p_max_quantity => (p ->> 'max_quantity')::smallint, p_fulfillment_method => p ->> 'fulfillment_method',
+    p_shipping_fee_type => p ->> 'shipping_fee_type', p_flat_shipping_fee => (p ->> 'flat_shipping_fee')::integer,
+    p_regional_size => (p ->> 'regional_size')::smallint, p_regional_cool => (p ->> 'regional_cool')::boolean,
+    p_delivery_days => (p ->> 'delivery_days')::smallint, p_preparation_days => (p ->> 'preparation_days')::smallint,
+    p_same_day_order_deadline => (p ->> 'same_day_order_deadline')::time, p_pickup_place => p ->> 'pickup_place',
+    p_cancellation_fee_percent => (p ->> 'cancellation_fee_percent')::smallint,
+    p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question'
+  );
+$$;
+grant execute on function pg_temp.save(uuid, jsonb) to anon, authenticated;
+
+-- 公開の条件を満たす、発送する商品と、店で受け取る商品の値。
+create function pg_temp.shipping() returns jsonb language sql as $$
+  select '{"name": "りんご 5kg", "description": "朝どりのりんごです。", "price": 3000, "stock": 10,
+           "tax_rate": "reduced", "max_quantity": 2, "fulfillment_method": "shipping", "shipping_fee_type": "flat",
+           "flat_shipping_fee": 800, "delivery_days": 3, "accepts_buyer_returns": false}'::jsonb;
+$$;
+create function pg_temp.pickup() returns jsonb language sql as $$
+  select '{"name": "おにぎりの詰め合わせ", "description": "注文を受けてから握ります。", "price": 300, "stock": 20,
+           "tax_rate": "reduced", "max_quantity": 10, "fulfillment_method": "pickup", "accepts_delivery_date": true,
+           "preparation_days": 0, "same_day_order_deadline": "15:00", "pickup_place": "森町森1-1 おにぎり屋",
+           "cancellation_fee_percent": 20, "accepts_buyer_returns": false,
+           "order_question": "種類と数を書いてください", "order_answer_required": true}'::jsonb;
+$$;
+grant execute on function pg_temp.shipping() to authenticated;
+grant execute on function pg_temp.pickup() to authenticated;
+
+-- 合わない値は、表の決まりで持てない(ENT-009)。下書きでも同じである。
+create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') returns void language sql as $$
+  insert into public.products (
+    producer_id, status, name, description, price, stock, tax_rate, max_quantity, fulfillment_method,
+    shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days,
+    accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent,
+    accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at
+  )
+  values (
+    '30000000-0000-0000-0000-000000000002', p_status, p ->> 'name', p ->> 'description', (p ->> 'price')::integer,
+    (p ->> 'stock')::integer, p ->> 'tax_rate', (p ->> 'max_quantity')::smallint, p ->> 'fulfillment_method',
+    p ->> 'shipping_fee_type', (p ->> 'flat_shipping_fee')::integer, (p ->> 'regional_size')::smallint,
+    (p ->> 'regional_cool')::boolean, coalesce((p ->> 'no_hokkaido_okinawa')::boolean, false),
+    (p ->> 'delivery_days')::smallint, coalesce((p ->> 'accepts_delivery_date')::boolean, false),
+    (p ->> 'preparation_days')::smallint, (p ->> 'same_day_order_deadline')::time, p ->> 'pickup_place',
+    (p ->> 'cancellation_fee_percent')::smallint, (p ->> 'accepts_buyer_returns')::boolean, p ->> 'order_question',
+    coalesce((p ->> 'order_answer_required')::boolean, false), coalesce((p ->> 'sales_stopped')::boolean, false),
+    case when p_status = 'published' then now() end, case when p_status = 'published' then now() end
+  );
+$$;
+
+select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "free", "flat_shipping_fee": 500}')$$,
+  '23514', null, '全国一律でない商品は、送料の額を持てない');
+select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "flat", "regional_size": 60}')$$,
+  '23514', null, '地域別でない商品は、サイズを持てない');
+select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "regional", "regional_size": 140, "regional_cool": true}')$$,
+  '23514', null, 'クール宅急便は、140以上のサイズを持てない(FR-024)');
+select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "regional", "no_hokkaido_okinawa": true}')$$,
+  '23514', null, '地域別の商品は、「北海道と沖縄には送らない」を選べない(FR-284)');
+select throws_ok($$select pg_temp.insert_p2('{"no_hokkaido_okinawa": true}')$$,
+  '23514', null, '送料の決め方がない商品は、「北海道と沖縄には送らない」を選べない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "shipping_fee_type": "free"}')$$,
+  '23514', null, '店で受け取る商品は、送料の決め方を持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "delivery_days": 3}')$$,
+  '23514', null, '店で受け取る商品は、引渡時期を持てない');
+select throws_ok($$select pg_temp.insert_p2('{"fulfillment_method": "pickup"}')$$,
+  '23514', null, '店で受け取る商品は、日時の指定を必ず受ける');
+select throws_ok($$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "pickup_place": "森町"}')$$,
+  '23514', null, '発送する商品は、受け取る場所を持てない');
+select throws_ok($$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "cancellation_fee_percent": 20}')$$,
+  '23514', null, '発送する商品は、キャンセル料の率を持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "accepts_delivery_date": true, "preparation_days": 0}')$$,
+  '23514', null, '発送する商品は、準備の日数を0日にできない');
+select throws_ok($$select pg_temp.insert_p2('{"preparation_days": 3}')$$,
+  '23514', null, '日時の指定を受けない商品は、準備の日数を持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "preparation_days": 28}')$$,
+  '23514', null, '準備の日数は、27日まで(選べる日の終わりは、注文の日の28日後)');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "preparation_days": 1, "same_day_order_deadline": "15:00"}')$$,
+  '23514', null, '準備の日数が0日でない商品は、当日の注文の締め切りの時刻を持てない');
+select throws_ok($$select pg_temp.insert_p2('{"order_answer_required": true}')$$,
+  '23514', null, '注文のときの質問がない商品は、答えを必須にできない');
+select throws_ok($$select pg_temp.insert_p2('{"sales_stopped": true}')$$,
+  '23514', null, '下書きは、販売を止めた状態にできない');
+select throws_ok($$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "cancellation_fee_percent": 101}')$$,
+  '23514', null, 'キャンセル料の率は、100%まで');
+select throws_ok($$select pg_temp.insert_p2('{"price": 49}')$$,
+  '23514', null, '価格は、50円から(Stripe が日本円で受け付ける最小の額)');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.shipping() - 'name', 'published')$$,
+  '23514', null, '公開した商品は、商品の名前がないと持てない(FR-036)');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.shipping() - 'delivery_days', 'published')$$,
+  '23514', null, '公開した発送する商品は、引渡時期がないと持てない(FR-280)');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.shipping() - 'flat_shipping_fee', 'published')$$,
+  '23514', null, '公開した全国一律の商品は、送料の額がないと持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2(pg_temp.shipping() || '{"accepts_delivery_date": true}', 'published')$$,
+  '23514', null, '公開した、日時の指定を受ける発送する商品は、準備の日数がないと持てない');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.pickup() - 'pickup_place', 'published')$$,
+  '23514', null, '公開した店で受け取る商品は、受け取る場所がないと持てない');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.pickup() - 'cancellation_fee_percent', 'published')$$,
+  '23514', null, '公開した店で受け取る商品は、キャンセル料の率がないと持てない');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.pickup() - 'same_day_order_deadline', 'published')$$,
+  '23514', null, '公開した、準備の日数が0日の商品は、当日の注文の締め切りの時刻がないと持てない');
+select throws_ok($$select pg_temp.insert_p2(pg_temp.pickup() - 'accepts_buyer_returns', 'published')$$,
+  '23514', null, '公開した商品は、購入者の都合の返品を受けるかがないと持てない');
+select lives_ok($$select pg_temp.insert_p2(pg_temp.shipping(), 'published')$$,
+  '公開の条件を満たす発送する商品は、公開した状態で持てる');
+select lives_ok($$select pg_temp.insert_p2(pg_temp.pickup(), 'published')$$,
+  '公開の条件を満たす店で受け取る商品は、公開した状態で持てる');
+
+-- ログインしていない人。
+set local role anon;
+select throws_ok($$select * from public.products$$, '42501', null, 'ログインしていない人は、商品の表を読めない(購入者に見せる読み取りは、まだない)');
+select throws_ok($$select public.product_publish(gen_random_uuid(), true)$$, '42501', null,
+  'ログインしていない人は、商品の書き込みの関数を呼べない');
+
+-- 生産者でない会員と、ログインの途中の森びと。
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", "session_id": "10000000-0000-0000-0000-0000000000d1", "role": "authenticated", "aal": "aal1"}';
+select is((pg_temp.save(null, pg_temp.shipping())).status, 'not_producer', '生産者でない会員は、商品を保存できない');
+select is(
+  (select count(*)::integer from public.products), 0, '生産者でない会員は、どの商品も読めない'
+);
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000012", "role": "authenticated", "aal": "aal1"}';
+select is((pg_temp.save(null, pg_temp.shipping())).status, 'not_producer',
+  '2段階目を終えていない森びとは、商品を保存できない(AUTH-013)');
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000031", "session_id": "10000000-0000-0000-0000-000000000031", "role": "authenticated", "aal": "aal2"}';
+select is((pg_temp.save(null, pg_temp.shipping())).status, 'not_producer', '役割が外れた森びとは、商品を保存できない');
+
+-- 森びと P1。
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
+select is(
+  (select count(*)::integer from public.products), 0, '森びとは、ほかの森びとの商品を読めない'
+);
+select throws_ok(
+  $$insert into public.products (producer_id) values ('30000000-0000-0000-0000-000000000001')$$,
+  '42501', null, '森びとは、商品の表に直接は書けない'
+);
+
+create temporary table ids (name text primary key, id uuid) on commit drop;
+grant select, insert on ids to authenticated;
+
+insert into ids select 'empty', (pg_temp.save(null, '{}')).product_id;
+select isnt((select id from ids where name = 'empty'), null, '下書きは、項目がすべて空でも保存できる');
+select is((select status from public.products where id = (select id from ids where name = 'empty')), 'draft',
+  '保存した商品は、下書きである');
+select is((pg_temp.save(null, '{"price": 10}')).status, 'invalid', '決まりに合わない値は、下書きでも保存しない');
+select is(
+  (public.product_save(p_no_hokkaido_okinawa => null, p_accepts_delivery_date => false,
+    p_order_answer_required => false)).status,
+  'invalid', '真偽の値を空で渡すと、保存しない'
+);
+select is((select count(*)::integer from public.products), 1, '保存しなかったときは、商品を作らない');
+
+insert into ids select 'ship', (pg_temp.save(null, pg_temp.shipping() - 'name')).product_id;
+insert into ids select 'pick', (pg_temp.save(null, pg_temp.pickup() - 'same_day_order_deadline')).product_id;
+
+-- 公開(出品。FR-036、TRN-046)。
+select is(public.product_publish((select id from ids where name = 'ship'), false), 'license_not_confirmed',
+  '販売に必要な許可を確かめたチェックがないと、公開できない');
+select is(public.product_publish((select id from ids where name = 'ship'), true), 'legal_notice_missing',
+  '特定商取引法に基づく表記がない森びとは、公開できない(FR-012)');
+reset role;
+update public.producer_profiles
+set seller_type = 'individual', seller_name = '森びと1', postal_code = '4370201', prefecture_code = 22,
+    address_line = '周智郡森町森1-1', phone = '0538000000'
+where producer_id = '30000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select is(public.product_publish((select id from ids where name = 'ship'), true), 'shipping_origin_missing',
+  '発送元の都道府県がない森びとは、発送する商品を公開できない(FR-028)');
+select is(public.product_publish((select id from ids where name = 'pick'), true), 'incomplete',
+  '準備の日数が0日で、当日の注文の締め切りの時刻がない商品は、公開できない');
+select is((pg_temp.save((select id from ids where name = 'pick'), pg_temp.pickup())).status, 'saved',
+  '下書きを直して保存できる');
+select is(public.product_publish((select id from ids where name = 'pick'), true), 'published',
+  '発送元の都道府県がない森びとも、店で受け取る商品は公開できる');
+select ok(
+  (select status = 'published' and license_confirmed_at is not null and published_at is not null
+   from public.products where id = (select id from ids where name = 'pick')),
+  '公開すると、販売に必要な許可を確かめた日時と、公開した日時を記録する'
+);
+select is(public.product_publish((select id from ids where name = 'pick'), true), 'not_draft',
+  '公開した商品は、もう一度公開できない');
+
+reset role;
+update public.producer_profiles set shipping_prefecture_code = 22
+where producer_id = '30000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select is(public.product_publish((select id from ids where name = 'ship'), true), 'incomplete',
+  '商品の名前がない商品は、公開できない');
+select is((select status from public.products where id = (select id from ids where name = 'ship')), 'draft',
+  '公開できなかった商品は、下書きのまま');
+select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping())).status, 'saved',
+  '足りない項目を入れて保存できる');
+select is(public.product_publish((select id from ids where name = 'ship'), true), 'published',
+  '出品の条件をすべて満たすと、公開できる');
+
+-- 停止されている森びとは、新しく公開できない(FR-018)。停止の確かめは、停止の操作を作る作業で足すため、ここでは関数を一時的に置き換える。
+reset role;
+create or replace function private.product_producer_can_publish(p_producer_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$ select false; $$;
+set local role authenticated;
+select is(public.product_publish((select id from ids where name = 'empty'), true), 'cannot_publish',
+  '新しく公開できない森びとは、公開できない');
+
+-- 公開した商品を直す。
+select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping() - 'name')).status, 'invalid',
+  '公開した商品は、公開の条件を外す値では保存しない');
+select is((select name from public.products where id = (select id from ids where name = 'ship')), 'りんご 5kg',
+  '保存しなかったときは、前の値のまま');
+select is(
+  (pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping() || '{"price": 3200}')).status, 'saved',
+  '公開した商品も、公開の条件を満たす値で直せる(停止されている森びとも、すでにある商品は直せる)'
+);
+
+-- 販売の停止と再開(FR-033)。
+select is(public.product_set_sales_stopped((select id from ids where name = 'empty'), true), 'not_published',
+  '下書きは、販売を止められない');
+select is(public.product_set_sales_stopped((select id from ids where name = 'ship'), true), 'saved',
+  '公開した商品の販売を止められる');
+select is((select sales_stopped from public.products where id = (select id from ids where name = 'ship')), true,
+  '販売を止めた商品は、販売停止中になる');
+select is(public.product_set_sales_stopped((select id from ids where name = 'ship'), false), 'saved',
+  '販売を再開できる');
+select is((select sales_stopped from public.products where id = (select id from ids where name = 'ship')), false,
+  '再開した商品は、販売停止中でなくなる');
+
+-- コピー。
+insert into ids select 'copy', (public.product_copy((select id from ids where name = 'pick'))).product_id;
+select row_eq(
+  $$select status, name, price, pickup_place, preparation_days, same_day_order_deadline, cancellation_fee_percent,
+           order_answer_required, license_confirmed_at, published_at, sales_stopped
+    from public.products where id = (select id from ids where name = 'copy')$$,
+  row('draft'::text, 'おにぎりの詰め合わせ'::text, 300, '森町森1-1 おにぎり屋'::text, 0::smallint, '15:00'::time,
+      20::smallint, true, null::timestamptz, null::timestamptz, false),
+  'コピーは、同じ内容の下書きで、販売に必要な許可を確かめた日時は引き継がない'
+);
+
+-- ほかの森びとの商品。
+reset role;
+insert into ids select 'p2', id from public.products
+where producer_id = '30000000-0000-0000-0000-000000000002' and fulfillment_method = 'shipping';
+set local role authenticated;
+select is((select count(*)::integer from public.products where id = (select id from ids where name = 'p2')), 0,
+  '森びとは、ほかの森びとの商品を読めない(TST-036)');
+select is((pg_temp.save((select id from ids where name = 'p2'), '{}')).status, 'not_found',
+  'ほかの森びとの商品は、保存できない');
+select is(public.product_publish((select id from ids where name = 'p2'), true), 'not_found',
+  'ほかの森びとの商品は、公開の関数でも見つからない');
+select is(public.product_set_sales_stopped((select id from ids where name = 'p2'), true), 'not_found',
+  'ほかの森びとの商品の販売は、止められない');
+select is((public.product_copy((select id from ids where name = 'p2'))).status, 'not_found',
+  'ほかの森びとの商品は、コピーできない');
+
+reset role;
+select row_eq(
+  $$select name, price, sales_stopped from public.products where id = (select id from ids where name = 'p2')$$,
+  row('りんご 5kg'::text, 3000, false),
+  '森びとの書き込みは、ほかの森びとの商品を変えない'
+);
+
+select * from finish();
+rollback;

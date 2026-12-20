@@ -2,12 +2,103 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
+import { createUserClient } from "@/lib/supabase/user";
 import { getSignedInAccount } from "@/modules/account";
 
+import * as products from "./products";
 import * as shippingRateTable from "./shipping-rate-table";
 
-// 商品と送料(基本設計書の SYS-035)。運賃表(ENT-010、ENT-011、ENT-035)のデータを持つ。
-// 商品、在庫、送料の計算は、「出品と商品ページ」の続きの Issue で足す。
+// 商品と送料(基本設計書の SYS-035)。商品(ENT-009)と、運賃表(ENT-010、ENT-011、ENT-035)のデータを持つ。
+// 購入者に見せる読み取りと、送料の計算は、「出品と商品ページ」の続きの Issue で足す。
+
+export type {
+  FulfillmentMethod,
+  Product,
+  ProductField,
+  ProductInput,
+  ProductInputError,
+  ProductValidation,
+  ProductValue,
+  PublishProductResult,
+  SaveProductResult,
+  SetSalesStoppedResult,
+  ShippingFeeType,
+  TaxRate,
+} from "./products";
+export {
+  COOL_SIZE_MAX,
+  DELIVERY_DAYS_MAX,
+  DESCRIPTION_MAX_LENGTH,
+  FLAT_SHIPPING_FEE_MAX,
+  LABELING_MAX_LENGTH,
+  MAX_QUANTITY_MAX,
+  missingForPublish,
+  NAME_MAX_LENGTH,
+  ORDER_QUESTION_MAX_LENGTH,
+  PICKUP_PLACE_MAX_LENGTH,
+  PREPARATION_DAYS_MAX,
+  PRICE_MAX,
+  PRICE_MIN,
+  REGIONAL_SIZES,
+  STOCK_MAX,
+  validateProductInput,
+} from "./products";
+
+// 森びとの商品を読む(SCR-037、SCR-038)。その人のログインの状態で読む(AUTH-040)。
+export function listOwnProducts(accessToken: string) {
+  return products.listOwnProducts({ createUserClient }, accessToken);
+}
+
+export function getOwnProduct(accessToken: string, productId: string) {
+  return products.getOwnProduct({ createUserClient }, accessToken, productId);
+}
+
+// 商品を保存する。productId が null のときは、新しい下書きを作る。
+export function saveProduct(
+  accessToken: string,
+  productId: string | null,
+  value: products.ProductValue,
+) {
+  return products.saveProduct(
+    { createUserClient },
+    accessToken,
+    productId,
+    value,
+  );
+}
+
+// 下書きを公開する(出品。FR-036、TRN-046)。
+export function publishProduct(
+  accessToken: string,
+  productId: string,
+  licenseConfirmed: boolean,
+) {
+  return products.publishProduct(
+    { createUserClient },
+    accessToken,
+    productId,
+    licenseConfirmed,
+  );
+}
+
+// 販売を止める、または再開する(FR-033)。
+export function setProductSalesStopped(
+  accessToken: string,
+  productId: string,
+  stopped: boolean,
+) {
+  return products.setProductSalesStopped(
+    { createUserClient },
+    accessToken,
+    productId,
+    stopped,
+  );
+}
+
+// 商品をコピーして、同じ内容の下書きを作る。
+export function copyProduct(accessToken: string, productId: string) {
+  return products.copyProduct({ createUserClient }, accessToken, productId);
+}
 
 export type {
   ShippingRateTableContent,
