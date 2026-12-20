@@ -41,7 +41,7 @@
 | FR-033 | SYS-035、TRN-047、ENT-009、SCR-037、SCR-038 |  |  |  |
 | FR-034 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-009 |  |  |  |
 | FR-035 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-018 |  |  |  |
-| FR-036 | SYS-035、TRN-046、SCR-038 |  |  |  |
+| FR-036 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
 | FR-037 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-038 | SYS-036、SCR-018 |  |  |  |
 | FR-039 | SYS-036、ENT-013、SCR-009、SCR-018 |  |  |  |
@@ -308,6 +308,15 @@
 | FR-308 | SCR-009、SCR-010、SCR-059 |  |  |  |
 | FR-309 | SCR-037、SCR-038、SCR-059 |  |  |  |
 | FR-310 | SCR-009、SCR-010 |  |  |  |
+| FR-311 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
+| FR-312 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
+| FR-313 | SYS-035、ENT-009、SCR-037 |  |  |  |
+| FR-314 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
+| FR-315 | SYS-035、ENT-009、SCR-038 |  |  |  |
+| FR-316 | SYS-035、ENT-009、SCR-038 |  |  |  |
+| FR-317 | SYS-035、ENT-009、SCR-038 |  |  |  |
+| FR-318 | SYS-035、ENT-009、SCR-038 |  |  |  |
+| FR-319 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |
