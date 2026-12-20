@@ -44,6 +44,7 @@ delete from public.producer_fee_rate_changes;
 delete from public.producer_stripe_notices;
 delete from public.sent_notifications;
 delete from public.expiring_links;
+delete from public.products;
 delete from public.producers;
 delete from public.producer_invitations;
 delete from public.members;

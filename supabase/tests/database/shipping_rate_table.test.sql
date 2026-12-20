@@ -125,6 +125,7 @@ delete from public.producer_stripe_notices;
 delete from public.sent_notifications;
 delete from public.expiring_links;
 delete from public.producer_profiles;
+delete from public.products;
 delete from public.producers;
 delete from public.producer_invitations;
 delete from public.member_addresses;

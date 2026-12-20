@@ -23,6 +23,7 @@ from unnest(array[
 delete from public.login_sessions;
 delete from public.sent_notifications;
 delete from public.expiring_links;
+delete from public.products;
 delete from public.producers;
 -- 表の統計を、行がないときのものにする(Issue #274。選ぶ部分が1回だけ評価されることを、下の「上限の数」のテストで確かめる)。
 analyze public.producers;

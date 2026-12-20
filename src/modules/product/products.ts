@@ -1,0 +1,695 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/lib/supabase/database.types";
+import { characterLength } from "@/lib/text-length";
+
+// 商品(ENT-009。Issue #398)。森びと(生産者)が商品を登録し、下書きを公開し(出品。TRN-046)、販売を止め(FR-033)、コピーする。
+// 読み書きは、その人のログインの状態で行う(AUTH-040)。データベースの行ごとの決まりは、森びとに自分の商品だけを通し、
+// 書き込みの関数は、今のログインの状態が、役割が外れていない森びとのものであることを確かめ、その森びとの商品だけを書く(AUTH-039)。
+// 入力の確かめは、ここと、データベースの表の決まり(check)の両方で行う(SYS-017)。範囲と長さは、2つで同じにする。
+// 公開の条件(FR-036)は、データベースが公開の関数と表の決まりで確かめる。ここでは、足りない項目を画面に示すために、同じ条件を確かめる。
+
+type Db = SupabaseClient<Database>;
+
+export type ProductDeps = {
+  createUserClient: (accessToken: string) => Db;
+};
+
+// 範囲と長さ。データベースの決まり(products の check)と同じにする。
+export const NAME_MAX_LENGTH = 40;
+export const DESCRIPTION_MAX_LENGTH = 3000;
+export const LABELING_MAX_LENGTH = 3000;
+export const PICKUP_PLACE_MAX_LENGTH = 200;
+export const ORDER_QUESTION_MAX_LENGTH = 200;
+// 価格の下限は、Stripe が日本円で受け付ける最小の額である。
+export const PRICE_MIN = 50;
+export const PRICE_MAX = 9_999_999;
+export const STOCK_MAX = 99_999;
+export const MAX_QUANTITY_MAX = 99;
+export const FLAT_SHIPPING_FEE_MAX = 99_999;
+// 引渡時期の上限は、注文から30日を超えて発送する商品は売れないため(FR-027、FR-280)。
+export const DELIVERY_DAYS_MAX = 30;
+// 準備の日数の上限。購入者が選べる日の終わりは、注文の日の28日後である(議事録_2026_1220)。
+export const PREPARATION_DAYS_MAX = 27;
+export const REGIONAL_SIZES = [60, 80, 100, 120, 140, 160, 180, 200] as const;
+// クール宅急便で選べるサイズの上限(FR-024)。
+export const COOL_SIZE_MAX = 120;
+
+export type TaxRate = "standard" | "reduced" | "exempt";
+export type FulfillmentMethod = "shipping" | "pickup";
+export type ShippingFeeType = "free" | "flat" | "regional";
+
+// 商品の値。下書きでは、どの項目も空(null)でよい。
+export type ProductValue = {
+  name: string | null;
+  description: string | null;
+  // 消費税を含む総額(FR-021)。
+  price: number | null;
+  stock: number | null;
+  // 商品の表示(食品や化粧品に必要な表示。FR-022)。
+  labeling: string | null;
+  taxRate: TaxRate | null;
+  maxQuantity: number | null;
+  fulfillmentMethod: FulfillmentMethod | null;
+  // 発送する商品だけ。
+  shippingFeeType: ShippingFeeType | null;
+  flatShippingFee: number | null;
+  regionalSize: number | null;
+  regionalCool: boolean | null;
+  noHokkaidoOkinawa: boolean;
+  // 引渡時期(注文から何日以内に発送するか)。発送する商品だけ。
+  deliveryDays: number | null;
+  // 日時の指定を受けるか。店で受け取る商品は、必ず受ける。
+  acceptsDeliveryDate: boolean;
+  // 準備の日数(購入者が選べる日は、注文の日の、この日数のあとから)。日時の指定を受ける商品だけ。
+  preparationDays: number | null;
+  // 当日の受け取りを、何時までの注文で受けるか("HH:MM"。日本時間)。準備の日数が0日の商品だけ。
+  sameDayOrderDeadline: string | null;
+  // 店で受け取る商品だけ。
+  pickupPlace: string | null;
+  cancellationFeePercent: number | null;
+  acceptsBuyerReturns: boolean | null;
+  orderQuestion: string | null;
+  orderAnswerRequired: boolean;
+};
+
+export type Product = ProductValue & {
+  productId: string;
+  status: "draft" | "published";
+  salesStopped: boolean;
+  licenseConfirmedAt: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+  // 版の番号。直すときに保存の関数へ渡し、画面を開いたあとに変わっていないかを確かめる(楽観的ロック)。
+  version: number;
+};
+
+// 画面の入力。どの項目も、フォームの文字のまま受け取る。チェックボックスは、チェックがあると "on" になる。
+export type ProductInput = {
+  name: string;
+  description: string;
+  price: string;
+  stock: string;
+  labeling: string;
+  taxRate: string;
+  maxQuantity: string;
+  fulfillmentMethod: string;
+  shippingFeeType: string;
+  flatShippingFee: string;
+  regionalSize: string;
+  regionalCool: string;
+  noHokkaidoOkinawa: string;
+  deliveryDays: string;
+  acceptsDeliveryDate: string;
+  preparationDays: string;
+  sameDayOrderDeadline: string;
+  pickupPlace: string;
+  cancellationFeePercent: string;
+  acceptsBuyerReturns: string;
+  orderQuestion: string;
+  orderAnswerRequired: string;
+};
+
+export type ProductField = keyof ProductInput;
+
+export type ProductInputError =
+  | "required"
+  | "too_long"
+  | "number_invalid"
+  | "out_of_range"
+  | "choice_invalid"
+  | "time_invalid"
+  | "cool_size_too_large";
+
+export type ProductValidation =
+  | { ok: true; value: ProductValue }
+  | { ok: false; errors: Partial<Record<ProductField, ProductInputError>> };
+
+// 下書きの入力を確かめ、保存する形に直す。空の項目は、空のまま保存する(下書きは、必須の項目が空でも保存できる)。
+// 入れた項目は、範囲と長さを確かめる。選んだ受け渡しの方法と送料の決め方に合わない項目は、画面で隠れていても捨てる
+// (データベースの決まりが、合わない値を持たせないため。ENT-009)。店で受け取る商品は、日時の指定を必ず受ける。
+export function validateProductInput(input: ProductInput): ProductValidation {
+  const errors: Partial<Record<ProductField, ProductInputError>> = {};
+
+  const fulfillmentMethod = choice(
+    input.fulfillmentMethod,
+    ["shipping", "pickup"] as const,
+    "fulfillmentMethod",
+    errors,
+  );
+  const isPickup = fulfillmentMethod === "pickup";
+  const shippingFeeType = isPickup
+    ? null
+    : choice(
+        input.shippingFeeType,
+        ["free", "flat", "regional"] as const,
+        "shippingFeeType",
+        errors,
+      );
+  const acceptsDeliveryDate = isPickup || checked(input.acceptsDeliveryDate);
+
+  const regionalSize =
+    shippingFeeType === "regional"
+      ? integer(input.regionalSize, 60, 200, "regionalSize", errors)
+      : null;
+  if (
+    regionalSize !== null &&
+    !(REGIONAL_SIZES as readonly number[]).includes(regionalSize)
+  ) {
+    errors.regionalSize = "choice_invalid";
+  }
+  const regionalCool =
+    shippingFeeType === "regional" ? checked(input.regionalCool) : null;
+  if (regionalCool && regionalSize !== null && regionalSize > COOL_SIZE_MAX) {
+    errors.regionalSize = "cool_size_too_large";
+  }
+
+  const preparationDays = acceptsDeliveryDate
+    ? integer(
+        input.preparationDays,
+        isPickup ? 0 : 1,
+        PREPARATION_DAYS_MAX,
+        "preparationDays",
+        errors,
+      )
+    : null;
+  const sameDayOrderDeadline =
+    preparationDays === 0 ? time(input.sameDayOrderDeadline, errors) : null;
+
+  const orderQuestion = text(
+    input.orderQuestion,
+    ORDER_QUESTION_MAX_LENGTH,
+    "orderQuestion",
+    errors,
+  );
+
+  const value: ProductValue = {
+    name: text(input.name, NAME_MAX_LENGTH, "name", errors),
+    description: text(
+      input.description,
+      DESCRIPTION_MAX_LENGTH,
+      "description",
+      errors,
+    ),
+    price: integer(input.price, PRICE_MIN, PRICE_MAX, "price", errors),
+    stock: integer(input.stock, 0, STOCK_MAX, "stock", errors),
+    labeling: text(input.labeling, LABELING_MAX_LENGTH, "labeling", errors),
+    taxRate: choice(
+      input.taxRate,
+      ["standard", "reduced", "exempt"] as const,
+      "taxRate",
+      errors,
+    ),
+    maxQuantity: integer(
+      input.maxQuantity,
+      1,
+      MAX_QUANTITY_MAX,
+      "maxQuantity",
+      errors,
+    ),
+    fulfillmentMethod,
+    shippingFeeType,
+    flatShippingFee:
+      shippingFeeType === "flat"
+        ? integer(
+            input.flatShippingFee,
+            1,
+            FLAT_SHIPPING_FEE_MAX,
+            "flatShippingFee",
+            errors,
+          )
+        : null,
+    regionalSize,
+    regionalCool,
+    // 「北海道と沖縄には送らない」は、送料無料と全国一律の商品だけ(FR-284)。
+    noHokkaidoOkinawa:
+      (shippingFeeType === "free" || shippingFeeType === "flat") &&
+      checked(input.noHokkaidoOkinawa),
+    deliveryDays: isPickup
+      ? null
+      : integer(
+          input.deliveryDays,
+          1,
+          DELIVERY_DAYS_MAX,
+          "deliveryDays",
+          errors,
+        ),
+    acceptsDeliveryDate,
+    preparationDays,
+    sameDayOrderDeadline,
+    pickupPlace: isPickup
+      ? text(input.pickupPlace, PICKUP_PLACE_MAX_LENGTH, "pickupPlace", errors)
+      : null,
+    cancellationFeePercent: isPickup
+      ? integer(
+          input.cancellationFeePercent,
+          0,
+          100,
+          "cancellationFeePercent",
+          errors,
+        )
+      : null,
+    acceptsBuyerReturns: yesNo(
+      input.acceptsBuyerReturns,
+      "acceptsBuyerReturns",
+      errors,
+    ),
+    orderQuestion,
+    // 答えを必須にできるのは、質問があるときだけ。
+    orderAnswerRequired:
+      orderQuestion !== null && checked(input.orderAnswerRequired),
+  };
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+  return { ok: true, value };
+}
+
+// 公開するのに足りない商品の項目を返す(FR-036、TRN-046)。データベースの決まり(products_published_check)と同じ条件である。
+// 森びとの項目(特定商取引法に基づく表記、発送元の都道府県)と、販売に必要な許可の確認は、公開の関数が確かめる。
+export function missingForPublish(value: ProductValue): ProductField[] {
+  const missing: ProductField[] = [];
+  const need = (field: ProductField, filled: boolean) => {
+    if (!filled) {
+      missing.push(field);
+    }
+  };
+  need("name", value.name !== null);
+  need("description", value.description !== null);
+  need("price", value.price !== null);
+  need("stock", value.stock !== null);
+  need("taxRate", value.taxRate !== null);
+  need("maxQuantity", value.maxQuantity !== null);
+  need("fulfillmentMethod", value.fulfillmentMethod !== null);
+  if (value.fulfillmentMethod === "shipping") {
+    need("shippingFeeType", value.shippingFeeType !== null);
+    if (value.shippingFeeType === "flat") {
+      need("flatShippingFee", value.flatShippingFee !== null);
+    }
+    if (value.shippingFeeType === "regional") {
+      need("regionalSize", value.regionalSize !== null);
+    }
+    need("deliveryDays", value.deliveryDays !== null);
+  }
+  if (value.fulfillmentMethod === "pickup") {
+    need("pickupPlace", value.pickupPlace !== null);
+    need("cancellationFeePercent", value.cancellationFeePercent !== null);
+  }
+  if (value.acceptsDeliveryDate) {
+    need("preparationDays", value.preparationDays !== null);
+  }
+  if (value.preparationDays === 0) {
+    need("sameDayOrderDeadline", value.sameDayOrderDeadline !== null);
+  }
+  need("acceptsBuyerReturns", value.acceptsBuyerReturns !== null);
+  return missing;
+}
+
+// 保存とコピーの結果。データベースの関数の返す値と同じである。
+//   saved: 保存した(productId は、その商品の id。version は、保存したあとの版の番号)。
+//   invalid: データベースの決まりに合わなかった(公開した商品で、公開の条件を外す入力を含む)。
+//   conflict: 画面を開いたあとに、商品が変わった(注文で在庫が減った、ほかのタブで直したなど)。開き直してもらう。
+//   fulfillment_locked: 公開した商品の受け渡しの方法を変えようとした。変えるときは、コピーして別の商品にする。
+//   not_found: 自分の商品にない。
+//   not_producer: ログインを終えた、役割が外れていない森びとでない。
+export type SaveProductResult =
+  | { status: "saved"; productId: string; version: number }
+  | {
+      status:
+        | "invalid"
+        | "conflict"
+        | "fulfillment_locked"
+        | "not_found"
+        | "not_producer";
+    };
+
+// 直す商品と、画面を開いたときの版の番号。新しい下書きを作るときは null にする。
+export type SaveProductTarget = { productId: string; version: number } | null;
+
+export async function saveProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  target: SaveProductTarget,
+  value: ProductValue,
+): Promise<SaveProductResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_save", {
+      p_no_hokkaido_okinawa: value.noHokkaidoOkinawa,
+      p_accepts_delivery_date: value.acceptsDeliveryDate,
+      p_order_answer_required: value.orderAnswerRequired,
+      // 空の値は渡さず、データベースで空にする。
+      ...present({
+        p_product_id: target?.productId ?? null,
+        p_expected_version: target?.version ?? null,
+        p_name: value.name,
+        p_description: value.description,
+        p_price: value.price,
+        p_stock: value.stock,
+        p_labeling: value.labeling,
+        p_tax_rate: value.taxRate,
+        p_max_quantity: value.maxQuantity,
+        p_fulfillment_method: value.fulfillmentMethod,
+        p_shipping_fee_type: value.shippingFeeType,
+        p_flat_shipping_fee: value.flatShippingFee,
+        p_regional_size: value.regionalSize,
+        p_regional_cool: value.regionalCool,
+        p_delivery_days: value.deliveryDays,
+        p_preparation_days: value.preparationDays,
+        p_same_day_order_deadline: value.sameDayOrderDeadline,
+        p_pickup_place: value.pickupPlace,
+        p_cancellation_fee_percent: value.cancellationFeePercent,
+        p_accepts_buyer_returns: value.acceptsBuyerReturns,
+        p_order_question: value.orderQuestion,
+      }),
+    });
+  if (error) {
+    throw error;
+  }
+  return toSaveProductResult(data);
+}
+
+// 商品をコピーして、同じ内容の下書きを作る。販売に必要な許可を確かめた日時は、引き継がない(議事録_2026_1220)。
+export async function copyProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+): Promise<SaveProductResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_copy", { p_product_id: productId });
+  if (error) {
+    throw error;
+  }
+  return toSaveProductResult(data);
+}
+
+function toSaveProductResult(data: {
+  status: string | null;
+  product_id: string | null;
+  version: number | null;
+}): SaveProductResult {
+  if (
+    data.status === "saved" &&
+    data.product_id !== null &&
+    data.version !== null
+  ) {
+    return {
+      status: "saved",
+      productId: data.product_id,
+      version: data.version,
+    };
+  }
+  if (
+    data.status === "invalid" ||
+    data.status === "conflict" ||
+    data.status === "fulfillment_locked" ||
+    data.status === "not_found" ||
+    data.status === "not_producer"
+  ) {
+    return { status: data.status };
+  }
+  throw new Error(`商品の保存の結果が正しくありません: ${data.status}`);
+}
+
+// 公開の結果。データベースの関数の返す値と同じである。確かめる順(画面に示す順)は、公開の関数の注記にある。
+export const PUBLISH_RESULTS = [
+  "published",
+  "not_draft",
+  "cannot_publish",
+  "license_not_confirmed",
+  "legal_notice_missing",
+  "shipping_origin_missing",
+  "incomplete",
+  "not_found",
+  "not_producer",
+] as const;
+export type PublishProductResult = (typeof PUBLISH_RESULTS)[number];
+
+// 下書きを公開する(出品。FR-036、TRN-046)。licenseConfirmed は、販売に必要な許可を確かめたというチェックである。
+export async function publishProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+  licenseConfirmed: boolean,
+): Promise<PublishProductResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_publish", {
+      p_product_id: productId,
+      p_license_confirmed: licenseConfirmed,
+    });
+  if (error) {
+    throw error;
+  }
+  if ((PUBLISH_RESULTS as readonly string[]).includes(data)) {
+    return data as PublishProductResult;
+  }
+  throw new Error(`商品の公開の結果が正しくありません: ${data}`);
+}
+
+export type SetSalesStoppedResult =
+  "saved" | "not_published" | "not_found" | "not_producer";
+
+// 販売を止める、または再開する(FR-033)。公開した商品だけ。
+export async function setProductSalesStopped(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+  stopped: boolean,
+): Promise<SetSalesStoppedResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_set_sales_stopped", {
+      p_product_id: productId,
+      p_stopped: stopped,
+    });
+  if (error) {
+    throw error;
+  }
+  if (
+    data === "saved" ||
+    data === "not_published" ||
+    data === "not_found" ||
+    data === "not_producer"
+  ) {
+    return data;
+  }
+  throw new Error(`販売の停止の結果が正しくありません: ${data}`);
+}
+
+const PRODUCT_COLUMNS =
+  "id, status, name, description, price, stock, labeling, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at, updated_at, version";
+
+type ProductRow = Pick<
+  Database["public"]["Tables"]["products"]["Row"],
+  | "id"
+  | "status"
+  | "name"
+  | "description"
+  | "price"
+  | "stock"
+  | "labeling"
+  | "tax_rate"
+  | "max_quantity"
+  | "fulfillment_method"
+  | "shipping_fee_type"
+  | "flat_shipping_fee"
+  | "regional_size"
+  | "regional_cool"
+  | "no_hokkaido_okinawa"
+  | "delivery_days"
+  | "accepts_delivery_date"
+  | "preparation_days"
+  | "same_day_order_deadline"
+  | "pickup_place"
+  | "cancellation_fee_percent"
+  | "accepts_buyer_returns"
+  | "order_question"
+  | "order_answer_required"
+  | "sales_stopped"
+  | "license_confirmed_at"
+  | "published_at"
+  | "updated_at"
+  | "version"
+>;
+
+// 森びとの商品を、新しく直したものから並べて読む(商品の一覧。SCR-037)。行ごとの決まりで、自分の商品だけが返る。
+export async function listOwnProducts(
+  deps: ProductDeps,
+  accessToken: string,
+): Promise<Product[]> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .from("products")
+    .select(PRODUCT_COLUMNS)
+    .order("updated_at", { ascending: false })
+    .order("id");
+  if (error) {
+    throw error;
+  }
+  return data.map(toProduct);
+}
+
+// 森びとの商品を1つ読む(商品の登録と更新。SCR-038)。自分の商品にないときは null を返す。
+// 商品の id の形でない値は、データベースに渡さずに null を返す(データベースが形の誤りを返すため)。
+export async function getOwnProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+): Promise<Product | null> {
+  if (!UUID_PATTERN.test(productId)) {
+    return null;
+  }
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .from("products")
+    .select(PRODUCT_COLUMNS)
+    .eq("id", productId)
+    .maybeSingle();
+  if (error) {
+    throw error;
+  }
+  return data === null ? null : toProduct(data);
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function toProduct(row: ProductRow): Product {
+  return {
+    productId: row.id,
+    status: row.status === "published" ? "published" : "draft",
+    name: row.name,
+    description: row.description,
+    price: row.price,
+    stock: row.stock,
+    labeling: row.labeling,
+    taxRate: row.tax_rate as TaxRate | null,
+    maxQuantity: row.max_quantity,
+    fulfillmentMethod: row.fulfillment_method as FulfillmentMethod | null,
+    shippingFeeType: row.shipping_fee_type as ShippingFeeType | null,
+    flatShippingFee: row.flat_shipping_fee,
+    regionalSize: row.regional_size,
+    regionalCool: row.regional_cool,
+    noHokkaidoOkinawa: row.no_hokkaido_okinawa,
+    deliveryDays: row.delivery_days,
+    acceptsDeliveryDate: row.accepts_delivery_date,
+    preparationDays: row.preparation_days,
+    // データベースの時刻は "HH:MM:SS" のため、画面の形 "HH:MM" に直す。
+    sameDayOrderDeadline:
+      row.same_day_order_deadline === null
+        ? null
+        : row.same_day_order_deadline.slice(0, 5),
+    pickupPlace: row.pickup_place,
+    cancellationFeePercent: row.cancellation_fee_percent,
+    acceptsBuyerReturns: row.accepts_buyer_returns,
+    orderQuestion: row.order_question,
+    orderAnswerRequired: row.order_answer_required,
+    salesStopped: row.sales_stopped,
+    licenseConfirmedAt: row.license_confirmed_at,
+    publishedAt: row.published_at,
+    updatedAt: row.updated_at,
+    version: row.version,
+  };
+}
+
+// 空の値の項目を外す。データベースの関数は、渡さない引数を空にする。
+function present<T extends Record<string, unknown>>(
+  values: T,
+): { [K in keyof T]?: NonNullable<T[K]> } {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, v]) => v !== null),
+  ) as { [K in keyof T]?: NonNullable<T[K]> };
+}
+
+// 文の項目。前後の空白と改行を外し、空なら null にする(データベースの決まりの btrim は空白だけを外すため、改行も外して合わせる)。
+function text(
+  value: string,
+  maxLength: number,
+  field: ProductField,
+  errors: Partial<Record<ProductField, ProductInputError>>,
+): string | null {
+  const trimmed = value.replace(/^\s+|\s+$/g, "");
+  if (trimmed === "") {
+    return null;
+  }
+  if (characterLength(trimmed) > maxLength) {
+    errors[field] = "too_long";
+  }
+  return trimmed;
+}
+
+// 整数の項目。全角の数字とカンマを受け付ける。空なら null にする。
+function integer(
+  value: string,
+  min: number,
+  max: number,
+  field: ProductField,
+  errors: Partial<Record<ProductField, ProductInputError>>,
+): number | null {
+  const normalized = value
+    .trim()
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[,，]/g, "");
+  if (normalized === "") {
+    return null;
+  }
+  if (!/^[0-9]+$/.test(normalized)) {
+    errors[field] = "number_invalid";
+    return null;
+  }
+  const number = Number(normalized);
+  if (number < min || number > max) {
+    errors[field] = "out_of_range";
+    return null;
+  }
+  return number;
+}
+
+function choice<T extends string>(
+  value: string,
+  options: readonly T[],
+  field: ProductField,
+  errors: Partial<Record<ProductField, ProductInputError>>,
+): T | null {
+  if (value === "") {
+    return null;
+  }
+  if (!(options as readonly string[]).includes(value)) {
+    errors[field] = "choice_invalid";
+    return null;
+  }
+  return value as T;
+}
+
+// 「受ける」(yes)か「受けない」(no)を選ぶ項目。選んでいないときは null にする。
+function yesNo(
+  value: string,
+  field: ProductField,
+  errors: Partial<Record<ProductField, ProductInputError>>,
+): boolean | null {
+  const selected = choice(value, ["yes", "no"] as const, field, errors);
+  return selected === null ? null : selected === "yes";
+}
+
+function checked(value: string): boolean {
+  return value === "on";
+}
+
+// 時刻の項目("HH:MM")。空なら null にする。
+function time(
+  value: string,
+  errors: Partial<Record<ProductField, ProductInputError>>,
+): string | null {
+  const trimmed = value.trim();
+  if (trimmed === "") {
+    return null;
+  }
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(trimmed)) {
+    errors.sameDayOrderDeadline = "time_invalid";
+    return null;
+  }
+  return trimmed;
+}
