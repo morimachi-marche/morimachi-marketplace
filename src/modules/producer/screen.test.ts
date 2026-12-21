@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createProducerScreenSession,
+  getOwnApplicationFeePercent,
   getProducerScreenState,
   type ProducerScreenDeps,
 } from "./screen";
@@ -119,6 +120,44 @@ describe("getProducerScreenState", () => {
     const { deps: d } = deps({ data: null, error });
 
     await expect(getProducerScreenState(d, MEMBER)).rejects.toBe(error);
+  });
+});
+
+describe("getOwnApplicationFeePercent", () => {
+  // 生産者の表の、アプリケーション手数料の率の列だけを読む行。
+  function feeDeps(result: {
+    data: { application_fee_percent: number } | null;
+    error: unknown;
+  }) {
+    return deps(result as unknown as { data: Row | null; error: unknown });
+  }
+
+  it("自分の行の率を、その人のアクセストークンで、会員の id と役割が外れていないことで絞って読む(FR-320。AUTH-039、AUTH-040)", async () => {
+    const {
+      deps: d,
+      user,
+      createUserClient,
+    } = feeDeps({ data: { application_fee_percent: 12.5 }, error: null });
+
+    await expect(getOwnApplicationFeePercent(d, MEMBER)).resolves.toBe(12.5);
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(user.from).toHaveBeenCalledWith("producers");
+    expect(user.query.select).toHaveBeenCalledWith("application_fee_percent");
+    expect(user.query.eq).toHaveBeenCalledWith("member_id", MEMBER.memberId);
+    expect(user.query.is).toHaveBeenCalledWith("removed_at", null);
+  });
+
+  it("行ごとの決まりが行を通さない人には、null を返す", async () => {
+    const { deps: d } = feeDeps({ data: null, error: null });
+
+    await expect(getOwnApplicationFeePercent(d, MEMBER)).resolves.toBeNull();
+  });
+
+  it("データベースの誤りは、そのまま投げる", async () => {
+    const error = new Error("permission denied");
+    const { deps: d } = feeDeps({ data: null, error });
+
+    await expect(getOwnApplicationFeePercent(d, MEMBER)).rejects.toBe(error);
   });
 });
 

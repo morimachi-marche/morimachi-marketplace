@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { Notice } from "@/components/notice";
+import { requireProducer } from "@/lib/current-producer";
+import { getOwnProduct } from "@/modules/product";
+import { getOwnApplicationFeePercent } from "@/modules/producer";
+
+import { ProducerNav } from "../../producer-nav";
+import { productFormLimits, productToInput } from "../form-values";
+import { ProductForm } from "../product-form";
+import { productEditPath, PRODUCT_RESULTS } from "../state";
+
+export const metadata: Metadata = {
+  title: "商品を直す",
+};
+
+// 商品の更新(SCR-038)。下書きは、下書きのまま保存するか、公開する。公開中の商品は、出品の条件を満たす値でだけ保存する(FR-312)。
+// 自分の商品でないときと、記録にない商品は、ページがないことを示す(行ごとの決まりで、自分の商品だけが読める)。
+export default function EditProductPage({
+  params,
+  searchParams,
+}: PageProps<"/producer/products/[productId]">) {
+  return (
+    <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
+      {/* ログインの状態と森びとの役割は、求めのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
+      <Suspense>
+        <EditProduct params={params} searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function EditProduct({
+  params,
+  searchParams,
+}: Pick<
+  PageProps<"/producer/products/[productId]">,
+  "params" | "searchParams"
+>) {
+  const { productId } = await params;
+  const { memberId, accessToken } = await requireProducer(
+    productEditPath(productId),
+  );
+  const [product, applicationFeePercent] = await Promise.all([
+    getOwnProduct(accessToken, productId),
+    getOwnApplicationFeePercent({ memberId, accessToken }),
+  ]);
+  if (!product) {
+    notFound();
+  }
+  if (applicationFeePercent === null) {
+    // requireProducer を通った、役割が外れていない森びとでは起きない。
+    throw new Error("森びとの行がありません");
+  }
+  const { result } = await searchParams;
+  const message =
+    typeof result === "string" && Object.hasOwn(PRODUCT_RESULTS, result)
+      ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
+      : null;
+  const published = product.status === "published";
+  return (
+    <>
+      <h1 className="font-heading text-title">
+        {published ? "公開中の商品を直す" : "下書きの商品を直す"}
+      </h1>
+      <ProducerNav current={null} />
+      {message ? (
+        <Notice kind="info" className="mt-6">
+          {message}
+        </Notice>
+      ) : null}
+      <div className="mt-8">
+        {/* 保存したあとは、同じページを開き直すため、版の番号でフォームを作り直す(入力の状態を、保存した値に戻す) */}
+        <ProductForm
+          key={product.version}
+          initial={productToInput(product)}
+          initialTarget={{
+            productId: product.productId,
+            version: product.version,
+          }}
+          published={published}
+          applicationFeePercent={applicationFeePercent}
+          limits={productFormLimits}
+        />
+      </div>
+    </>
+  );
+}

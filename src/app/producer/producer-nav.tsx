@@ -10,13 +10,15 @@ const LINKS = [
   { href: "/producer/onboarding", label: "受け取りの登録" },
   { href: "/producer/settings", label: "受け取りの設定" },
   { href: "/producer/profile", label: "森びとの情報" },
+  { href: "/producer/products/new", label: "商品を登録する" },
   { href: "/second-factor/methods", label: "2段階認証の手段" },
   { href: "/account/orders", label: "注文の履歴(購入者の画面)" },
 ] as const;
 
 export type ProducerNavPath = (typeof LINKS)[number]["href"];
 
-export function ProducerNav({ current }: { current: ProducerNavPath }) {
+// current は、今のページのリンクである。リンクのないページ(商品を直す画面など)では null を渡す。
+export function ProducerNav({ current }: { current: ProducerNavPath | null }) {
   return (
     <nav aria-label="森びとの画面" className="mt-4 flex flex-wrap gap-x-4">
       {LINKS.map((link) =>

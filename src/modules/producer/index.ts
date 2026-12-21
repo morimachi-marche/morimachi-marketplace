@@ -298,6 +298,13 @@ export function getProducerScreenState(
   return screen.getProducerScreenState({ createUserClient }, member);
 }
 
+// 森びとの、今のアプリケーション手数料の率を返す(商品の登録の画面。FR-320)。
+export function getOwnApplicationFeePercent(
+  member: Pick<LoggedInMember, "memberId" | "accessToken">,
+): Promise<number | null> {
+  return screen.getOwnApplicationFeePercent({ createUserClient }, member);
+}
+
 // 生産者の画面の、そのページで使う部品を使う許可を作る(IF-020)。部品の許可の入口が、許可を作るたびに呼ぶ。
 export function createProducerScreenSession(
   member: LoggedInMember,

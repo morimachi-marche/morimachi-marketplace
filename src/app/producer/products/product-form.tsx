@@ -1,0 +1,957 @@
+"use client";
+
+import {
+  type FormEvent,
+  type ReactNode,
+  startTransition,
+  useActionState,
+  useState,
+} from "react";
+
+import { buttonClass } from "@/components/button";
+import { Checkbox, RadioGroup } from "@/components/choice";
+import {
+  Field,
+  fieldDescribedBy,
+  FieldError,
+  INPUT_CLASS,
+  Select,
+  TextInput,
+} from "@/components/field";
+import { FormSection } from "@/components/form-section";
+import { errorCountTitle, Notice } from "@/components/notice";
+import { TextLink } from "@/components/text-link";
+import { Textarea } from "@/components/textarea";
+import { characterLength } from "@/lib/text-length";
+import type {
+  ProductField,
+  ProductInput,
+  ProductInputError,
+} from "@/modules/product";
+// 価格を入れるたびに、ブラウザーで受け取る額を求めるため、計算のファイルを直接読み込む(payout.ts の注記)。
+import { estimatePayout } from "@/modules/product/payout";
+
+import { saveProductAction } from "./actions";
+import {
+  initialProductFormState,
+  missingMessage,
+  productEditPath,
+  type ProductFormState,
+  type ProductFormTarget,
+  productErrorMessage,
+} from "./state";
+
+// 商品の登録と更新の画面(SCR-038)のフォーム。追加の案の「商品の登録(直した案)」の順(商品のこと、受け渡し、
+// お客さんに書いてもらうこと、食品や化粧品の表示、確認)で欄を置き、選んだ受け渡しの方法と送料の決め方に要る欄だけを示す。
+// 入力は、状態(useState)で持つ。誤りを返したときに、入れた値を消さないためである。
+// 隠れた欄の値は、送らない(モジュールが、合わない値を捨てるが、送る値を画面に見えるものと同じにするため)。
+// 写真の欄は「商品の写真」の作業で、「お客さんからの見え方を確かめる」は「商品の一覧と商品ページ」の作業で足す。
+
+export type ProductFormLimits = {
+  nameMaxLength: number;
+  descriptionMaxLength: number;
+  labelingMaxLength: number;
+  pickupPlaceMaxLength: number;
+  orderQuestionMaxLength: number;
+  unitLabelMaxLength: number;
+  defaultUnitLabel: string;
+  regionalSizes: readonly number[];
+  coolSizeMax: number;
+  preparationDaysMax: number;
+  deliveryDaysMax: number;
+};
+
+const TAX_RATE_OPTIONS = [
+  { value: "standard", label: "10%", description: "ふつうの商品" },
+  {
+    value: "reduced",
+    label: "8%",
+    description: "食べ物と飲み物(お酒を除く)",
+  },
+  {
+    value: "exempt",
+    label: "対象外",
+    description: "消費税を納めていない方(免税事業者)",
+  },
+] as const;
+
+const FULFILLMENT_OPTIONS = [
+  { value: "shipping", label: "発送する", description: "運送会社で送ります" },
+  {
+    value: "pickup",
+    label: "店で受け取る",
+    description: "お客さんが、店に取りに来ます。送料はかかりません",
+  },
+] as const;
+
+const SHIPPING_FEE_OPTIONS = [
+  {
+    value: "free",
+    label: "送料無料",
+    description: "送料は、森びとが負担します",
+  },
+  { value: "flat", label: "全国一律", description: "どこに送っても同じ額" },
+  {
+    value: "regional",
+    label: "地域別",
+    description: "ヤマト運輸の料金を、送り先に合わせて自動で計算します",
+  },
+] as const;
+
+const DELIVERY_DATE_OPTIONS = [
+  {
+    value: "on",
+    label: "受ける",
+    description: "お客さんが、届く日を選べます",
+  },
+  { value: "off", label: "受けない" },
+] as const;
+
+const RETURNS_OPTIONS = [
+  { value: "yes", label: "受ける" },
+  { value: "no", label: "受けない" },
+] as const;
+
+// 誤りを返したが、項目ごとの誤りがないとき(データベースの決まりで断られたとき)の文。
+const FORM_ERROR = "保存できませんでした。入力を確かめてください。";
+
+export function ProductForm({
+  initial,
+  initialTarget,
+  published,
+  applicationFeePercent,
+  limits,
+}: {
+  initial: ProductInput;
+  // 直す商品と、画面を開いたときの版の番号。新しい商品では null。
+  initialTarget: ProductFormTarget;
+  // 公開中の商品。下書きに戻せず、受け渡しの方法を変えられない(FR-312)。
+  published: boolean;
+  applicationFeePercent: number;
+  limits: ProductFormLimits;
+}) {
+  const [state, formAction, pending] = useActionState(
+    saveProductAction,
+    initialProductFormState,
+  );
+  const [values, setValues] = useState<ProductInput>(
+    state.status === "idle" ? initial : state.input,
+  );
+  const [licenseConfirmed, setLicenseConfirmed] = useState(
+    state.status === "idle" ? false : state.licenseConfirmed,
+  );
+  const target = state.status === "idle" ? initialTarget : state.target;
+  const update = (key: ProductField, value: string) =>
+    setValues((current) => ({ ...current, [key]: value }));
+  const error = fieldErrors(state);
+  // 送信は、自分で行う。React は、action で送ったフォームを、終わったあとに初めの状態に戻し、状態で持つチェックと選択肢の
+  // 印が画面から外れる。そのまま次に送ると、選んだ値が送られない(誤りを直して送り直すと、選んだ値が消える)。
+  // 押したボタン(intent)は、submitter を渡して入れる。
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(
+      event.currentTarget,
+      (event.nativeEvent as SubmitEvent).submitter,
+    );
+    startTransition(() => formAction(formData));
+  };
+
+  // 数え方が空のときは、保存で「個」になるため、画面でも「個」と示す。
+  const unit = values.unitLabel.trim() || limits.defaultUnitLabel;
+  const isShipping = values.fulfillmentMethod === "shipping";
+  const isPickup = values.fulfillmentMethod === "pickup";
+  const acceptsDeliveryDate = isPickup || values.acceptsDeliveryDate === "on";
+  const preparationDays = parseInteger(values.preparationDays);
+  const coolSizeTooLarge = (size: number) =>
+    values.regionalCool === "on" && size > limits.coolSizeMax;
+
+  return (
+    <form
+      action={formAction}
+      onSubmit={submit}
+      className="flex flex-col gap-10"
+      noValidate
+    >
+      {target ? (
+        <>
+          <input type="hidden" name="productId" value={target.productId} />
+          <input type="hidden" name="version" value={target.version} />
+        </>
+      ) : null}
+      <FormNotice state={state} published={published} target={target} />
+
+      <FormSection id="product-about" number={1} title="商品のこと">
+        <TextField
+          id="product-name"
+          name="name"
+          label="商品の名前"
+          required
+          maxLength={limits.nameMaxLength}
+          value={values.name}
+          error={error("name")}
+          onChange={(value) => update("name", value)}
+        />
+        <TextAreaField
+          id="product-description"
+          name="description"
+          label="説明"
+          required
+          hint="書くことの見出し(▼ どんな商品か など)を、初めから入れてあります。要らない見出しは、消してかまいません。"
+          rows={8}
+          maxLength={limits.descriptionMaxLength}
+          value={values.description}
+          error={error("description")}
+          onChange={(value) => update("description", value)}
+        />
+        <TextField
+          id="product-price"
+          name="price"
+          label="価格(税込)"
+          required
+          hint="消費税を含めた、お客さんが払う額です。50円から入れられます。"
+          inputMode="numeric"
+          prefix="¥"
+          widthClass="tablet:max-w-field-phone"
+          value={values.price}
+          error={error("price")}
+          onChange={(value) => update("price", value)}
+        />
+        <PayoutEstimateBox
+          values={values}
+          unit={unit}
+          applicationFeePercent={applicationFeePercent}
+        />
+        <RadioGroup
+          id="product-taxRate"
+          name="taxRate"
+          legend="消費税の税率"
+          options={TAX_RATE_OPTIONS}
+          value={values.taxRate}
+          onChange={(value) => update("taxRate", value)}
+          required
+          error={error("taxRate")}
+        />
+        <TextField
+          id="product-unitLabel"
+          name="unitLabel"
+          label="数え方"
+          hint="在庫の数と、買える数の単位です。「パック」「本」「袋」などに変えられます。"
+          maxLength={limits.unitLabelMaxLength}
+          widthClass="tablet:max-w-field-postal"
+          value={values.unitLabel}
+          error={error("unitLabel")}
+          onChange={(value) => update("unitLabel", value)}
+        />
+        <TextField
+          id="product-stock"
+          name="stock"
+          label="在庫の数"
+          required
+          hint="売れると、自動で減ります。0になると「在庫切れ」と出ます。"
+          inputMode="numeric"
+          suffix={unit}
+          widthClass="tablet:max-w-field-postal"
+          value={values.stock}
+          error={error("stock")}
+          onChange={(value) => update("stock", value)}
+        />
+      </FormSection>
+
+      <FormSection id="product-fulfillment" number={2} title="受け渡し">
+        {published ? (
+          // 無効にした選択肢は送られないため、選んだ値を隠した欄で送る(公開の関数は、変えていないことを確かめる)。
+          <input
+            type="hidden"
+            name="fulfillmentMethod"
+            value={values.fulfillmentMethod}
+          />
+        ) : null}
+        <RadioGroup
+          id="product-fulfillmentMethod"
+          name={published ? "fulfillmentMethodShown" : "fulfillmentMethod"}
+          legend="受け渡しの方法"
+          options={FULFILLMENT_OPTIONS}
+          value={values.fulfillmentMethod}
+          onChange={(value) => update("fulfillmentMethod", value)}
+          required
+          disabled={published}
+          hint={
+            published
+              ? "公開した商品の受け渡しの方法は、変えられません。変えるときは、商品をコピーして、別の商品として登録してください。"
+              : "両方で売るときは、商品をコピーして、もう1つ登録します。"
+          }
+          error={error("fulfillmentMethod")}
+        />
+
+        {isShipping ? (
+          <>
+            <RadioGroup
+              id="product-shippingFeeType"
+              name="shippingFeeType"
+              legend="送料"
+              options={SHIPPING_FEE_OPTIONS}
+              value={values.shippingFeeType}
+              onChange={(value) => update("shippingFeeType", value)}
+              required
+              error={error("shippingFeeType")}
+            />
+            {values.shippingFeeType === "flat" ? (
+              <TextField
+                id="product-flatShippingFee"
+                name="flatShippingFee"
+                label="送料の額(税込)"
+                required
+                inputMode="numeric"
+                prefix="¥"
+                widthClass="tablet:max-w-field-phone"
+                value={values.flatShippingFee}
+                error={error("flatShippingFee")}
+                onChange={(value) => update("flatShippingFee", value)}
+              />
+            ) : null}
+            {values.shippingFeeType === "regional" ? (
+              <>
+                <Field
+                  id="product-regionalSize"
+                  label="荷物のサイズ"
+                  required
+                  hint={`ふつうの宅急便は200サイズまで、クール宅急便は${limits.coolSizeMax}サイズまでです。`}
+                  error={error("regionalSize")}
+                >
+                  <Select
+                    id="product-regionalSize"
+                    name="regionalSize"
+                    value={values.regionalSize}
+                    onChange={(event) =>
+                      update("regionalSize", event.target.value)
+                    }
+                    aria-invalid={error("regionalSize") !== undefined}
+                    aria-describedby={fieldDescribedBy("product-regionalSize", {
+                      hint: true,
+                      error: error("regionalSize"),
+                    })}
+                    className="tablet:max-w-field-prefecture"
+                  >
+                    <option value="">選んでください</option>
+                    {limits.regionalSizes.map((size) => (
+                      <option
+                        key={size}
+                        value={String(size)}
+                        disabled={coolSizeTooLarge(size)}
+                      >
+                        {size} サイズ
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Checkbox
+                  name="regionalCool"
+                  label="クール宅急便で送る"
+                  checked={values.regionalCool === "on"}
+                  onChange={(event) =>
+                    update("regionalCool", event.target.checked ? "on" : "")
+                  }
+                />
+              </>
+            ) : null}
+            {values.shippingFeeType === "free" ||
+            values.shippingFeeType === "flat" ? (
+              <Checkbox
+                name="noHokkaidoOkinawa"
+                label="北海道と沖縄には送らない"
+                checked={values.noHokkaidoOkinawa === "on"}
+                onChange={(event) =>
+                  update("noHokkaidoOkinawa", event.target.checked ? "on" : "")
+                }
+              />
+            ) : null}
+            <Notice kind="info" role="note">
+              販売手数料のうち、決済の分は、送料を含む支払いの総額にかかります。森町マルシェの分は、商品の価格にかかり、送料にはかかりません。お客さんの都合で、発送したあとに返金するときは、お客さんが払った送料を引いて返します。
+            </Notice>
+          </>
+        ) : null}
+
+        {/* 受け渡しの方法を選ぶ前から示す。どの商品にも要る項目で、隠すと、公開に足りない項目として示せないため */}
+        <TextField
+          id="product-maxQuantity"
+          name="maxQuantity"
+          label="1回の注文で買える数"
+          required
+          hint={
+            isShipping
+              ? "1回の注文で、お客さんが買える数の上限です。1つの箱に入る数までにします。"
+              : "1回の注文で、お客さんが買える数の上限です。"
+          }
+          inputMode="numeric"
+          suffix={`${unit}まで`}
+          widthClass="tablet:max-w-field-postal"
+          value={values.maxQuantity}
+          error={error("maxQuantity")}
+          onChange={(value) => update("maxQuantity", value)}
+        />
+
+        {isShipping ? (
+          <>
+            <TextField
+              id="product-deliveryDays"
+              name="deliveryDays"
+              label="発送までの日数"
+              required
+              hint={`1日から${limits.deliveryDaysMax}日までです。`}
+              inputMode="numeric"
+              prefix="注文から"
+              suffix="日以内"
+              widthClass="tablet:max-w-field-postal"
+              value={values.deliveryDays}
+              error={error("deliveryDays")}
+              onChange={(value) => update("deliveryDays", value)}
+            />
+            <RadioGroup
+              id="product-acceptsDeliveryDate"
+              name="acceptsDeliveryDate"
+              legend="日時の指定"
+              options={DELIVERY_DATE_OPTIONS}
+              value={values.acceptsDeliveryDate === "on" ? "on" : "off"}
+              onChange={(value) =>
+                update("acceptsDeliveryDate", value === "on" ? "on" : "")
+              }
+              required
+            />
+            <Notice kind="info" role="note">
+              注文から30日を超えて発送する商品は、売れません。American Express
+              で支払われた注文は、注文から7日以内に発送する必要があります。
+            </Notice>
+          </>
+        ) : null}
+
+        {isPickup ? (
+          <TextAreaField
+            id="product-pickupPlace"
+            name="pickupPlace"
+            label="受け取る場所"
+            required
+            hint="お客さんが受け取りに行く場所です。店の名前と住所、目印などを書きます。"
+            rows={3}
+            maxLength={limits.pickupPlaceMaxLength}
+            value={values.pickupPlace}
+            error={error("pickupPlace")}
+            onChange={(value) => update("pickupPlace", value)}
+          />
+        ) : null}
+
+        {acceptsDeliveryDate ? (
+          <>
+            <TextField
+              id="product-preparationDays"
+              name="preparationDays"
+              label={isPickup ? "受け取れる日" : "届く日を選べる日"}
+              required
+              hint={
+                isPickup
+                  ? "注文の日から数えて、何日後から受け取れるかです。0日にすると、注文の当日に受け取れます。"
+                  : "注文の日から数えて、何日後の日から選べるかです。"
+              }
+              inputMode="numeric"
+              prefix="注文の"
+              suffix="日後から"
+              widthClass="tablet:max-w-field-postal"
+              value={values.preparationDays}
+              error={error("preparationDays")}
+              onChange={(value) => update("preparationDays", value)}
+            />
+            {isPickup && preparationDays === 0 ? (
+              <Field
+                id="product-sameDayOrderDeadline"
+                label="当日受け取りの締め切り時刻"
+                required
+                hint="この時刻までの注文は、その日に受け取れます。過ぎた注文は、翌日からの受け取りになります。"
+                error={error("sameDayOrderDeadline")}
+              >
+                <TextInput
+                  id="product-sameDayOrderDeadline"
+                  name="sameDayOrderDeadline"
+                  type="time"
+                  value={values.sameDayOrderDeadline}
+                  onChange={(event) =>
+                    update("sameDayOrderDeadline", event.target.value)
+                  }
+                  aria-invalid={error("sameDayOrderDeadline") !== undefined}
+                  aria-describedby={fieldDescribedBy(
+                    "product-sameDayOrderDeadline",
+                    { hint: true, error: error("sameDayOrderDeadline") },
+                  )}
+                  className="tablet:max-w-field-date"
+                />
+              </Field>
+            ) : null}
+            <Notice kind="info" role="note">
+              お客さんが選べる日は、注文の日の28日後までです。American Express
+              で払うお客さんは、5日後までの日だけ選べます。
+            </Notice>
+          </>
+        ) : null}
+
+        {isPickup ? (
+          <TextField
+            id="product-cancellationFeePercent"
+            name="cancellationFeePercent"
+            label="キャンセル料"
+            required
+            hint="受け取る日の前日までのキャンセルは、無料です。当日のキャンセルと、受け取りに来なかったときに、価格のこの率までのキャンセル料をいただけます。率は、お客さんが買う前に示します。"
+            inputMode="numeric"
+            prefix="価格の"
+            suffix="%"
+            widthClass="tablet:max-w-field-postal"
+            value={values.cancellationFeePercent}
+            error={error("cancellationFeePercent")}
+            onChange={(value) => update("cancellationFeePercent", value)}
+          />
+        ) : null}
+
+        <RadioGroup
+          id="product-acceptsBuyerReturns"
+          name="acceptsBuyerReturns"
+          legend="お客さんの都合の返品"
+          options={RETURNS_OPTIONS}
+          value={values.acceptsBuyerReturns}
+          onChange={(value) => update("acceptsBuyerReturns", value)}
+          required
+          hint="「受けない」は、商品ページに示します。商品の不具合の申し出は、どちらでも受けます。"
+          error={error("acceptsBuyerReturns")}
+        />
+      </FormSection>
+
+      <FormSection
+        id="product-question"
+        number={3}
+        title="お客さんに書いてもらうこと"
+      >
+        <TextAreaField
+          id="product-orderQuestion"
+          name="orderQuestion"
+          label="注文のときの質問"
+          hint="詰め合わせの中身など、注文のときに聞きたいことがあれば書きます。例: 「おにぎりの種類と数を書いてください(うめ、鮭、シーチキン)」"
+          rows={3}
+          maxLength={limits.orderQuestionMaxLength}
+          value={values.orderQuestion}
+          error={error("orderQuestion")}
+          onChange={(value) => update("orderQuestion", value)}
+        />
+        {values.orderQuestion.trim() !== "" ? (
+          <Checkbox
+            name="orderAnswerRequired"
+            label="この質問への答えを、必ず書いてもらう"
+            checked={values.orderAnswerRequired === "on"}
+            onChange={(event) =>
+              update("orderAnswerRequired", event.target.checked ? "on" : "")
+            }
+          />
+        ) : null}
+      </FormSection>
+
+      <FormSection id="product-labeling" number={4} title="食品や化粧品の表示">
+        <TextAreaField
+          id="product-labelingText"
+          name="labeling"
+          label="商品の表示"
+          hint="原材料、内容量、賞味期限、保存方法など、法律で表示が必要なものを書きます。"
+          rows={4}
+          maxLength={limits.labelingMaxLength}
+          value={values.labeling}
+          error={error("labeling")}
+          onChange={(value) => update("labeling", value)}
+        />
+      </FormSection>
+
+      <FormSection id="product-confirm" number={5} title="確認">
+        {published ? (
+          <button
+            type="submit"
+            name="intent"
+            value="update"
+            disabled={pending}
+            className={buttonClass({ fullWidth: true })}
+          >
+            {pending ? "保存しています" : "変更を保存する"}
+          </button>
+        ) : (
+          <>
+            <div className="flex flex-col gap-1.5 rounded-input border border-border-strong px-4 py-3">
+              <Checkbox
+                name="licenseConfirmed"
+                label="この商品を作って売るために必要な許可や届け出は、すべて済ませていて、期限も切れていません"
+                checked={licenseConfirmed}
+                onChange={(event) => setLicenseConfirmed(event.target.checked)}
+                error={licenseError(state)}
+                aria-describedby={
+                  licenseError(state) ? "product-license-error" : undefined
+                }
+              />
+              {licenseError(state) ? (
+                <FieldError id="product-license-error">
+                  公開するには、確かめてチェックを入れてください。
+                </FieldError>
+              ) : (
+                <p className="text-note text-text-muted">
+                  公開するたびに確かめます。下書きの保存には要りません。
+                </p>
+              )}
+            </div>
+            <button
+              type="submit"
+              name="intent"
+              value="publish"
+              disabled={pending}
+              className={buttonClass({ fullWidth: true })}
+            >
+              {pending ? "保存しています" : "この内容で公開する"}
+            </button>
+            <button
+              type="submit"
+              name="intent"
+              value="draft"
+              disabled={pending}
+              className={buttonClass({ variant: "outline", fullWidth: true })}
+            >
+              下書きに保存する
+            </button>
+          </>
+        )}
+      </FormSection>
+    </form>
+  );
+}
+
+// 価格(と全国一律の送料)を入れると、その場で、販売手数料と受け取る額を示す(FR-320)。数え方の1つ分を売ったときの額である。
+// 販売手数料は、決済の分と森町マルシェの分を足した額で、1行で示す。内訳は、利用規約(販売者向け)に書く。
+// 率は、画面に示さない(議事録_2026_1221)。
+function PayoutEstimateBox({
+  values,
+  unit,
+  applicationFeePercent,
+}: {
+  values: ProductInput;
+  unit: string;
+  applicationFeePercent: number;
+}) {
+  const price = parseInteger(values.price);
+  const isShipping = values.fulfillmentMethod === "shipping";
+  const isFlat = isShipping && values.shippingFeeType === "flat";
+  const flatFee = isFlat ? parseInteger(values.flatShippingFee) : null;
+  const estimate =
+    price !== null && price >= 50
+      ? estimatePayout({
+          price,
+          shippingFee: flatFee ?? 0,
+          applicationFeePercent,
+        })
+      : null;
+
+  return (
+    <section
+      aria-labelledby="payout-heading"
+      className="flex flex-col gap-1 rounded-card bg-brand-surface px-4 py-3"
+    >
+      <h3 id="payout-heading" className="font-bold">
+        あなたが受け取る額
+      </h3>
+      {estimate ? (
+        <dl className="flex flex-col gap-1 tabular-nums" aria-live="polite">
+          <Row label="価格(税込)" value={yen(estimate.price)} />
+          {isFlat && flatFee !== null ? (
+            <Row label="送料(全国一律)" value={yen(estimate.shippingFee)} />
+          ) : null}
+          <Row
+            label="販売手数料"
+            value={`− ${yen(estimate.paymentFee + estimate.applicationFee)}`}
+          />
+          <div className="mt-1 flex justify-between gap-4 border-t border-border pt-1 text-heading font-bold">
+            <dt>受け取る額</dt>
+            <dd>{yen(estimate.payout)}</dd>
+          </div>
+        </dl>
+      ) : (
+        <p>価格を入れると、その場で計算します。</p>
+      )}
+      <p className="mt-1 text-note text-text-muted">
+        1{unit}を売ったときの、およその額です。
+        {isShipping && values.shippingFeeType === "regional"
+          ? "地域別の送料は、送り先で変わるため、入れていません。"
+          : null}
+        販売手数料について、詳しくは、
+        <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
+        をご覧ください。
+      </p>
+    </section>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt>{label}</dt>
+      <dd className="shrink-0">{value}</dd>
+    </div>
+  );
+}
+
+// フォームの上の帯。保存しなかったとき、下書きには保存したが公開できなかったときに、理由と直す場所を示す。
+function FormNotice({
+  state,
+  published,
+  target,
+}: {
+  state: ProductFormState;
+  published: boolean;
+  target: ProductFormTarget;
+}) {
+  switch (state.status) {
+    case "idle":
+      return null;
+    case "invalid": {
+      const kinds = Object.values(state.errors);
+      return (
+        <Notice
+          kind="error"
+          title={errorCountTitle(kinds.length, {
+            allMissing: kinds.every((kind) => kind === "required"),
+          })}
+        />
+      );
+    }
+    case "save_failed":
+      switch (state.failure) {
+        case "conflict":
+          return (
+            <Notice
+              kind="error"
+              title="保存できませんでした。画面を開いたあとに、ほかの操作で商品が変わりました。"
+            >
+              入れた値は、まだ保存していません。
+              {target ? (
+                <>
+                  <TextLink href={productEditPath(target.productId)}>
+                    開き直して
+                  </TextLink>
+                  、今の内容を確かめてから、もう一度入れてください。
+                </>
+              ) : null}
+            </Notice>
+          );
+        case "fulfillment_locked":
+          return (
+            <Notice kind="error" title="保存できませんでした。">
+              公開した商品の受け渡しの方法は、変えられません。変えるときは、商品をコピーして、別の商品として登録してください。
+            </Notice>
+          );
+        case "invalid":
+          return published && state.missing.length > 0 ? (
+            <Notice
+              kind="error"
+              title={`公開中の商品は、必須の項目を空にできません。入力していない項目が${state.missing.length}つあります。`}
+            />
+          ) : (
+            <Notice kind="error">{FORM_ERROR}</Notice>
+          );
+      }
+      return null;
+    case "not_published":
+      return (
+        <Notice
+          kind="error"
+          title="下書きに保存しました。まだ公開していません。"
+        >
+          {publishMessage(state.publish, state.missing.length)}
+        </Notice>
+      );
+  }
+}
+
+function publishMessage(
+  result: Extract<ProductFormState, { status: "not_published" }>["publish"],
+  missingCount: number,
+): ReactNode {
+  switch (result) {
+    case "license_not_confirmed":
+      return "公開するには、販売に必要な許可を確かめて、「確認」のチェックを入れてください。";
+    case "legal_notice_missing":
+      return (
+        <>
+          公開するには、先に、
+          <TextLink href="/producer/profile">森びとの情報</TextLink>
+          の画面で、特定商取引法に基づく表記を登録してください。
+        </>
+      );
+    case "shipping_origin_missing":
+      return (
+        <>
+          発送する商品を公開するには、先に、
+          <TextLink href="/producer/profile">森びとの情報</TextLink>
+          の画面で、発送元の都道府県を登録してください。
+        </>
+      );
+    case "incomplete":
+      return `公開するには、入力していない項目が${missingCount}つあります。赤い文字の欄を入れてください。`;
+    case "cannot_publish":
+      return "今は、商品を公開できません。森町マルシェにお問い合わせください。";
+    case "not_draft":
+      return "この商品は、すでに公開しています。画面を開き直してください。";
+    case "not_found":
+    case "not_producer":
+      return null;
+  }
+}
+
+function licenseError(state: ProductFormState): boolean {
+  return (
+    state.status === "not_published" &&
+    state.publish === "license_not_confirmed"
+  );
+}
+
+// 欄ごとの誤りの文。入力の誤りを先に示し、なければ、公開(または公開中の商品の保存)に足りない項目を示す。
+function fieldErrors(
+  state: ProductFormState,
+): (field: ProductField) => string | undefined {
+  return (field) => {
+    if (state.status === "invalid") {
+      const error: ProductInputError | undefined = state.errors[field];
+      return error ? productErrorMessage(field, error) : undefined;
+    }
+    if (
+      (state.status === "not_published" || state.status === "save_failed") &&
+      state.missing.includes(field)
+    ) {
+      return missingMessage(field);
+    }
+    return undefined;
+  };
+}
+
+function TextField({
+  id,
+  name,
+  label,
+  required = false,
+  hint,
+  inputMode,
+  maxLength,
+  prefix,
+  suffix,
+  widthClass,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  required?: boolean;
+  hint?: string;
+  inputMode?: "numeric";
+  maxLength?: number;
+  prefix?: string;
+  suffix?: string;
+  widthClass?: string;
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const count =
+    maxLength !== undefined
+      ? { length: characterLength(value.trim()), max: maxLength }
+      : undefined;
+  const input = (
+    <input
+      id={id}
+      name={name}
+      type="text"
+      inputMode={inputMode}
+      autoComplete="off"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      aria-invalid={error !== undefined}
+      aria-describedby={fieldDescribedBy(id, { hint, count, error })}
+      className={`${INPUT_CLASS} ${widthClass ?? ""}`}
+    />
+  );
+  return (
+    <Field
+      id={id}
+      label={label}
+      required={required}
+      hint={hint}
+      count={count}
+      error={error}
+    >
+      {prefix || suffix ? (
+        <div className="flex items-center gap-2">
+          {prefix ? <span className="shrink-0 font-bold">{prefix}</span> : null}
+          {input}
+          {suffix ? <span className="shrink-0">{suffix}</span> : null}
+        </div>
+      ) : (
+        input
+      )}
+    </Field>
+  );
+}
+
+function TextAreaField({
+  id,
+  name,
+  label,
+  required = false,
+  hint,
+  rows,
+  maxLength,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  required?: boolean;
+  hint?: string;
+  rows: number;
+  maxLength: number;
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const count = { length: characterLength(value.trim()), max: maxLength };
+  return (
+    <Field
+      id={id}
+      label={label}
+      required={required}
+      hint={hint}
+      count={count}
+      error={error}
+    >
+      <Textarea
+        id={id}
+        name={name}
+        rows={rows}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error !== undefined}
+        aria-describedby={fieldDescribedBy(id, { hint, count, error })}
+      />
+    </Field>
+  );
+}
+
+// 数の欄の値を、整数に直す。全角の数字とカンマを受け付ける(モジュールの確かめと同じ)。数でないときは null。
+function parseInteger(value: string): number | null {
+  const normalized = value
+    .trim()
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[,，]/g, "");
+  return /^[0-9]+$/.test(normalized) ? Number(normalized) : null;
+}
+
+function yen(value: number): string {
+  return `¥${value.toLocaleString("ja-JP")}`;
+}
