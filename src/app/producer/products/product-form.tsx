@@ -1,6 +1,12 @@
 "use client";
 
-import { type ReactNode, useActionState, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  startTransition,
+  useActionState,
+  useState,
+} from "react";
 
 import { buttonClass } from "@/components/button";
 import { Checkbox, RadioGroup } from "@/components/choice";
@@ -140,6 +146,17 @@ export function ProductForm({
   const update = (key: ProductField, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   const error = fieldErrors(state);
+  // 送信は、自分で行う。React は、action で送ったフォームを、終わったあとに初めの状態に戻し、状態で持つチェックと選択肢の
+  // 印が画面から外れる。そのまま次に送ると、選んだ値が送られない(誤りを直して送り直すと、選んだ値が消える)。
+  // 押したボタン(intent)は、submitter を渡して入れる。
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(
+      event.currentTarget,
+      (event.nativeEvent as SubmitEvent).submitter,
+    );
+    startTransition(() => formAction(formData));
+  };
 
   const isShipping = values.fulfillmentMethod === "shipping";
   const isPickup = values.fulfillmentMethod === "pickup";
@@ -149,7 +166,12 @@ export function ProductForm({
     values.regionalCool === "on" && size > limits.coolSizeMax;
 
   return (
-    <form action={formAction} className="flex flex-col gap-10" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submit}
+      className="flex flex-col gap-10"
+      noValidate
+    >
       {target ? (
         <>
           <input type="hidden" name="productId" value={target.productId} />
