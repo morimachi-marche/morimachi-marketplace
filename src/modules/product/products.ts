@@ -89,9 +89,12 @@ export type ProductValue = {
   orderAnswerRequired: boolean;
 };
 
+// 商品の状態。下書き、公開、保管中(FR-324)。保管中の商品は、お客さんに見えず、注文できず、販売も止まっている。
+export type ProductStatus = "draft" | "published" | "archived";
+
 export type Product = ProductValue & {
   productId: string;
-  status: "draft" | "published";
+  status: ProductStatus;
   salesStopped: boolean;
   licenseConfirmedAt: string | null;
   publishedAt: string | null;
@@ -332,6 +335,7 @@ export function missingForPublish(value: ProductValue): ProductField[] {
 //   invalid: データベースの決まりに合わなかった(公開した商品で、公開の条件を外す入力を含む)。
 //   conflict: 画面を開いたあとに、商品が変わった(注文で在庫が減った、ほかのタブで直したなど)。開き直してもらう。
 //   fulfillment_locked: 公開した商品の受け渡しの方法を変えようとした。変えるときは、コピーして別の商品にする。
+//   archived: 保管中の商品は、保存しない。直すときは、保管を解除してから直す(FR-324)。
 //   not_found: 自分の商品にない。
 //   not_producer: ログインを終えた、役割が外れていない森びとでない。
 export type SaveProductResult =
@@ -341,6 +345,7 @@ export type SaveProductResult =
         | "invalid"
         | "conflict"
         | "fulfillment_locked"
+        | "archived"
         | "not_found"
         | "not_producer";
     };
@@ -427,6 +432,7 @@ function toSaveProductResult(data: {
     data.status === "invalid" ||
     data.status === "conflict" ||
     data.status === "fulfillment_locked" ||
+    data.status === "archived" ||
     data.status === "not_found" ||
     data.status === "not_producer"
   ) {
@@ -538,6 +544,87 @@ type ProductRow = Pick<
   | "version"
 >;
 
+// 公開した商品を保管する(FR-324)。販売も止まる。結果は、データベースの関数の返す値と同じである。
+//   archived: 保管した。not_published: 公開した商品でない(下書きと、保管中の商品)。
+export type ArchiveProductResult =
+  "archived" | "not_published" | "not_found" | "not_producer";
+
+export async function archiveProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+): Promise<ArchiveProductResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_archive", { p_product_id: productId });
+  if (error) {
+    throw error;
+  }
+  if (
+    data === "archived" ||
+    data === "not_published" ||
+    data === "not_found" ||
+    data === "not_producer"
+  ) {
+    return data;
+  }
+  throw new Error(`商品の保管の結果が正しくありません: ${data}`);
+}
+
+// 保管を解除して、公開に戻す(FR-324)。販売停止中のままにする(森びとが中身を確かめてから再開する)。
+//   restored: 公開に戻した。not_archived: 保管中の商品でない。
+export type UnarchiveProductResult =
+  "restored" | "not_archived" | "not_found" | "not_producer";
+
+export async function unarchiveProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+): Promise<UnarchiveProductResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_unarchive", { p_product_id: productId });
+  if (error) {
+    throw error;
+  }
+  if (
+    data === "restored" ||
+    data === "not_archived" ||
+    data === "not_found" ||
+    data === "not_producer"
+  ) {
+    return data;
+  }
+  throw new Error(`商品の保管を解除した結果が正しくありません: ${data}`);
+}
+
+// 下書きを削除する(FR-323)。公開した商品と保管中の商品は削除しない(注文と通知の記録につながるため)。
+//   deleted: 削除した。not_draft: 下書きでない。
+export type DeleteDraftResult =
+  "deleted" | "not_draft" | "not_found" | "not_producer";
+
+export async function deleteDraftProduct(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+): Promise<DeleteDraftResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_delete_draft", { p_product_id: productId });
+  if (error) {
+    throw error;
+  }
+  if (
+    data === "deleted" ||
+    data === "not_draft" ||
+    data === "not_found" ||
+    data === "not_producer"
+  ) {
+    return data;
+  }
+  throw new Error(`下書きの削除の結果が正しくありません: ${data}`);
+}
+
 // 商品の一覧(SCR-037)の1ページの件数。
 export const OWN_PRODUCTS_PAGE_SIZE = 10;
 
@@ -554,10 +641,13 @@ export type ProductSummary = Pick<
   | "updatedAt"
 >;
 
+// 商品の一覧の表示。active は、下書きと公開した商品(ふだんの表示)。archived は、保管中の商品だけ(FR-324)。
+export type OwnProductsView = "active" | "archived";
+
 export type OwnProductsPage = {
   products: ProductSummary[];
-  // 森びとの商品の全部の数。
-  total: number;
+  // 森びとの商品の数。表示ごとに数える(今の表示の件数とページ送りと、もう1つの表示への切り替えに示す)。
+  counts: Record<OwnProductsView, number>;
 };
 
 const PRODUCT_SUMMARY_COLUMNS =
@@ -573,10 +663,12 @@ export type ProductOwner = { accessToken: string; producerId: string };
 // 並びは、登録した順にする。直した順にすると、販売を止めたり直したりするたびに、その商品が一覧の先頭に移り、
 // 森びとが、操作した商品と、続けて操作するつもりだった商品を見失うためである。
 // 商品の数より後ろのページは、商品を返さず、商品の数だけを返す(画面が、最後のページを開き直す)。
+// view は、ふだんの表示(下書きと公開した商品)か、保管中の商品だけかである。
 export async function listOwnProducts(
   deps: ProductDeps,
   owner: ProductOwner,
   page: number,
+  view: OwnProductsView,
 ): Promise<OwnProductsPage> {
   if (!Number.isSafeInteger(page) || page < 1) {
     throw new Error(`ページの番号が正しくありません: ${page}`);
@@ -585,24 +677,46 @@ export async function listOwnProducts(
     throw new Error(`森びとの id が正しくありません: ${owner.producerId}`);
   }
   const db = deps.createUserClient(owner.accessToken);
-  const from = (page - 1) * OWN_PRODUCTS_PAGE_SIZE;
-  const { data, error, count } = await db
-    .from("products")
-    .select(PRODUCT_SUMMARY_COLUMNS, { count: "exact" })
-    .eq("producer_id", owner.producerId)
-    .order("created_at", { ascending: false })
-    .order("id")
-    .range(from, from + OWN_PRODUCTS_PAGE_SIZE - 1);
-  if (error?.code === RANGE_NOT_SATISFIABLE) {
-    // 範囲の始まりが、商品の数を超えている(データの口が断る)。商品の数だけを数え直す。
-    const counted = await db
+  const otherView = view === "active" ? "archived" : "active";
+  // 保管中の商品だけを読むか、保管中の商品を外して読むか。
+  const statusOperator = (target: OwnProductsView) =>
+    target === "archived" ? "eq" : "neq";
+  const countOf = (target: OwnProductsView) =>
+    db
       .from("products")
       .select("id", { count: "exact", head: true })
-      .eq("producer_id", owner.producerId);
+      .eq("producer_id", owner.producerId)
+      .filter("status", statusOperator(target), "archived");
+  const from = (page - 1) * OWN_PRODUCTS_PAGE_SIZE;
+  const [listed, other] = await Promise.all([
+    db
+      .from("products")
+      .select(PRODUCT_SUMMARY_COLUMNS, { count: "exact" })
+      .eq("producer_id", owner.producerId)
+      .filter("status", statusOperator(view), "archived")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, from + OWN_PRODUCTS_PAGE_SIZE - 1),
+    countOf(otherView),
+  ]);
+  if (other.error) {
+    throw other.error;
+  }
+  const otherCount = requireCount(other.count);
+  const { data, error, count } = listed;
+  if (error?.code === RANGE_NOT_SATISFIABLE) {
+    // 範囲の始まりが、商品の数を超えている(データの口が断る)。商品の数だけを数え直す。
+    const counted = await countOf(view);
     if (counted.error) {
       throw counted.error;
     }
-    return { products: [], total: requireCount(counted.count) };
+    return {
+      products: [],
+      counts: {
+        [view]: requireCount(counted.count),
+        [otherView]: otherCount,
+      } as Record<OwnProductsView, number>,
+    };
   }
   if (error) {
     throw error;
@@ -610,7 +724,7 @@ export async function listOwnProducts(
   return {
     products: data.map((row) => ({
       productId: row.id,
-      status: row.status === "published" ? "published" : "draft",
+      status: toProductStatus(row.status),
       name: row.name,
       price: row.price,
       stock: row.stock,
@@ -618,8 +732,18 @@ export async function listOwnProducts(
       salesStopped: row.sales_stopped,
       updatedAt: row.updated_at,
     })),
-    total: requireCount(count),
+    counts: {
+      [view]: requireCount(count),
+      [otherView]: otherCount,
+    } as Record<OwnProductsView, number>,
   };
+}
+
+function toProductStatus(status: string): ProductStatus {
+  if (status === "draft" || status === "published" || status === "archived") {
+    return status;
+  }
+  throw new Error(`商品の状態が正しくありません: ${status}`);
 }
 
 // データの口が、求めた範囲に行がないときに返す誤りのコード(PostgREST の「Requested range not satisfiable」)。
@@ -636,13 +760,18 @@ function requireCount(count: number | null): number {
 // 販売を止めていて在庫も0の商品は「販売停止中」にする(商品ページの表示と同じ順。FR-034)。
 // Stripe の支払いの受け付けが止まっていることは、商品ごとの札ではなく、一覧の上の案内で示す。札を「販売停止中」にすると、
 // 「販売を再開する」を押しても売れるようにならず、森びとが、何が止めているのかを分からなくなるため(議事録_2026_1221)。
-export type ProductListStatus = "draft" | "stopped" | "soldOut" | "selling";
+// 保管中の商品は、販売も止まっているが、「販売停止中」ではなく「保管中」と示す(お客さんに見えないことが分かるようにする)。
+export type ProductListStatus =
+  "draft" | "archived" | "stopped" | "soldOut" | "selling";
 
 export function productListStatus(
   product: Pick<ProductSummary, "status" | "salesStopped" | "stock">,
 ): ProductListStatus {
   if (product.status === "draft") {
     return "draft";
+  }
+  if (product.status === "archived") {
+    return "archived";
   }
   if (product.salesStopped) {
     return "stopped";
@@ -685,7 +814,7 @@ const UUID_PATTERN =
 function toProduct(row: ProductRow): Product {
   return {
     productId: row.id,
-    status: row.status === "published" ? "published" : "draft",
+    status: toProductStatus(row.status),
     name: row.name,
     description: row.description,
     price: row.price,

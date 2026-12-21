@@ -2,19 +2,20 @@ import { openTestDatabase } from "./supabase";
 
 // 商品のテストの記録を作る道具。記録は、テストごとに、コードで作る(基本設計書の TST-023)。
 // 商品の書き込みは、森びとのログインの状態で呼ぶ関数で行う。一覧の画面のテストで、状態の違う商品をまとめて用意するため、
-// データベースに直接接続して作る。公開した商品は、出品の条件(products_published_check)を満たす値で作る。
+// データベースに直接接続して作る。公開した商品と保管中の商品は、出品の条件(products_published_check)を満たす値で作る。
+// 保管中の商品は、販売を止めた状態で作る(products_archived_sales_stopped_check)。
 export async function createProduct(
   producerId: string,
   options: {
     name: string;
-    status: "draft" | "published";
+    status: "draft" | "published" | "archived";
     stock?: number;
     salesStopped?: boolean;
     unitLabel?: string;
     createdAt?: Date;
   },
 ): Promise<string> {
-  const published = options.status === "published";
+  const published = options.status !== "draft";
   const sql = openTestDatabase();
   try {
     const [product] = await sql<{ id: string }[]>`
@@ -39,7 +40,7 @@ export async function createProduct(
         ${published ? false : null},
         ${published ? new Date() : null},
         ${published ? new Date() : null},
-        ${options.salesStopped ?? false},
+        ${options.salesStopped ?? options.status === "archived"},
         ${options.createdAt ?? new Date()}
       )
       returning id

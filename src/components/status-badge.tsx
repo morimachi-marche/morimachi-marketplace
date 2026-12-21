@@ -3,13 +3,15 @@ export type StatusBadgeKind =
   | "selling" // 販売中
   | "soldOut" // 在庫切れ
   | "stopped" // 販売停止中
-  | "preparing"; // 準備中
+  | "preparing" // 準備中
+  | "archived"; // 保管中(お客さんに見えない)
 
 const KINDS: Record<StatusBadgeKind, string> = {
   selling: "border border-brand bg-brand-surface text-brand-dark",
   soldOut: "border border-border-strong bg-surface-muted text-text",
   stopped: "bg-text text-white",
   preparing: "bg-disabled text-text",
+  archived: "border border-border-strong bg-white text-text-muted",
 };
 
 export function StatusBadge({

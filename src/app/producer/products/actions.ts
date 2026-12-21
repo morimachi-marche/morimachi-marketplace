@@ -72,6 +72,9 @@ export async function saveProductAction(
         target,
         licenseConfirmed,
       };
+    case "archived":
+      // 画面を開いたあとに、ほかの画面で保管された。商品を直す画面を開き直し、保管中であることを示す。
+      redirect(currentPath);
     case "not_found":
       notFound();
     case "not_producer":

@@ -12,14 +12,18 @@ import * as shippingRateTable from "./shipping-rate-table";
 // 購入者に見せる読み取りと、送料の計算は、「出品と商品ページ」の続きの Issue で足す。
 
 export type {
+  ArchiveProductResult,
+  DeleteDraftResult,
   FulfillmentMethod,
   OwnProductsPage,
+  OwnProductsView,
   Product,
   ProductField,
   ProductInput,
   ProductInputError,
   ProductListStatus,
   ProductOwner,
+  ProductStatus,
   ProductSummary,
   ProductValidation,
   ProductValue,
@@ -29,6 +33,7 @@ export type {
   SetSalesStoppedResult,
   ShippingFeeType,
   TaxRate,
+  UnarchiveProductResult,
 } from "./products";
 export {
   COOL_SIZE_MAX,
@@ -63,8 +68,13 @@ export {
 // 森びとの商品を読む(SCR-037、SCR-038)。その人のログインの状態で読む(AUTH-040)。
 // owner は、ログインしている森びとの、アクセストークンと森びとの id である(requireProducer が返す)。
 // 一覧は、1ページ分(OWN_PRODUCTS_PAGE_SIZE)だけを読む。page は 1 から数える。
-export function listOwnProducts(owner: products.ProductOwner, page: number) {
-  return products.listOwnProducts({ createUserClient }, owner, page);
+// view は、ふだんの表示(下書きと公開した商品)か、保管中の商品だけか。
+export function listOwnProducts(
+  owner: products.ProductOwner,
+  page: number,
+  view: products.OwnProductsView,
+) {
+  return products.listOwnProducts({ createUserClient }, owner, page, view);
 }
 
 export function getOwnProduct(owner: products.ProductOwner, productId: string) {
@@ -111,6 +121,29 @@ export function setProductSalesStopped(
 // 商品をコピーして、同じ内容の下書きを作る。
 export function copyProduct(accessToken: string, productId: string) {
   return products.copyProduct({ createUserClient }, accessToken, productId);
+}
+
+// 公開した商品を保管する(FR-324)。販売も止まる。
+export function archiveProduct(accessToken: string, productId: string) {
+  return products.archiveProduct({ createUserClient }, accessToken, productId);
+}
+
+// 保管を解除して、公開に戻す(FR-324)。販売停止中のままにする。
+export function unarchiveProduct(accessToken: string, productId: string) {
+  return products.unarchiveProduct(
+    { createUserClient },
+    accessToken,
+    productId,
+  );
+}
+
+// 下書きを削除する(FR-323)。
+export function deleteDraftProduct(accessToken: string, productId: string) {
+  return products.deleteDraftProduct(
+    { createUserClient },
+    accessToken,
+    productId,
+  );
 }
 
 export type {

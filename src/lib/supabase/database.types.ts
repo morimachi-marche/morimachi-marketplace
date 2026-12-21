@@ -723,6 +723,9 @@ isOneToOne: true
 "producer_sync_stripe_account":
 { Args: { "p_deadline"?: string,"p_expected_version": number,"p_notification_id": string,"p_payments_enabled": boolean,"p_payouts_enabled"?: boolean,"p_producer_id": string,"p_requirements_due": boolean }; Returns: string
                            },
+"product_archive":
+{ Args: { "p_product_id": string }; Returns: string
+                           },
 "product_copy":
 { Args: { "p_product_id": string }; Returns: Database["public"]['CompositeTypes']["product_save_result"]
                           SetofOptions: {
@@ -731,6 +734,9 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"product_delete_draft":
+{ Args: { "p_product_id": string }; Returns: string
+                           },
 "product_import_shipping_rate_table":
 { Args: { "p_auth_user_id": string,"p_checked_on": string,"p_cool_fees": Json,"p_intra_prefecture_rates": Json,"p_rates": Json,"p_session_id": string }; Returns: string
                            },
@@ -750,6 +756,9 @@ isOneToOne: true
                            },
 "product_shipping_rate_table":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"product_unarchive":
+{ Args: { "p_product_id": string }; Returns: string
                            }
           }
           Enums: {

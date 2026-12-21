@@ -1,4 +1,5 @@
 import type {
+  OwnProductsView,
   ProductField,
   ProductInput,
   ProductInputError,
@@ -48,9 +49,25 @@ export const initialProductFormState = { status: "idle" } as const;
 // 商品の一覧(SCR-037)。森びとの画面のメニューの「商品」から開く。
 export const PRODUCT_LIST_PATH = "/producer/products";
 
-// 商品の一覧の、そのページの URL。1ページ目は、ページの番号を付けない。
-export function productListPath(page: number): string {
-  return page > 1 ? `${PRODUCT_LIST_PATH}?page=${page}` : PRODUCT_LIST_PATH;
+// 商品の一覧の、その表示とページの URL。ふだんの表示と1ページ目は、URL に付けない。
+// extra は、操作のあとに示す結果(result と product)である。
+export function productListPath(
+  page: number,
+  view: OwnProductsView = "active",
+  extra: Record<string, string> = {},
+): string {
+  const params = new URLSearchParams();
+  if (view === "archived") {
+    params.set("view", "archived");
+  }
+  if (page > 1) {
+    params.set("page", String(page));
+  }
+  for (const [key, value] of Object.entries(extra)) {
+    params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `${PRODUCT_LIST_PATH}?${query}` : PRODUCT_LIST_PATH;
 }
 
 export const PRODUCT_NEW_PATH = "/producer/products/new";

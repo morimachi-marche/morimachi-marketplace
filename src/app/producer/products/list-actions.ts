@@ -3,7 +3,14 @@
 import { notFound, redirect } from "next/navigation";
 
 import { getLoggedInMember } from "@/lib/current-member";
-import { copyProduct, setProductSalesStopped } from "@/modules/product";
+import {
+  archiveProduct,
+  copyProduct,
+  deleteDraftProduct,
+  type OwnProductsView,
+  setProductSalesStopped,
+  unarchiveProduct,
+} from "@/modules/product";
 
 import { PRODUCT_LIST_PATH, productEditPath, productListPath } from "./state";
 
@@ -37,10 +44,10 @@ export async function copyProductAction(formData: FormData): Promise<void> {
 export async function setSalesStoppedAction(formData: FormData): Promise<void> {
   const productId = text(formData.get("productId"));
   const stopped = text(formData.get("stopped")) === "true";
-  const listPath = productListPath(pageNumber(text(formData.get("page"))));
+  const { page, view } = listPosition(formData);
   const member = await getLoggedInMember();
   if (!member) {
-    redirect(listPath);
+    redirect(productListPath(page, view));
   }
   const result = await setProductSalesStopped(
     member.accessToken,
@@ -48,24 +55,95 @@ export async function setSalesStoppedAction(formData: FormData): Promise<void> {
     stopped,
   );
   switch (result) {
-    case "saved": {
-      const separator = listPath.includes("?") ? "&" : "?";
+    case "saved":
       redirect(
-        `${listPath}${separator}result=${stopped ? "stopped" : "resumed"}&product=${encodeURIComponent(productId)}`,
+        productListPath(page, view, {
+          result: stopped ? "stopped" : "resumed",
+          product: productId,
+        }),
       );
-    }
     case "not_found":
       notFound();
     case "not_published":
     case "not_producer":
-      // 下書きは販売を止めない。画面を開いたあとに状態が変わったときは、一覧を開き直して今の状態を示す。
-      redirect(listPath);
+      // 下書きと保管中の商品は、販売を止めない。画面を開いたあとに状態が変わったときは、一覧を開き直して今の状態を示す。
+      redirect(productListPath(page, view));
   }
 }
 
-function pageNumber(value: string): number {
-  const page = Number(value);
-  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
+// 公開した商品を保管する(FR-324)。終えたら、同じページの一覧に戻り、結果を示す。
+export async function archiveProductAction(formData: FormData): Promise<void> {
+  const productId = text(formData.get("productId"));
+  const { page, view } = listPosition(formData);
+  const member = await getLoggedInMember();
+  if (!member) {
+    redirect(productListPath(page, view));
+  }
+  const result = await archiveProduct(member.accessToken, productId);
+  switch (result) {
+    case "archived":
+      redirect(productListPath(page, view, { result: "archived" }));
+    case "not_found":
+      notFound();
+    case "not_published":
+    case "not_producer":
+      redirect(productListPath(page, view));
+  }
+}
+
+// 保管を解除して、公開に戻す(FR-324)。商品を直す画面から押したときも、一覧の保管中の表示に戻る。
+export async function unarchiveProductAction(
+  formData: FormData,
+): Promise<void> {
+  const productId = text(formData.get("productId"));
+  const { page, view } = listPosition(formData);
+  const member = await getLoggedInMember();
+  if (!member) {
+    redirect(productListPath(page, view));
+  }
+  const result = await unarchiveProduct(member.accessToken, productId);
+  switch (result) {
+    case "restored":
+      redirect(productListPath(page, view, { result: "restored" }));
+    case "not_found":
+      notFound();
+    case "not_archived":
+    case "not_producer":
+      redirect(productListPath(page, view));
+  }
+}
+
+// 下書きを削除する(FR-323)。画面で確かめてから送る。終えたら、同じページの一覧に戻り、結果を示す。
+export async function deleteDraftAction(formData: FormData): Promise<void> {
+  const productId = text(formData.get("productId"));
+  const { page, view } = listPosition(formData);
+  const member = await getLoggedInMember();
+  if (!member) {
+    redirect(productListPath(page, view));
+  }
+  const result = await deleteDraftProduct(member.accessToken, productId);
+  switch (result) {
+    case "deleted":
+      redirect(productListPath(page, view, { result: "deleted" }));
+    case "not_found":
+      // 2回押したときなど、もう消えている下書きは、一覧を開き直して今の状態を示す。
+      redirect(productListPath(page, view));
+    case "not_draft":
+    case "not_producer":
+      redirect(productListPath(page, view));
+  }
+}
+
+// 操作の前に開いていた一覧の表示とページ。
+function listPosition(formData: FormData): {
+  page: number;
+  view: OwnProductsView;
+} {
+  const page = Number(text(formData.get("page")));
+  return {
+    page: Number.isSafeInteger(page) && page >= 1 ? page : 1,
+    view: text(formData.get("view")) === "archived" ? "archived" : "active",
+  };
 }
 
 function text(value: FormDataEntryValue | null): string {
