@@ -40,10 +40,13 @@ async function ProductPublished({
   params,
 }: Pick<PageProps<"/producer/products/[productId]/published">, "params">) {
   const { productId } = await params;
-  const { accessToken } = await requireProducer(
+  const { accessToken, producer } = await requireProducer(
     productPublishedPath(productId),
   );
-  const product = await getOwnProduct(accessToken, productId);
+  const product = await getOwnProduct(
+    { accessToken, producerId: producer.producerId },
+    productId,
+  );
   if (!product) {
     notFound();
   }

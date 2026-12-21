@@ -19,6 +19,7 @@ export type {
   ProductInput,
   ProductInputError,
   ProductListStatus,
+  ProductOwner,
   ProductSummary,
   ProductValidation,
   ProductValue,
@@ -60,13 +61,14 @@ export {
 } from "./payout";
 
 // 森びとの商品を読む(SCR-037、SCR-038)。その人のログインの状態で読む(AUTH-040)。
+// owner は、ログインしている森びとの、アクセストークンと森びとの id である(requireProducer が返す)。
 // 一覧は、1ページ分(OWN_PRODUCTS_PAGE_SIZE)だけを読む。page は 1 から数える。
-export function listOwnProducts(accessToken: string, page: number) {
-  return products.listOwnProducts({ createUserClient }, accessToken, page);
+export function listOwnProducts(owner: products.ProductOwner, page: number) {
+  return products.listOwnProducts({ createUserClient }, owner, page);
 }
 
-export function getOwnProduct(accessToken: string, productId: string) {
-  return products.getOwnProduct({ createUserClient }, accessToken, productId);
+export function getOwnProduct(owner: products.ProductOwner, productId: string) {
+  return products.getOwnProduct({ createUserClient }, owner, productId);
 }
 
 // 商品を保存する。target が null のときは、新しい下書きを作る。直すときは、画面を開いたときの版の番号を渡す。

@@ -43,7 +43,7 @@ async function ProductList({
     productListPath(page),
   );
   const [{ products, total }, profile] = await Promise.all([
-    listOwnProducts(accessToken, page),
+    listOwnProducts({ accessToken, producerId: producer.producerId }, page),
     getProducerProfile(accessToken, producer.producerId),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / OWN_PRODUCTS_PAGE_SIZE));

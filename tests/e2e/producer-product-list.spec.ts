@@ -79,6 +79,13 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
     status: "draft",
     createdAt: new Date(base - 1000),
   });
+  // ほかの森びとの公開した商品は、一覧にも件数にも入らない。
+  const other = await createProducer(createTestSupabase());
+  await createProduct(other.producerId, {
+    name: "ほかの森びとの 茶葉",
+    status: "published",
+    createdAt: new Date(base),
+  });
 
   // 森びとの画面のメニューの「商品」から開ける。
   await page.goto("/producer");
@@ -111,6 +118,7 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   ).toHaveAttribute("href", `/producers/${producer.producerId}`);
 
   await expect(main.getByText("全4件", { exact: true })).toBeVisible();
+  await expect(main.getByText("ほかの森びとの 茶葉")).toHaveCount(0);
   const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
   await expect(items).toHaveCount(4);
   await expect(items.nth(0)).toContainText("書きかけの 釜飯");

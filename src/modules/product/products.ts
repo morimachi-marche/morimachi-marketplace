@@ -563,31 +563,49 @@ export type OwnProductsPage = {
 const PRODUCT_SUMMARY_COLUMNS =
   "id, status, name, price, stock, unit_label, sales_stopped, updated_at";
 
-// 森びとの商品のうち、1ページ分を、新しく登録したものから並べて読む(商品の一覧。SCR-037)。行ごとの決まりで、自分の商品だけが返る。
+// 商品を読む森びと。その人のログインの状態(accessToken)で読み、その森びとの商品(producerId)に絞る。
+// 行ごとの決まりも自分の商品だけを通すが、購入者に見せる読み取りの決まり(公開した商品はだれでも読める)を足すと、
+// 決まりは「どれかを満たせば読める」でまとまるため、ほかの森びとの公開した商品まで返るようになる。そのため、読み取りでも絞る。
+export type ProductOwner = { accessToken: string; producerId: string };
+
+// 森びとの商品のうち、1ページ分を、新しく登録したものから並べて読む(商品の一覧。SCR-037)。
 // 読むのは、そのページの行だけにする(商品が増えても、読み込みと表示が遅くならないようにするため)。page は 1 から数える。
 // 並びは、登録した順にする。直した順にすると、販売を止めたり直したりするたびに、その商品が一覧の先頭に移り、
 // 森びとが、操作した商品と、続けて操作するつもりだった商品を見失うためである。
+// 商品の数より後ろのページは、商品を返さず、商品の数だけを返す(画面が、最後のページを開き直す)。
 export async function listOwnProducts(
   deps: ProductDeps,
-  accessToken: string,
+  owner: ProductOwner,
   page: number,
 ): Promise<OwnProductsPage> {
   if (!Number.isSafeInteger(page) || page < 1) {
     throw new Error(`ページの番号が正しくありません: ${page}`);
   }
+  if (!UUID_PATTERN.test(owner.producerId)) {
+    throw new Error(`森びとの id が正しくありません: ${owner.producerId}`);
+  }
+  const db = deps.createUserClient(owner.accessToken);
   const from = (page - 1) * OWN_PRODUCTS_PAGE_SIZE;
-  const { data, error, count } = await deps
-    .createUserClient(accessToken)
+  const { data, error, count } = await db
     .from("products")
     .select(PRODUCT_SUMMARY_COLUMNS, { count: "exact" })
+    .eq("producer_id", owner.producerId)
     .order("created_at", { ascending: false })
     .order("id")
     .range(from, from + OWN_PRODUCTS_PAGE_SIZE - 1);
+  if (error?.code === RANGE_NOT_SATISFIABLE) {
+    // 範囲の始まりが、商品の数を超えている(データの口が断る)。商品の数だけを数え直す。
+    const counted = await db
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("producer_id", owner.producerId);
+    if (counted.error) {
+      throw counted.error;
+    }
+    return { products: [], total: requireCount(counted.count) };
+  }
   if (error) {
     throw error;
-  }
-  if (count === null) {
-    throw new Error("商品の数を読めませんでした");
   }
   return {
     products: data.map((row) => ({
@@ -600,8 +618,18 @@ export async function listOwnProducts(
       salesStopped: row.sales_stopped,
       updatedAt: row.updated_at,
     })),
-    total: count,
+    total: requireCount(count),
   };
+}
+
+// データの口が、求めた範囲に行がないときに返す誤りのコード(PostgREST の「Requested range not satisfiable」)。
+const RANGE_NOT_SATISFIABLE = "PGRST103";
+
+function requireCount(count: number | null): number {
+  if (count === null) {
+    throw new Error("商品の数を読めませんでした");
+  }
+  return count;
 }
 
 // 商品の一覧(SCR-037)の札。森びとが、商品が今どうなっているかを一目で分かるようにする。
@@ -629,17 +657,21 @@ export function productListStatus(
 // 商品の id の形でない値は、データベースに渡さずに null を返す(データベースが形の誤りを返すため)。
 export async function getOwnProduct(
   deps: ProductDeps,
-  accessToken: string,
+  owner: ProductOwner,
   productId: string,
 ): Promise<Product | null> {
   if (!UUID_PATTERN.test(productId)) {
     return null;
   }
+  if (!UUID_PATTERN.test(owner.producerId)) {
+    throw new Error(`森びとの id が正しくありません: ${owner.producerId}`);
+  }
   const { data, error } = await deps
-    .createUserClient(accessToken)
+    .createUserClient(owner.accessToken)
     .from("products")
     .select(PRODUCT_COLUMNS)
     .eq("id", productId)
+    .eq("producer_id", owner.producerId)
     .maybeSingle();
   if (error) {
     throw error;
