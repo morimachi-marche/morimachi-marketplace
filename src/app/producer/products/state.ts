@@ -45,6 +45,14 @@ export type ProductFormState =
 
 export const initialProductFormState = { status: "idle" } as const;
 
+// 商品の一覧(SCR-037)。森びとの画面のメニューの「商品」から開く。
+export const PRODUCT_LIST_PATH = "/producer/products";
+
+// 商品の一覧の、そのページの URL。1ページ目は、ページの番号を付けない。
+export function productListPath(page: number): string {
+  return page > 1 ? `${PRODUCT_LIST_PATH}?page=${page}` : PRODUCT_LIST_PATH;
+}
+
 export const PRODUCT_NEW_PATH = "/producer/products/new";
 
 export function productEditPath(productId: string): string {
@@ -59,6 +67,8 @@ export function productPublishedPath(productId: string): string {
 export const PRODUCT_RESULTS = {
   draft_saved: "下書きに保存しました。お客さんには、まだ見えません。",
   saved: "変更を保存しました。",
+  copied:
+    "商品をコピーして、新しい下書きを作りました。内容を確かめて、公開してください。",
 } as const;
 
 export type ProductResult = keyof typeof PRODUCT_RESULTS;

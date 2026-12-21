@@ -26,4 +26,15 @@ describe("buttonClass", () => {
     expect(buttonClass({ fullWidth: true })).toContain("w-full");
     expect(buttonClass()).not.toContain("w-full");
   });
+
+  it("横の余白は、ふつうは大きさに合わせ、横いっぱいのボタンでは 8px にする", () => {
+    expect(buttonClass()).toContain("px-7");
+    expect(buttonClass({ size: "sm" })).toContain("px-5");
+    const full = buttonClass({ fullWidth: true });
+    expect(full).toContain("px-2");
+    expect(full).not.toContain("px-7");
+    expect(buttonClass({ variant: "text", fullWidth: true })).not.toContain(
+      "px-2",
+    );
+  });
 });

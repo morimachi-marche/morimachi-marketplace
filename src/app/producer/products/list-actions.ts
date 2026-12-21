@@ -1,0 +1,73 @@
+"use server";
+
+import { notFound, redirect } from "next/navigation";
+
+import { getLoggedInMember } from "@/lib/current-member";
+import { copyProduct, setProductSalesStopped } from "@/modules/product";
+
+import { PRODUCT_LIST_PATH, productEditPath, productListPath } from "./state";
+
+// 商品の一覧(SCR-037)の操作の入口。入力を受け取り、モジュールを呼ぶだけにする(SYS-050)。
+// 状態を変える操作は、送り元を確かめる Server Actions で受ける(AUTH-002)。
+// 自分の商品だけを書けることと、ログインを終えた、役割が外れていない森びとかは、書き込みのデータベースの関数が、
+// その人のログインの状態で確かめる(AUTH-030、AUTH-039)。ログインしていないときと、森びとでないときは、一覧を開き直し、
+// ページの確かめ(requireProducer)に、行き先を任せる。
+
+// 商品をコピーして、同じ内容の下書きを作り、その下書きを直す画面を開く(FR-313)。
+export async function copyProductAction(formData: FormData): Promise<void> {
+  const productId = text(formData.get("productId"));
+  const member = await getLoggedInMember();
+  if (!member) {
+    redirect(PRODUCT_LIST_PATH);
+  }
+  const copied = await copyProduct(member.accessToken, productId);
+  switch (copied.status) {
+    case "saved":
+      redirect(`${productEditPath(copied.productId)}?result=copied`);
+    case "not_found":
+      notFound();
+    case "not_producer":
+      redirect(PRODUCT_LIST_PATH);
+    default:
+      throw new Error(`商品をコピーできませんでした: ${copied.status}`);
+  }
+}
+
+// 販売を止める、または再開する(FR-033)。終えたら、同じページの一覧に戻り、結果を示す。
+export async function setSalesStoppedAction(formData: FormData): Promise<void> {
+  const productId = text(formData.get("productId"));
+  const stopped = text(formData.get("stopped")) === "true";
+  const listPath = productListPath(pageNumber(text(formData.get("page"))));
+  const member = await getLoggedInMember();
+  if (!member) {
+    redirect(listPath);
+  }
+  const result = await setProductSalesStopped(
+    member.accessToken,
+    productId,
+    stopped,
+  );
+  switch (result) {
+    case "saved": {
+      const separator = listPath.includes("?") ? "&" : "?";
+      redirect(
+        `${listPath}${separator}result=${stopped ? "stopped" : "resumed"}&product=${encodeURIComponent(productId)}`,
+      );
+    }
+    case "not_found":
+      notFound();
+    case "not_published":
+    case "not_producer":
+      // 下書きは販売を止めない。画面を開いたあとに状態が変わったときは、一覧を開き直して今の状態を示す。
+      redirect(listPath);
+  }
+}
+
+function pageNumber(value: string): number {
+  const page = Number(value);
+  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
+}
+
+function text(value: FormDataEntryValue | null): string {
+  return typeof value === "string" ? value : "";
+}

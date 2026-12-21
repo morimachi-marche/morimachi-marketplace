@@ -38,7 +38,7 @@ async function NewProduct() {
   return (
     <>
       <h1 className="font-heading text-title">商品を登録する</h1>
-      <ProducerNav current={PRODUCT_NEW_PATH} />
+      <ProducerNav current={null} />
       <div className="mt-8">
         <ProductForm
           initial={newProductInput}

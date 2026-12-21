@@ -1,0 +1,263 @@
+import { randomUUID } from "node:crypto";
+
+import { expect, type Page, test } from "@playwright/test";
+
+import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  createProducer,
+  setStripeAccountState,
+} from "../support/producer-fixtures";
+import { createProduct } from "../support/product-fixtures";
+import { createTestSupabase } from "../support/supabase";
+
+// 商品の一覧(森びとの画面。SCR-037)で、状態の札、販売の停止と再開、コピー、ページ送りを、本番と同じビルドで、
+// 画面から確かめる(基本設計書の TST-003。Issue #400)。生産者と商品は、データベースに直接作る(TST-023)。
+// 書き込みの関数が、ほかの生産者の商品を書かないことは、pgTAP のテスト(supabase/tests/database/products.test.sql)で確かめる。
+
+const password = "correct-horse-battery";
+
+test.use({ actionTimeout: 10_000 });
+
+// 文で探すときは、表示しているページの main の中だけを探す(Next.js は、前のページを隠したまま残すため)。
+function visibleMain(page: Page) {
+  return page.getByRole("main");
+}
+
+// 一覧の中の、その名前の商品のカード。
+function productItem(page: Page, name: string) {
+  return visibleMain(page)
+    .getByRole("list", { name: "商品" })
+    .getByRole("listitem")
+    .filter({ has: page.getByText(name, { exact: true }) });
+}
+
+// 受け付けが有効な森びとを作り、ログインして、2段階認証の手段を登録する。
+async function logInAsProducer(page: Page, paymentsEnabled: boolean) {
+  const producer = await createProducer(createTestSupabase(), {
+    password,
+    stripeAccountId: `acct_e2e${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+  });
+  await setStripeAccountState(producer.producerId, {
+    requirementsDue: false,
+    requirementsDeadline: null,
+    paymentsEnabled,
+  });
+  await logInAsMember(page, producer.email, password);
+  await expect(page).toHaveURL(/\/second-factor(\?|$)/);
+  await enrollFirstFactor(page, producer.email);
+  return producer;
+}
+
+test("森びとは、商品の一覧で状態の札を見て、販売を止めて再開し、商品をコピーできる(FR-033、FR-034、FR-309、FR-313)", async ({
+  page,
+}) => {
+  const producer = await logInAsProducer(page, true);
+  const base = Date.now();
+  // 新しく登録したものから並ぶ。
+  await createProduct(producer.producerId, {
+    name: "在庫のない 卵",
+    status: "published",
+    stock: 0,
+    unitLabel: "パック",
+    createdAt: new Date(base - 4000),
+  });
+  await createProduct(producer.producerId, {
+    name: "止めている 蕎麦粉",
+    status: "published",
+    stock: 0,
+    salesStopped: true,
+    createdAt: new Date(base - 3000),
+  });
+  await createProduct(producer.producerId, {
+    name: "売っている おにぎり",
+    status: "published",
+    stock: 12,
+    createdAt: new Date(base - 2000),
+  });
+  await createProduct(producer.producerId, {
+    name: "書きかけの 釜飯",
+    status: "draft",
+    createdAt: new Date(base - 1000),
+  });
+  // ほかの森びとの公開した商品は、一覧にも件数にも入らない。
+  const other = await createProducer(createTestSupabase());
+  await createProduct(other.producerId, {
+    name: "ほかの森びとの 茶葉",
+    status: "published",
+    createdAt: new Date(base),
+  });
+
+  // 森びとの画面のメニューの「商品」から開ける。
+  await page.goto("/producer");
+  await page
+    .getByRole("navigation", { name: "森びとの画面" })
+    .getByRole("link", { name: "商品", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/producer\/products$/);
+  const main = visibleMain(page);
+  await expect(
+    main.getByRole("heading", { level: 1, name: "商品" }),
+  ).toBeVisible();
+  // 受け付けが有効なときは、注文できないことの案内を出さない。
+  await expect(
+    main.getByText("今は、お客さんは商品を注文できません"),
+  ).toHaveCount(0);
+  await expect(
+    main.getByRole("link", { name: "商品を登録する" }),
+  ).toHaveAttribute("href", "/producer/products/new");
+  // 一覧の上に、森びとのページの「シェアする」と「URL をコピー」を置く(FR-309)。
+  const share = main.getByRole("region", {
+    name: "あなたのページを、Instagram や LINE で知らせましょう",
+  });
+  await expect(share.getByRole("button", { name: "シェアする" })).toBeVisible();
+  await expect(
+    share.getByRole("button", { name: "URL をコピー" }),
+  ).toBeVisible();
+  await expect(
+    share.getByRole("link", { name: "自分のページを見る" }),
+  ).toHaveAttribute("href", `/producers/${producer.producerId}`);
+
+  await expect(main.getByText("全4件", { exact: true })).toBeVisible();
+  await expect(main.getByText("ほかの森びとの 茶葉")).toHaveCount(0);
+  const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(0)).toContainText("書きかけの 釜飯");
+  await expect(items.nth(3)).toContainText("在庫のない 卵");
+
+  // 札(FR-034 と同じ順。販売を止めていて在庫も0の商品は「販売停止中」)。数え方を添える(FR-322)。
+  const draft = productItem(page, "書きかけの 釜飯");
+  const selling = productItem(page, "売っている おにぎり");
+  const stopped = productItem(page, "止めている 蕎麦粉");
+  const soldOut = productItem(page, "在庫のない 卵");
+  await expect(draft.getByText("下書き", { exact: true })).toBeVisible();
+  await expect(draft.getByText("価格は未入力 ・ 在庫は未入力")).toBeVisible();
+  await expect(selling.getByText("販売中", { exact: true })).toBeVisible();
+  await expect(selling.getByText("¥1,000 ・ 在庫 12個")).toBeVisible();
+  await expect(stopped.getByText("販売停止中", { exact: true })).toBeVisible();
+  await expect(soldOut.getByText("在庫切れ", { exact: true })).toBeVisible();
+  await expect(soldOut.getByText("¥1,000 ・ 在庫 0パック")).toBeVisible();
+
+  // 下書きには、販売の停止とシェアを置かない(購入者が開けないため)。
+  await expect(draft.getByRole("button", { name: "販売を止める" })).toHaveCount(
+    0,
+  );
+  await expect(draft.getByRole("button", { name: "シェアする" })).toHaveCount(
+    0,
+  );
+  await expect(
+    selling.getByRole("button", { name: "シェアする" }),
+  ).toBeVisible();
+  await expect(
+    selling.getByRole("button", { name: "URL をコピー" }),
+  ).toBeVisible();
+
+  // 販売を止めると、札が「販売停止中」になり、再開すると「販売中」に戻る(FR-033)。並びは変わらない。
+  await selling.getByRole("button", { name: "販売を止める" }).click();
+  await expect(
+    main.getByText(
+      "「売っている おにぎり」の販売を止めました。お客さんは、この商品を注文できません。",
+    ),
+  ).toBeVisible();
+  await expect(selling.getByText("販売停止中", { exact: true })).toBeVisible();
+  await expect(items.nth(1)).toContainText("売っている おにぎり");
+  await selling.getByRole("button", { name: "販売を再開する" }).click();
+  await expect(
+    main.getByText("「売っている おにぎり」の販売を再開しました。"),
+  ).toBeVisible();
+  await expect(selling.getByText("販売中", { exact: true })).toBeVisible();
+
+  // カードを押すと、その商品を直す画面を開く。
+  await stopped.getByRole("link").click();
+  await expect(
+    visibleMain(page).getByRole("heading", {
+      level: 1,
+      name: "公開中の商品を直す",
+    }),
+  ).toBeVisible();
+  await page.goBack();
+
+  // コピーすると、同じ内容の下書きができ、その下書きを直す画面を開く(FR-313)。
+  await productItem(page, "売っている おにぎり")
+    .getByRole("button", { name: "コピーする" })
+    .click();
+  await expect(page).toHaveURL(
+    /\/producer\/products\/[0-9a-f-]{36}\?result=copied$/,
+  );
+  const form = visibleMain(page);
+  await expect(
+    form.getByRole("heading", { level: 1, name: "下書きの商品を直す" }),
+  ).toBeVisible();
+  await expect(
+    form.getByText(
+      "商品をコピーして、新しい下書きを作りました。内容を確かめて、公開してください。",
+    ),
+  ).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "商品の名前" })).toHaveValue(
+    "売っている おにぎり",
+  );
+
+  // 一覧の先頭に、コピーした下書きが並ぶ。
+  await page.goto("/producer/products");
+  await expect(
+    visibleMain(page).getByText("全5件", { exact: true }),
+  ).toBeVisible();
+  await expect(items.nth(0)).toContainText("売っている おにぎり");
+  await expect(items.nth(0).getByText("下書き", { exact: true })).toBeVisible();
+});
+
+test("受け付けが止まっている森びとには、お客さんが注文できないことと、受け取りの登録への道を示す", async ({
+  page,
+}) => {
+  await logInAsProducer(page, false);
+  await page.goto("/producer/products");
+  const main = visibleMain(page);
+  await expect(
+    main.getByText("今は、お客さんは商品を注文できません"),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "受け取りの登録に進む" }),
+  ).toHaveAttribute("href", "/producer/onboarding");
+  await expect(
+    main.getByText(
+      "商品は、まだありません。「商品を登録する」から登録してください。",
+    ),
+  ).toBeVisible();
+});
+
+test("商品が10件を超えると、ページ送りで次のページを開ける", async ({
+  page,
+}) => {
+  const producer = await logInAsProducer(page, true);
+  const base = Date.now();
+  for (let index = 1; index <= 11; index += 1) {
+    await createProduct(producer.producerId, {
+      name: `下書き ${index}`,
+      status: "draft",
+      createdAt: new Date(base + index * 1000),
+    });
+  }
+
+  await page.goto("/producer/products");
+  const main = visibleMain(page);
+  await expect(main.getByText("全11件のうち 1〜10件目")).toBeVisible();
+  const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
+  await expect(items).toHaveCount(10);
+  await expect(items.nth(0)).toContainText("下書き 11");
+  const pages = main.getByRole("navigation", { name: "ページ" });
+  await expect(pages.getByText("1", { exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  await pages.getByRole("link", { name: "次のページ" }).click();
+  await expect(page).toHaveURL(/\/producer\/products\?page=2$/);
+  await expect(
+    visibleMain(page).getByText("全11件のうち 11件目"),
+  ).toBeVisible();
+  await expect(items).toHaveCount(1);
+  await expect(items.nth(0)).toContainText("下書き 1");
+
+  // ない番号のページは、最後のページを開く。
+  await page.goto("/producer/products?page=9");
+  await expect(page).toHaveURL(/\/producer\/products\?page=2$/);
+});

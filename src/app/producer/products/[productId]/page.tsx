@@ -40,11 +40,11 @@ async function EditProduct({
   "params" | "searchParams"
 >) {
   const { productId } = await params;
-  const { memberId, accessToken } = await requireProducer(
+  const { memberId, accessToken, producer } = await requireProducer(
     productEditPath(productId),
   );
   const [product, applicationFeePercent] = await Promise.all([
-    getOwnProduct(accessToken, productId),
+    getOwnProduct({ accessToken, producerId: producer.producerId }, productId),
     getOwnApplicationFeePercent({ memberId, accessToken }),
   ]);
   if (!product) {

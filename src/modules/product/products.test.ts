@@ -10,6 +10,8 @@ import {
   getOwnProduct,
   listOwnProducts,
   missingForPublish,
+  OWN_PRODUCTS_PAGE_SIZE,
+  productListStatus,
   type ProductDeps,
   type ProductInput,
   type ProductValue,
@@ -28,6 +30,8 @@ import {
 
 const ACCESS_TOKEN = "access-token";
 const PRODUCT_ID = "40000000-0000-4000-8000-000000000001";
+const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
+const OWNER = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
 
 const EMPTY_INPUT: ProductInput = {
   name: "",
@@ -496,16 +500,21 @@ describe("missingForPublish", () => {
   });
 });
 
-type Result = { data: unknown; error: unknown };
+type Result = { data: unknown; error: unknown; count?: number | null };
 
 // その人のログインの状態のクライアントを置き換える。表の読み取りと、データベースの関数の呼び出しに、決めた結果を返す。
-function fakeUserClient(result: Result) {
+// results に配列を渡すと、読み取りのたびに、順に返す(同じ関数の中で2回読む処理を確かめるため)。
+function fakeUserClient(results: Result | Result[]) {
+  const queue = Array.isArray(results) ? [...results] : null;
+  const result = Array.isArray(results) ? results[0] : results;
+  const next = () => (queue && queue.length > 0 ? queue.shift()! : result);
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
     order: vi.fn(() => query),
+    range: vi.fn(() => query),
     maybeSingle: vi.fn(async () => result),
-    then: (resolve: (value: Result) => unknown) => resolve(result),
+    then: (resolve: (value: Result) => unknown) => resolve(next()),
   };
   const from = vi.fn(() => query);
   const rpc = vi.fn(async () => result);
@@ -550,10 +559,12 @@ const ROW = {
 describe("getOwnProduct と listOwnProducts", () => {
   it("表の行を、画面の形にする(締め切りの時刻は HH:MM にする)", async () => {
     const fake = fakeUserClient({ data: ROW, error: null });
-    const product = await getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID);
+    const product = await getOwnProduct(fake.deps, OWNER, PRODUCT_ID);
     expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
+    // 行ごとの決まりに任せず、その森びとの商品に絞る(購入者に見せる読み取りの決まりを足しても、ほかの森びとの商品を返さない)。
+    expect(fake.query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
     expect(product).toMatchObject({
       productId: PRODUCT_ID,
       status: "published",
@@ -571,7 +582,7 @@ describe("getOwnProduct と listOwnProducts", () => {
       data: { ...ROW, status: "draft", same_day_order_deadline: null },
       error: null,
     });
-    const product = await getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID);
+    const product = await getOwnProduct(fake.deps, OWNER, PRODUCT_ID);
     expect(product).toMatchObject({
       status: "draft",
       sameDayOrderDeadline: null,
@@ -584,42 +595,164 @@ describe("getOwnProduct と listOwnProducts", () => {
   it("データベースの誤りは、そのまま投げる", async () => {
     const error = new Error("database");
     const fake = fakeUserClient({ data: null, error });
-    await expect(
-      getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
-    ).rejects.toBe(error);
+    await expect(getOwnProduct(fake.deps, OWNER, PRODUCT_ID)).rejects.toBe(
+      error,
+    );
   });
 
   it("自分の商品にないときは null を返す", async () => {
     const fake = fakeUserClient({ data: null, error: null });
-    expect(await getOwnProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toBeNull();
+    expect(await getOwnProduct(fake.deps, OWNER, PRODUCT_ID)).toBeNull();
   });
 
   it("商品の id の形でない値は、データベースに渡さずに null を返す", async () => {
     const fake = fakeUserClient({ data: null, error: null });
-    expect(
-      await getOwnProduct(fake.deps, ACCESS_TOKEN, "not-a-uuid"),
-    ).toBeNull();
-    expect(
-      await getOwnProduct(fake.deps, ACCESS_TOKEN, `x${PRODUCT_ID}`),
-    ).toBeNull();
-    expect(
-      await getOwnProduct(fake.deps, ACCESS_TOKEN, `${PRODUCT_ID}x`),
-    ).toBeNull();
+    expect(await getOwnProduct(fake.deps, OWNER, "not-a-uuid")).toBeNull();
+    expect(await getOwnProduct(fake.deps, OWNER, `x${PRODUCT_ID}`)).toBeNull();
+    expect(await getOwnProduct(fake.deps, OWNER, `${PRODUCT_ID}x`)).toBeNull();
     expect(fake.createUserClient).not.toHaveBeenCalled();
   });
 
-  it("一覧は、新しく直したものから並べる", async () => {
-    const fake = fakeUserClient({ data: [ROW], error: null });
-    const products = await listOwnProducts(fake.deps, ACCESS_TOKEN);
+  it("一覧は、1ページ分だけを、新しく登録したものから並べて読む", async () => {
+    const fake = fakeUserClient({ data: [ROW], error: null, count: 23 });
+    const page = await listOwnProducts(fake.deps, OWNER, 3);
+    expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.select).toHaveBeenCalledWith(
-      expect.stringContaining("sales_stopped"),
+      "id, status, name, price, stock, unit_label, sales_stopped, updated_at",
+      { count: "exact" },
     );
-    expect(fake.query.order).toHaveBeenNthCalledWith(1, "updated_at", {
+    // 行ごとの決まりに任せず、その森びとの商品に絞る。件数も、その森びとの商品の数になる。
+    expect(fake.query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
+    expect(fake.query.order).toHaveBeenNthCalledWith(1, "created_at", {
       ascending: false,
     });
     expect(fake.query.order).toHaveBeenNthCalledWith(2, "id");
-    expect(products.map((p) => p.productId)).toEqual([PRODUCT_ID]);
+    // 3ページ目は、21件目から30件目(0 から数えて 20 から 29)。
+    expect(OWN_PRODUCTS_PAGE_SIZE).toBe(10);
+    expect(fake.query.range).toHaveBeenCalledWith(20, 29);
+    expect(page).toEqual({
+      products: [
+        {
+          productId: PRODUCT_ID,
+          status: "published",
+          name: "おにぎりの詰め合わせ",
+          price: 300,
+          stock: 20,
+          unitLabel: "パック",
+          salesStopped: true,
+          updatedAt: "2026-12-20T06:30:00+00:00",
+        },
+      ],
+      total: 23,
+    });
+  });
+
+  it("1ページ目は、1件目から10件目を読み、下書きの行も読む", async () => {
+    const fake = fakeUserClient({
+      data: [{ ...ROW, status: "draft", name: null, price: null }],
+      error: null,
+      count: 1,
+    });
+    const page = await listOwnProducts(fake.deps, OWNER, 1);
+    expect(fake.query.range).toHaveBeenCalledWith(0, 9);
+    expect(page.products[0]).toMatchObject({
+      status: "draft",
+      name: null,
+      price: null,
+    });
+  });
+
+  it("商品の数より後ろのページは、商品を返さず、その森びとの商品の数を数え直して返す", async () => {
+    const fake = fakeUserClient([
+      {
+        data: null,
+        error: { code: "PGRST103", message: "Requested range not satisfiable" },
+        count: null,
+      },
+      { data: null, error: null, count: 11 },
+    ]);
+    const page = await listOwnProducts(fake.deps, OWNER, 9);
+    expect(page).toEqual({ products: [], total: 11 });
+    expect(fake.query.select).toHaveBeenNthCalledWith(2, "id", {
+      count: "exact",
+      head: true,
+    });
+    expect(fake.query.eq).toHaveBeenNthCalledWith(
+      2,
+      "producer_id",
+      PRODUCER_ID,
+    );
+  });
+
+  it("数え直しが誤りを返したときと、ほかの誤りは、そのまま投げる", async () => {
+    const countError = new Error("count");
+    const retried = fakeUserClient([
+      { data: null, error: { code: "PGRST103" }, count: null },
+      { data: null, error: countError, count: null },
+    ]);
+    await expect(listOwnProducts(retried.deps, OWNER, 9)).rejects.toBe(
+      countError,
+    );
+    const other = { code: "42501", message: "permission denied" };
+    const failed = fakeUserClient({ data: null, error: other, count: null });
+    await expect(listOwnProducts(failed.deps, OWNER, 1)).rejects.toBe(other);
+    expect(failed.query.select).toHaveBeenCalledTimes(1);
+  });
+
+  it("森びとの id の形でない値は、データベースに渡さずに投げる", async () => {
+    const fake = fakeUserClient({ data: [], error: null, count: 0 });
+    const owner = { accessToken: ACCESS_TOKEN, producerId: "not-a-uuid" };
+    await expect(listOwnProducts(fake.deps, owner, 1)).rejects.toThrow(
+      "森びとの id",
+    );
+    await expect(getOwnProduct(fake.deps, owner, PRODUCT_ID)).rejects.toThrow(
+      "森びとの id",
+    );
+    expect(fake.createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("ページの番号が 1 より小さいか整数でないときは、データベースを読まずに投げる", async () => {
+    const fake = fakeUserClient({ data: [], error: null, count: 0 });
+    for (const page of [0, -1, 1.5, Number.NaN]) {
+      await expect(listOwnProducts(fake.deps, OWNER, page)).rejects.toThrow(
+        "ページの番号",
+      );
+    }
+    expect(fake.createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("商品の数を読めなかったときは投げる", async () => {
+    const fake = fakeUserClient({ data: [], error: null, count: null });
+    await expect(listOwnProducts(fake.deps, OWNER, 1)).rejects.toThrow(
+      "商品の数",
+    );
+  });
+});
+
+describe("productListStatus", () => {
+  it("下書きは、在庫や販売の停止に関わらず「下書き」", () => {
+    expect(
+      productListStatus({ status: "draft", salesStopped: true, stock: 0 }),
+    ).toBe("draft");
+  });
+
+  it("販売を止めた商品は、在庫が0でも「販売停止中」(FR-034 と同じ順)", () => {
+    expect(
+      productListStatus({ status: "published", salesStopped: true, stock: 0 }),
+    ).toBe("stopped");
+    expect(
+      productListStatus({ status: "published", salesStopped: true, stock: 5 }),
+    ).toBe("stopped");
+  });
+
+  it("販売中で在庫が0の商品は「在庫切れ」、1以上は「販売中」", () => {
+    expect(
+      productListStatus({ status: "published", salesStopped: false, stock: 0 }),
+    ).toBe("soldOut");
+    expect(
+      productListStatus({ status: "published", salesStopped: false, stock: 1 }),
+    ).toBe("selling");
   });
 });
 
@@ -806,7 +939,7 @@ describe("publishProduct と setProductSalesStopped", () => {
     await expect(copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).rejects.toBe(
       error,
     );
-    await expect(listOwnProducts(fake.deps, ACCESS_TOKEN)).rejects.toBe(error);
+    await expect(listOwnProducts(fake.deps, OWNER, 1)).rejects.toBe(error);
   });
 });
 
