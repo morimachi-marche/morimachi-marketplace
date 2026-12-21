@@ -28,6 +28,7 @@ export type {
   ProductValidation,
   ProductValue,
   PublishProductResult,
+  SalesStopNoteReading,
   SaveProductResult,
   SaveProductTarget,
   SetSalesStoppedResult,
@@ -53,7 +54,9 @@ export {
   PRICE_MAX,
   PRICE_MIN,
   productListStatus,
+  readSalesStopNote,
   REGIONAL_SIZES,
+  SALES_STOP_NOTE_MAX_LENGTH,
   UNIT_LABEL_MAX_LENGTH,
   STOCK_MAX,
   validateProductInput,
@@ -105,17 +108,19 @@ export function publishProduct(
   );
 }
 
-// 販売を止める、または再開する(FR-033)。
+// 販売を止める、または再開する(FR-033)。止めるときは、一言(FR-326)も書く。
 export function setProductSalesStopped(
   accessToken: string,
   productId: string,
   stopped: boolean,
+  note: string | null = null,
 ) {
   return products.setProductSalesStopped(
     { createUserClient },
     accessToken,
     productId,
     stopped,
+    note,
   );
 }
 

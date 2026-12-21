@@ -8,6 +8,7 @@ import {
   copyProduct,
   deleteDraftProduct,
   type OwnProductsView,
+  readSalesStopNote,
   setProductSalesStopped,
   unarchiveProduct,
 } from "@/modules/product";
@@ -40,11 +41,26 @@ export async function copyProductAction(formData: FormData): Promise<void> {
   }
 }
 
-// 販売を止める、または再開する(FR-033)。終えたら、同じページの一覧に戻り、結果を示す。
+// 販売を止める、または再開する(FR-033)。止めるときは、お客さんへの一言(FR-326)も書く。
+// すでに止めている商品の「一言を直す」(mode=edit)も、ここで受ける(止める操作で、一言だけを書き換える)。
+// 終えたら、同じページの一覧に戻り、結果を示す。
 export async function setSalesStoppedAction(formData: FormData): Promise<void> {
   const productId = text(formData.get("productId"));
   const stopped = text(formData.get("stopped")) === "true";
+  const editingNote = stopped && text(formData.get("mode")) === "edit";
   const { page, view } = listPosition(formData);
+  const invalidNote = productListPath(page, view, {
+    result: "note_invalid",
+    product: productId,
+  });
+  // 再開するときは、一言を読まない(一言は変えない)。
+  const note = stopped
+    ? readSalesStopNote(text(formData.get("note")))
+    : { ok: true as const, note: null };
+  if (!note.ok) {
+    // 画面は、上限を超えると送れないようにしている。画面を通さずに送られたときに、ここで断る。
+    redirect(invalidNote);
+  }
   const member = await getLoggedInMember();
   if (!member) {
     redirect(productListPath(page, view));
@@ -53,15 +69,18 @@ export async function setSalesStoppedAction(formData: FormData): Promise<void> {
     member.accessToken,
     productId,
     stopped,
+    note.note,
   );
   switch (result) {
     case "saved":
       redirect(
         productListPath(page, view, {
-          result: stopped ? "stopped" : "resumed",
+          result: editingNote ? "note_saved" : stopped ? "stopped" : "resumed",
           product: productId,
         }),
       );
+    case "invalid":
+      redirect(invalidNote);
     case "not_found":
       notFound();
     case "not_published":
