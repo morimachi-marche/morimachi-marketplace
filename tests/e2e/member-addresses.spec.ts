@@ -155,6 +155,12 @@ test("入力に誤りがあると、項目ごとに示し、入れた値を残�
     addressLine: "千代田区千代田1-1",
     phone: "1234",
   });
+  // 選択肢とチェックは、画面を開いたときの値から変えておく。誤りのあとに初めの値へ戻ると分かるようにするため。
+  const prefecture = page.getByRole("combobox", { name: "都道府県" });
+  const makeDefault = page.getByRole("checkbox", {
+    name: "いつもの送り先にする",
+  });
+  await makeDefault.uncheck();
   await page.getByRole("button", { name: "保存する" }).click();
 
   await expect(
@@ -169,4 +175,21 @@ test("入力に誤りがあると、項目ごとに示し、入れた値を残�
   await expect(
     page.getByRole("textbox", { name: "郵便番号", exact: true }),
   ).toHaveValue("12345");
+  // 何も入れないうちから、選んだ都道府県とチェックが残っている。
+  await expect(prefecture).toHaveValue("13");
+  await expect(makeDefault).not.toBeChecked();
+
+  // 何も入れずに送り直しても、選んだ都道府県が送られる(都道府県の誤りにならない)。
+  // 誤りの文は1回目から出ているため、送り直しの応答を待ってから確かめる。
+  const resubmitted = page.waitForResponse(
+    (response) => response.request().headers()["next-action"] !== undefined,
+  );
+  await page.getByRole("button", { name: "保存する" }).click();
+  await resubmitted;
+  await expect(
+    page.getByText("郵便番号は、7桁の数字で入れてください。"),
+  ).toBeVisible();
+  await expect(page.getByText("都道府県を選んでください。")).toHaveCount(0);
+  await expect(prefecture).toHaveValue("13");
+  await expect(makeDefault).not.toBeChecked();
 });

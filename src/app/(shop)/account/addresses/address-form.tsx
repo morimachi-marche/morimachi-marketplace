@@ -12,6 +12,7 @@ import { saveAddress } from "./actions";
 import { ADDRESSES_PATH, initialAddressFormState } from "./state";
 import { buttonClass } from "@/components/button";
 import { Checkbox } from "@/components/choice";
+import { submitWithoutReset } from "@/components/form-submit";
 import { Field, fieldDescribedBy, INPUT_CLASS } from "@/components/field";
 import { errorCountTitle, Notice } from "@/components/notice";
 import { BackLink } from "@/components/text-link";
@@ -59,7 +60,12 @@ export function AddressForm({
   }
 
   return (
-    <form action={formAction} className="mt-6 space-y-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      className="mt-6 space-y-6"
+      noValidate
+    >
       {errorKinds.length > 0 && (
         <Notice
           kind="error"

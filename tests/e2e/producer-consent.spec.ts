@@ -234,13 +234,16 @@ test("会員でない人は、パスワードを決め、規約に同意する�
   const submit = page.getByRole("button", {
     name: "同意して、森びととして登録する",
   });
+  const producerTerms = page.getByRole("checkbox", {
+    name: "利用規約(販売者向け)に同意する",
+  });
   await page.getByLabel("パスワード", { exact: true }).fill(password);
-  await page
-    .getByRole("checkbox", { name: "利用規約(販売者向け)に同意する" })
-    .check();
+  await producerTerms.check();
   // 購入者向けの利用規約とプライバシーポリシーに同意しないと、アカウントを作らない(FR-212)。
   await submit.click();
   await expect(page.getByText("利用規約に同意してください。")).toBeVisible();
+  // 誤りのあとも、何も入れないうちから、入れたチェックが残っている。
+  await expect(producerTerms).toBeChecked();
 
   await page.getByLabel("パスワード", { exact: true }).fill(password);
   await page

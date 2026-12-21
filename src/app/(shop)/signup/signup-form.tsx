@@ -10,6 +10,7 @@ import { submitRegistrationApplication } from "./actions";
 import { initialSignupFormState } from "./state";
 import { buttonClass } from "@/components/button";
 import { Checkbox } from "@/components/choice";
+import { submitWithoutReset } from "@/components/form-submit";
 import {
   Field,
   FieldError,
@@ -90,7 +91,12 @@ export function SignupForm({
     (passwordErrors.length === 0 || passwordMissing);
 
   return (
-    <form action={formAction} className="mt-6 space-y-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      className="mt-6 space-y-6"
+      noValidate
+    >
       {state.status === "rejected" && (
         <Notice kind="error">
           送信を受け付けられませんでした。時間をおいて、もう一度お試しください。

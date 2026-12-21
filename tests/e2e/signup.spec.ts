@@ -99,3 +99,39 @@ test("入力に誤りがあれば、誤りの文を示し、入れた値を残�
   await expect(page.getByLabel("メールアドレス")).toHaveValue("not-an-email");
   await expect(page.getByRole("status")).toHaveCount(0);
 });
+
+test("誤りのあとも、同意のチェックを残し、何も入れずに送り直しても、同意を送る(FR-212)", async ({
+  page,
+}) => {
+  await page.goto("/signup");
+
+  const terms = page.getByRole("checkbox", {
+    name: "利用規約とプライバシーポリシーに同意する",
+  });
+  const submit = page.getByRole("button", { name: "登録を申し込む" });
+  await page.getByLabel("メールアドレス").fill("not-an-email");
+  await page.getByLabel("パスワード").fill("correct-horse-battery");
+  await terms.check();
+  await submit.click();
+
+  await expect(
+    page.getByText("メールアドレスの形が正しくありません。"),
+  ).toBeVisible();
+  // 何も入れないうちから、チェックが残っている。
+  await expect(terms).toBeChecked();
+
+  // 何も入れずに送り直しても、同意が送られる(同意の誤りにならない)。
+  // 誤りの文は1回目から出ているため、送り直しの応答を待ってから確かめる。
+  const resubmitted = page.waitForResponse(
+    (response) => response.request().headers()["next-action"] !== undefined,
+  );
+  await submit.click();
+  await resubmitted;
+  await expect(
+    page.getByText("メールアドレスの形が正しくありません。"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("利用規約とプライバシーポリシーに同意してください。"),
+  ).toHaveCount(0);
+  await expect(terms).toBeChecked();
+});

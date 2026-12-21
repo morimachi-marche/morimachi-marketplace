@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  type FormEvent,
-  type ReactNode,
-  startTransition,
-  useActionState,
-  useState,
-} from "react";
+import { type ReactNode, useActionState, useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import { Checkbox, RadioGroup } from "@/components/choice";
+import { submitWithoutReset } from "@/components/form-submit";
 import {
   Field,
   fieldDescribedBy,
@@ -144,17 +139,6 @@ export function ProductForm({
   const update = (key: ProductField, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   const error = fieldErrors(state);
-  // 送信は、自分で行う。React は、action で送ったフォームを、終わったあとに初めの状態に戻し、状態で持つチェックと選択肢の
-  // 印が画面から外れる。そのまま次に送ると、選んだ値が送られない(誤りを直して送り直すと、選んだ値が消える)。
-  // 押したボタン(intent)は、submitter を渡して入れる。
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const formData = new FormData(
-      event.currentTarget,
-      (event.nativeEvent as SubmitEvent).submitter,
-    );
-    startTransition(() => formAction(formData));
-  };
 
   // 数え方が空のときは、保存で「個」になるため、画面でも「個」と示す。
   const unit = values.unitLabel.trim() || limits.defaultUnitLabel;
@@ -168,7 +152,7 @@ export function ProductForm({
   return (
     <form
       action={formAction}
-      onSubmit={submit}
+      onSubmit={submitWithoutReset(formAction)}
       className="flex flex-col gap-10"
       noValidate
     >

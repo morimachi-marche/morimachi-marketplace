@@ -83,6 +83,28 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
   ).toBeVisible();
   await expect(legalNotice.getByText("入力してください。")).toHaveCount(1);
   await expect(postalCode).toHaveValue("100-001");
+  // 選んだ「法人」と都道府県も、何も入れないうちから残っている。
+  await expect(legalNotice.getByRole("radio", { name: "法人" })).toBeChecked();
+  await expect(prefecture).toHaveValue("13");
+
+  // 何も入れずに送り直しても、選んだ値が送られる(個人か法人か、都道府県の誤りにならない)。
+  // 誤りの文は1回目から出ているため、送り直しの応答を待ってから確かめる。
+  const resubmitted = page.waitForResponse(
+    (response) => response.request().headers()["next-action"] !== undefined,
+  );
+  await saveLegalNotice.click();
+  await resubmitted;
+  await expect(
+    legalNotice.getByText("郵便番号は、7桁の数字で入れてください。"),
+  ).toBeVisible();
+  await expect(
+    legalNotice.getByText("個人か法人かを選んでください。"),
+  ).toHaveCount(0);
+  await expect(legalNotice.getByText("都道府県を選んでください。")).toHaveCount(
+    0,
+  );
+  await expect(legalNotice.getByRole("radio", { name: "法人" })).toBeChecked();
+  await expect(prefecture).toHaveValue("13");
 
   await legalNotice
     .getByRole("textbox", {
