@@ -17,8 +17,15 @@ const BASE =
   "disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
 
 const SIZES: Record<ButtonSize, string> = {
-  md: "min-h-12 px-7",
-  sm: "min-h-10 px-5",
+  md: "min-h-12",
+  sm: "min-h-10",
+};
+
+// 横の余白。横いっぱいのボタンは、幅を並びが決めるため、余白を小さくし、2つ並べたときにも文字が折り返さないようにする
+// (画面の案の、2つ並べたボタンの余白 8px)。
+const PADDINGS: Record<ButtonSize, string> = {
+  md: "px-7",
+  sm: "px-5",
 };
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -43,7 +50,10 @@ export function buttonClass({
   size?: ButtonSize;
   fullWidth?: boolean;
 } = {}): string {
-  const size_ = variant === "text" ? "" : SIZES[size];
+  const size_ =
+    variant === "text"
+      ? ""
+      : `${SIZES[size]} ${fullWidth ? "px-2" : PADDINGS[size]}`;
   return [BASE, size_, VARIANTS[variant], fullWidth ? "w-full" : ""]
     .filter(Boolean)
     .join(" ");

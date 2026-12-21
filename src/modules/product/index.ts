@@ -13,10 +13,13 @@ import * as shippingRateTable from "./shipping-rate-table";
 
 export type {
   FulfillmentMethod,
+  OwnProductsPage,
   Product,
   ProductField,
   ProductInput,
   ProductInputError,
+  ProductListStatus,
+  ProductSummary,
   ProductValidation,
   ProductValue,
   PublishProductResult,
@@ -38,10 +41,12 @@ export {
   missingForPublish,
   NAME_MAX_LENGTH,
   ORDER_QUESTION_MAX_LENGTH,
+  OWN_PRODUCTS_PAGE_SIZE,
   PICKUP_PLACE_MAX_LENGTH,
   PREPARATION_DAYS_MAX,
   PRICE_MAX,
   PRICE_MIN,
+  productListStatus,
   REGIONAL_SIZES,
   UNIT_LABEL_MAX_LENGTH,
   STOCK_MAX,
@@ -55,8 +60,9 @@ export {
 } from "./payout";
 
 // 森びとの商品を読む(SCR-037、SCR-038)。その人のログインの状態で読む(AUTH-040)。
-export function listOwnProducts(accessToken: string) {
-  return products.listOwnProducts({ createUserClient }, accessToken);
+// 一覧は、1ページ分(OWN_PRODUCTS_PAGE_SIZE)だけを読む。page は 1 から数える。
+export function listOwnProducts(accessToken: string, page: number) {
+  return products.listOwnProducts({ createUserClient }, accessToken, page);
 }
 
 export function getOwnProduct(accessToken: string, productId: string) {

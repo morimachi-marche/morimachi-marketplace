@@ -538,21 +538,91 @@ type ProductRow = Pick<
   | "version"
 >;
 
-// 森びとの商品を、新しく直したものから並べて読む(商品の一覧。SCR-037)。行ごとの決まりで、自分の商品だけが返る。
+// 商品の一覧(SCR-037)の1ページの件数。
+export const OWN_PRODUCTS_PAGE_SIZE = 10;
+
+// 商品の一覧(SCR-037)のカードに示す項目。一覧では、説明などの長い項目を読まない。
+export type ProductSummary = Pick<
+  Product,
+  | "productId"
+  | "status"
+  | "name"
+  | "price"
+  | "stock"
+  | "unitLabel"
+  | "salesStopped"
+  | "updatedAt"
+>;
+
+export type OwnProductsPage = {
+  products: ProductSummary[];
+  // 森びとの商品の全部の数。
+  total: number;
+};
+
+const PRODUCT_SUMMARY_COLUMNS =
+  "id, status, name, price, stock, unit_label, sales_stopped, updated_at";
+
+// 森びとの商品のうち、1ページ分を、新しく登録したものから並べて読む(商品の一覧。SCR-037)。行ごとの決まりで、自分の商品だけが返る。
+// 読むのは、そのページの行だけにする(商品が増えても、読み込みと表示が遅くならないようにするため)。page は 1 から数える。
+// 並びは、登録した順にする。直した順にすると、販売を止めたり直したりするたびに、その商品が一覧の先頭に移り、
+// 森びとが、操作した商品と、続けて操作するつもりだった商品を見失うためである。
 export async function listOwnProducts(
   deps: ProductDeps,
   accessToken: string,
-): Promise<Product[]> {
-  const { data, error } = await deps
+  page: number,
+): Promise<OwnProductsPage> {
+  if (!Number.isSafeInteger(page) || page < 1) {
+    throw new Error(`ページの番号が正しくありません: ${page}`);
+  }
+  const from = (page - 1) * OWN_PRODUCTS_PAGE_SIZE;
+  const { data, error, count } = await deps
     .createUserClient(accessToken)
     .from("products")
-    .select(PRODUCT_COLUMNS)
-    .order("updated_at", { ascending: false })
-    .order("id");
+    .select(PRODUCT_SUMMARY_COLUMNS, { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(from, from + OWN_PRODUCTS_PAGE_SIZE - 1);
   if (error) {
     throw error;
   }
-  return data.map(toProduct);
+  if (count === null) {
+    throw new Error("商品の数を読めませんでした");
+  }
+  return {
+    products: data.map((row) => ({
+      productId: row.id,
+      status: row.status === "published" ? "published" : "draft",
+      name: row.name,
+      price: row.price,
+      stock: row.stock,
+      unitLabel: row.unit_label,
+      salesStopped: row.sales_stopped,
+      updatedAt: row.updated_at,
+    })),
+    total: count,
+  };
+}
+
+// 商品の一覧(SCR-037)の札。森びとが、商品が今どうなっているかを一目で分かるようにする。
+// 販売を止めていて在庫も0の商品は「販売停止中」にする(商品ページの表示と同じ順。FR-034)。
+// Stripe の支払いの受け付けが止まっていることは、商品ごとの札ではなく、一覧の上の案内で示す。札を「販売停止中」にすると、
+// 「販売を再開する」を押しても売れるようにならず、森びとが、何が止めているのかを分からなくなるため(議事録_2026_1221)。
+export type ProductListStatus = "draft" | "stopped" | "soldOut" | "selling";
+
+export function productListStatus(
+  product: Pick<ProductSummary, "status" | "salesStopped" | "stock">,
+): ProductListStatus {
+  if (product.status === "draft") {
+    return "draft";
+  }
+  if (product.salesStopped) {
+    return "stopped";
+  }
+  if (product.stock === 0) {
+    return "soldOut";
+  }
+  return "selling";
 }
 
 // 森びとの商品を1つ読む(商品の登録と更新。SCR-038)。自分の商品にないときは null を返す。

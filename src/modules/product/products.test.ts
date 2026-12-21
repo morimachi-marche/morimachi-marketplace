@@ -10,6 +10,8 @@ import {
   getOwnProduct,
   listOwnProducts,
   missingForPublish,
+  OWN_PRODUCTS_PAGE_SIZE,
+  productListStatus,
   type ProductDeps,
   type ProductInput,
   type ProductValue,
@@ -496,7 +498,7 @@ describe("missingForPublish", () => {
   });
 });
 
-type Result = { data: unknown; error: unknown };
+type Result = { data: unknown; error: unknown; count?: number | null };
 
 // その人のログインの状態のクライアントを置き換える。表の読み取りと、データベースの関数の呼び出しに、決めた結果を返す。
 function fakeUserClient(result: Result) {
@@ -504,6 +506,7 @@ function fakeUserClient(result: Result) {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
     order: vi.fn(() => query),
+    range: vi.fn(() => query),
     maybeSingle: vi.fn(async () => result),
     then: (resolve: (value: Result) => unknown) => resolve(result),
   };
@@ -608,18 +611,95 @@ describe("getOwnProduct と listOwnProducts", () => {
     expect(fake.createUserClient).not.toHaveBeenCalled();
   });
 
-  it("一覧は、新しく直したものから並べる", async () => {
-    const fake = fakeUserClient({ data: [ROW], error: null });
-    const products = await listOwnProducts(fake.deps, ACCESS_TOKEN);
+  it("一覧は、1ページ分だけを、新しく登録したものから並べて読む", async () => {
+    const fake = fakeUserClient({ data: [ROW], error: null, count: 23 });
+    const page = await listOwnProducts(fake.deps, ACCESS_TOKEN, 3);
+    expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.select).toHaveBeenCalledWith(
-      expect.stringContaining("sales_stopped"),
+      "id, status, name, price, stock, unit_label, sales_stopped, updated_at",
+      { count: "exact" },
     );
-    expect(fake.query.order).toHaveBeenNthCalledWith(1, "updated_at", {
+    expect(fake.query.order).toHaveBeenNthCalledWith(1, "created_at", {
       ascending: false,
     });
     expect(fake.query.order).toHaveBeenNthCalledWith(2, "id");
-    expect(products.map((p) => p.productId)).toEqual([PRODUCT_ID]);
+    // 3ページ目は、21件目から30件目(0 から数えて 20 から 29)。
+    expect(OWN_PRODUCTS_PAGE_SIZE).toBe(10);
+    expect(fake.query.range).toHaveBeenCalledWith(20, 29);
+    expect(page).toEqual({
+      products: [
+        {
+          productId: PRODUCT_ID,
+          status: "published",
+          name: "おにぎりの詰め合わせ",
+          price: 300,
+          stock: 20,
+          unitLabel: "パック",
+          salesStopped: true,
+          updatedAt: "2026-12-20T06:30:00+00:00",
+        },
+      ],
+      total: 23,
+    });
+  });
+
+  it("1ページ目は、1件目から10件目を読み、下書きの行も読む", async () => {
+    const fake = fakeUserClient({
+      data: [{ ...ROW, status: "draft", name: null, price: null }],
+      error: null,
+      count: 1,
+    });
+    const page = await listOwnProducts(fake.deps, ACCESS_TOKEN, 1);
+    expect(fake.query.range).toHaveBeenCalledWith(0, 9);
+    expect(page.products[0]).toMatchObject({
+      status: "draft",
+      name: null,
+      price: null,
+    });
+  });
+
+  it("ページの番号が 1 より小さいか整数でないときは、データベースを読まずに投げる", async () => {
+    const fake = fakeUserClient({ data: [], error: null, count: 0 });
+    for (const page of [0, -1, 1.5, Number.NaN]) {
+      await expect(
+        listOwnProducts(fake.deps, ACCESS_TOKEN, page),
+      ).rejects.toThrow("ページの番号");
+    }
+    expect(fake.createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("商品の数を読めなかったときは投げる", async () => {
+    const fake = fakeUserClient({ data: [], error: null, count: null });
+    await expect(listOwnProducts(fake.deps, ACCESS_TOKEN, 1)).rejects.toThrow(
+      "商品の数",
+    );
+  });
+});
+
+describe("productListStatus", () => {
+  it("下書きは、在庫や販売の停止に関わらず「下書き」", () => {
+    expect(
+      productListStatus({ status: "draft", salesStopped: true, stock: 0 }),
+    ).toBe("draft");
+  });
+
+  it("販売を止めた商品は、在庫が0でも「販売停止中」(FR-034 と同じ順)", () => {
+    expect(
+      productListStatus({ status: "published", salesStopped: true, stock: 0 }),
+    ).toBe("stopped");
+    expect(
+      productListStatus({ status: "published", salesStopped: true, stock: 5 }),
+    ).toBe("stopped");
+  });
+
+  it("販売中で在庫が0の商品は「在庫切れ」、1以上は「販売中」", () => {
+    expect(
+      productListStatus({ status: "published", salesStopped: false, stock: 0 }),
+    ).toBe("soldOut");
+    expect(
+      productListStatus({ status: "published", salesStopped: false, stock: 1 }),
+    ).toBe("selling");
   });
 });
 
@@ -806,7 +886,9 @@ describe("publishProduct と setProductSalesStopped", () => {
     await expect(copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).rejects.toBe(
       error,
     );
-    await expect(listOwnProducts(fake.deps, ACCESS_TOKEN)).rejects.toBe(error);
+    await expect(listOwnProducts(fake.deps, ACCESS_TOKEN, 1)).rejects.toBe(
+      error,
+    );
   });
 });
 
