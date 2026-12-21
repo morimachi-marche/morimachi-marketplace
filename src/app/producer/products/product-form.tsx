@@ -624,7 +624,7 @@ export function ProductForm({
 
 // 価格(と全国一律の送料)を入れると、その場で、販売手数料と受け取る額を示す(FR-320)。数え方の1つ分を売ったときの額である。
 // 販売手数料は、決済の分と森町マルシェの分を足した額で、1行で示す。内訳は、利用規約(販売者向け)に書く。
-// 森町マルシェの分の率は、森びとごとに違うため、自分の率をここに示す。
+// 率は、画面に示さない(議事録_2026_1221)。
 function PayoutEstimateBox({
   values,
   unit,
@@ -678,8 +678,7 @@ function PayoutEstimateBox({
         {isShipping && values.shippingFeeType === "regional"
           ? "地域別の送料は、送り先で変わるため、入れていません。"
           : null}
-        あなたの森町マルシェの手数料の率は、{applicationFeePercent}
-        %です。内訳は、
+        販売手数料について、詳しくは、
         <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
         をご覧ください。
       </p>
