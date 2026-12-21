@@ -7,6 +7,7 @@ import { StatusBadge, type StatusBadgeKind } from "@/components/status-badge";
 import { TextLink } from "@/components/text-link";
 import {
   OWN_PRODUCTS_PAGE_SIZE,
+  type OwnProductsView,
   productListStatus,
   type ProductListStatus,
   type ProductSummary,
@@ -14,7 +15,13 @@ import {
 
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
-import { copyProductAction, setSalesStoppedAction } from "./list-actions";
+import { DeleteDraftButton } from "./delete-draft-button";
+import {
+  archiveProductAction,
+  copyProductAction,
+  setSalesStoppedAction,
+  unarchiveProductAction,
+} from "./list-actions";
 import { visiblePages } from "./pagination";
 import {
   PRODUCT_LIST_PATH,
@@ -31,6 +38,7 @@ const STATUS: Record<
   { kind: StatusBadgeKind; label: string }
 > = {
   draft: { kind: "preparing", label: "下書き" },
+  archived: { kind: "archived", label: "保管中" },
   selling: { kind: "selling", label: "販売中" },
   stopped: { kind: "stopped", label: "販売停止中" },
   soldOut: { kind: "soldOut", label: "在庫切れ" },
@@ -39,7 +47,8 @@ const STATUS: Record<
 // 商品の一覧の画面の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、ログインなしに画面を確かめるため)。
 export function ProductListView({
   products,
-  total,
+  counts,
+  view,
   page,
   pageCount,
   siteUrl,
@@ -49,7 +58,10 @@ export function ProductListView({
   paymentsStopped,
 }: {
   products: ProductSummary[];
-  total: number;
+  // 表示ごとの商品の数。
+  counts: Record<OwnProductsView, number>;
+  // ふだんの表示(下書きと公開した商品)か、保管中の商品だけか(FR-324)。
+  view: OwnProductsView;
   page: number;
   pageCount: number;
   siteUrl: string;
@@ -64,6 +76,7 @@ export function ProductListView({
     producerPagePath(producerId),
     siteUrl,
   ).toString();
+  const total = counts[view];
   const first = (page - 1) * OWN_PRODUCTS_PAGE_SIZE + 1;
   const last = first + products.length - 1;
   return (
@@ -132,13 +145,19 @@ export function ProductListView({
         </section>
       </div>
 
+      <ViewTabs view={view} counts={counts} />
+
       {total === 0 ? (
-        <p className="mt-8">
-          商品は、まだありません。「商品を登録する」から登録してください。
+        <p className="mt-6">
+          {view === "archived"
+            ? "保管中の商品はありません。"
+            : counts.archived > 0
+              ? "公開中と下書きの商品はありません。"
+              : "商品は、まだありません。「商品を登録する」から登録してください。"}
         </p>
       ) : (
         <>
-          <p className="mt-8 text-note text-text-muted">
+          <p className="mt-6 text-note text-text-muted">
             {pageCount === 1
               ? `全${total}件`
               : first === last
@@ -151,18 +170,61 @@ export function ProductListView({
                 key={item.productId}
                 product={item}
                 page={page}
+                view={view}
                 siteUrl={siteUrl}
               />
             ))}
           </ul>
           {pageCount > 1 ? (
-            <Pagination page={page} pageCount={pageCount} />
+            <Pagination page={page} pageCount={pageCount} view={view} />
           ) : null}
         </>
       )}
     </>
   );
 }
+
+// ふだんの表示と、保管中の商品だけの表示を切り替えるタブ。どちらにも件数を示し、保管中の商品があることに気づけるようにする。
+function ViewTabs({
+  view,
+  counts,
+}: {
+  view: OwnProductsView;
+  counts: Record<OwnProductsView, number>;
+}) {
+  const tabs: { view: OwnProductsView; label: string }[] = [
+    { view: "active", label: "公開中・下書き" },
+    { view: "archived", label: "保管中" },
+  ];
+  return (
+    <nav aria-label="商品の表示" className="mt-8 flex border-b border-border">
+      {tabs.map((tab) => {
+        const label = `${tab.label}(${counts[tab.view].toLocaleString("ja-JP")})`;
+        return tab.view === view ? (
+          <span
+            key={tab.view}
+            aria-current="page"
+            className={`${TAB_CLASS} border-brand-light font-bold text-text`}
+          >
+            {label}
+          </span>
+        ) : (
+          <Link
+            key={tab.view}
+            href={productListPath(1, tab.view)}
+            className={`${TAB_CLASS} border-transparent text-text-muted hover:text-text`}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+// 押す場所は、高さ 44px 以上にする。選んだタブは、明るい緑の下線で示す(globals.css の --color-brand-light)。
+const TAB_CLASS =
+  "-mb-px inline-flex min-h-11 flex-1 items-center justify-center border-b-4 px-2 no-underline";
 
 function PlusIcon() {
   return (
@@ -186,10 +248,12 @@ function PlusIcon() {
 export function ProductItem({
   product,
   page,
+  view,
   siteUrl,
 }: {
   product: ProductSummary;
   page: number;
+  view: OwnProductsView;
   siteUrl: string;
 }) {
   const status = productListStatus(product);
@@ -234,6 +298,7 @@ export function ProductItem({
                 value={product.salesStopped ? "false" : "true"}
               />
               <input type="hidden" name="page" value={page} />
+              <input type="hidden" name="view" value={view} />
               <button
                 type="submit"
                 className={buttonClass({ variant: "outline", fullWidth: true })}
@@ -242,6 +307,19 @@ export function ProductItem({
               </button>
             </form>
           </>
+        ) : null}
+        {product.status === "archived" ? (
+          <form action={unarchiveProductAction}>
+            <input type="hidden" name="productId" value={product.productId} />
+            <input type="hidden" name="page" value={page} />
+            <input type="hidden" name="view" value={view} />
+            <button
+              type="submit"
+              className={buttonClass({ variant: "outline", fullWidth: true })}
+            >
+              保管を解除する
+            </button>
+          </form>
         ) : null}
         <form action={copyProductAction}>
           <input type="hidden" name="productId" value={product.productId} />
@@ -252,6 +330,27 @@ export function ProductItem({
             コピーする
           </button>
         </form>
+        {published ? (
+          <form action={archiveProductAction}>
+            <input type="hidden" name="productId" value={product.productId} />
+            <input type="hidden" name="page" value={page} />
+            <input type="hidden" name="view" value={view} />
+            <button
+              type="submit"
+              className={buttonClass({ variant: "subtle", fullWidth: true })}
+            >
+              保管する
+            </button>
+          </form>
+        ) : null}
+        {product.status === "draft" ? (
+          <DeleteDraftButton
+            productId={product.productId}
+            productName={name}
+            page={page}
+            view={view}
+          />
+        ) : null}
       </div>
     </li>
   );
@@ -261,9 +360,11 @@ export function ProductItem({
 export function Pagination({
   page,
   pageCount,
+  view,
 }: {
   page: number;
   pageCount: number;
+  view: OwnProductsView;
 }) {
   const pages = visiblePages(page, pageCount);
   return (
@@ -273,7 +374,7 @@ export function Pagination({
     >
       {page > 1 ? (
         <Link
-          href={productListPath(page - 1)}
+          href={productListPath(page - 1, view)}
           aria-label="前のページ"
           className={PAGE_LINK_CLASS}
         >
@@ -296,7 +397,7 @@ export function Pagination({
         ) : (
           <Link
             key={item}
-            href={productListPath(item)}
+            href={productListPath(item, view)}
             className={PAGE_LINK_CLASS}
           >
             {item}
@@ -305,7 +406,7 @@ export function Pagination({
       )}
       {page < pageCount ? (
         <Link
-          href={productListPath(page + 1)}
+          href={productListPath(page + 1, view)}
           aria-label="次のページ"
           className={PAGE_LINK_CLASS}
         >

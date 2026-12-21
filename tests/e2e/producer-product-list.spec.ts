@@ -10,8 +10,8 @@ import {
 import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
-// 商品の一覧(森びとの画面。SCR-037)で、状態の札、販売の停止と再開、コピー、ページ送りを、本番と同じビルドで、
-// 画面から確かめる(基本設計書の TST-003。Issue #400)。生産者と商品は、データベースに直接作る(TST-023)。
+// 商品の一覧(森びとの画面。SCR-037)で、状態の札、販売の停止と再開、コピー、ページ送り、下書きの削除、保管と保管の解除を、
+// 本番と同じビルドで、画面から確かめる(基本設計書の TST-003。Issue #400、Issue #404)。生産者と商品は、データベースに直接作る(TST-023)。
 // 書き込みの関数が、ほかの生産者の商品を書かないことは、pgTAP のテスト(supabase/tests/database/products.test.sql)で確かめる。
 
 const password = "correct-horse-battery";
@@ -260,4 +260,120 @@ test("商品が10件を超えると、ページ送りで次のページを開け
   // ない番号のページは、最後のページを開く。
   await page.goto("/producer/products?page=9");
   await expect(page).toHaveURL(/\/producer\/products\?page=2$/);
+});
+
+test("森びとは、下書きを確認してから削除し、公開した商品を保管して、保管を解除できる(FR-323、FR-324)", async ({
+  page,
+}) => {
+  const producer = await logInAsProducer(page, true);
+  const base = Date.now();
+  await createProduct(producer.producerId, {
+    name: "去年の 柿",
+    status: "archived",
+    createdAt: new Date(base - 3000),
+  });
+  await createProduct(producer.producerId, {
+    name: "季節の 栗",
+    status: "published",
+    createdAt: new Date(base - 2000),
+  });
+  await createProduct(producer.producerId, {
+    name: "使わない 下書き",
+    status: "draft",
+    createdAt: new Date(base - 1000),
+  });
+
+  await page.goto("/producer/products");
+  const main = visibleMain(page);
+  const tabs = main.getByRole("navigation", { name: "商品の表示" });
+  // ふだんは、保管中の商品を並べない。切り替えのタブに、どちらの件数も示す。
+  await expect(tabs.getByText("公開中・下書き(2)")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(tabs.getByRole("link", { name: "保管中(1)" })).toBeVisible();
+  await expect(main.getByText("全2件", { exact: true })).toBeVisible();
+  await expect(main.getByText("去年の 柿")).toHaveCount(0);
+
+  // 削除できるのは下書きだけで、保管できるのは公開した商品だけである。
+  const draft = productItem(page, "使わない 下書き");
+  const published = productItem(page, "季節の 栗");
+  await expect(draft.getByRole("button", { name: "保管する" })).toHaveCount(0);
+  await expect(published.getByRole("button", { name: "削除する" })).toHaveCount(
+    0,
+  );
+
+  // 削除は、確認を示してから行う。キャンセルすると、消さない。
+  await draft.getByRole("button", { name: "削除する" }).click();
+  const confirm = draft.getByRole("group", {
+    name: "「使わない 下書き」の削除の確認",
+  });
+  await expect(
+    confirm.getByText("この下書きを削除しますか。元に戻せません。"),
+  ).toBeVisible();
+  await expect(
+    confirm.getByRole("button", { name: "キャンセル" }),
+  ).toBeFocused();
+  await confirm.getByRole("button", { name: "キャンセル" }).click();
+  await expect(confirm).toHaveCount(0);
+  await draft.getByRole("button", { name: "削除する" }).click();
+  await confirm.getByRole("button", { name: "削除する" }).click();
+  await expect(main.getByText("下書きを削除しました。")).toBeVisible();
+  await expect(main.getByText("使わない 下書き")).toHaveCount(0);
+  await expect(tabs.getByText("公開中・下書き(1)")).toBeVisible();
+
+  // 保管すると、ふだんの表示から外れる。
+  await published.getByRole("button", { name: "保管する" }).click();
+  await expect(
+    main.getByText(
+      "商品を保管しました。お客さんには表示されません。「保管中」から、保管を解除できます。",
+    ),
+  ).toBeVisible();
+  await expect(
+    main.getByText("公開中と下書きの商品はありません。"),
+  ).toBeVisible();
+
+  // 保管中の表示には、保管中の商品だけが並ぶ。直す、販売の停止と再開、シェアはできず、保管の解除とコピーだけができる。
+  await tabs.getByRole("link", { name: "保管中(2)" }).click();
+  await expect(page).toHaveURL(/\/producer\/products\?view=archived$/);
+  const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  const archived = productItem(page, "季節の 栗");
+  await expect(archived.getByText("保管中", { exact: true })).toBeVisible();
+  for (const name of [
+    "販売を止める",
+    "販売を再開する",
+    "シェアする",
+    "削除する",
+  ]) {
+    await expect(archived.getByRole("button", { name })).toHaveCount(0);
+  }
+  await expect(
+    archived.getByRole("button", { name: "コピーする" }),
+  ).toBeVisible();
+
+  // 保管中の商品を開くと、直すフォームではなく、保管中であることを示す。
+  await productItem(page, "去年の 柿").getByRole("link").click();
+  const detail = visibleMain(page);
+  await expect(
+    detail.getByRole("heading", { level: 1, name: "保管中の商品" }),
+  ).toBeVisible();
+  await expect(detail.getByText("この商品は保管中です")).toBeVisible();
+  await expect(detail.getByRole("textbox")).toHaveCount(0);
+  await page.goBack();
+
+  // 保管を解除すると、公開に戻るが、販売停止中のままである。
+  await archived.getByRole("button", { name: "保管を解除する" }).click();
+  await expect(
+    main.getByText(
+      "保管を解除しました。商品は販売停止中です。内容を確認してから、販売を再開してください。",
+    ),
+  ).toBeVisible();
+  await expect(items).toHaveCount(1);
+  await tabs.getByRole("link", { name: "公開中・下書き(1)" }).click();
+  const restored = productItem(page, "季節の 栗");
+  await expect(restored.getByText("販売停止中", { exact: true })).toBeVisible();
+  await expect(
+    restored.getByRole("button", { name: "販売を再開する" }),
+  ).toBeVisible();
 });

@@ -8,6 +8,7 @@ import { getProducerProfile } from "@/modules/producer";
 import {
   listOwnProducts,
   OWN_PRODUCTS_PAGE_SIZE,
+  type OwnProductsView,
   type ProductSummary,
 } from "@/modules/product";
 
@@ -19,7 +20,8 @@ export const metadata: Metadata = {
 };
 
 // 商品の一覧(SCR-037)。森びとが、自分の商品の状態を一目で見て、直す、コピーする、販売を止める・再開する、
-// シェアする操作を、ここから行う(FR-033、FR-308、FR-309、FR-313)。商品の登録(SCR-038)も、ここから開く。
+// シェアする、保管する、下書きを削除する操作を、ここから行う(FR-033、FR-308、FR-309、FR-313、FR-323、FR-324)。
+// 商品の登録(SCR-038)も、ここから開く。ふだんは下書きと公開した商品を並べ、切り替えで保管中の商品だけを並べる(?view=archived)。
 // 1ページに OWN_PRODUCTS_PAGE_SIZE 件を並べ、それより多いときだけ、ページ送りを示す。読むのも、そのページの分だけにする。
 export default function ProductListPage({
   searchParams,
@@ -37,19 +39,38 @@ export default function ProductListPage({
 async function ProductList({
   searchParams,
 }: Pick<PageProps<"/producer/products">, "searchParams">) {
-  const { page: pageParam, result, product } = await searchParams;
+  const {
+    page: pageParam,
+    view: viewParam,
+    result,
+    product,
+  } = await searchParams;
   const page = pageNumber(pageParam);
+  const view: OwnProductsView =
+    viewParam === "archived" ? "archived" : "active";
   const { accessToken, producer } = await requireProducer(
-    productListPath(page),
+    productListPath(page, view),
   );
-  const [{ products, total }, profile] = await Promise.all([
-    listOwnProducts({ accessToken, producerId: producer.producerId }, page),
+  const [{ products, counts }, profile] = await Promise.all([
+    listOwnProducts(
+      { accessToken, producerId: producer.producerId },
+      page,
+      view,
+    ),
     getProducerProfile(accessToken, producer.producerId),
   ]);
+  const total = counts[view];
   const pageCount = Math.max(1, Math.ceil(total / OWN_PRODUCTS_PAGE_SIZE));
   if (page > pageCount) {
-    // 商品が減ったあとなどで、ページがなくなったときは、最後のページを開く。
-    redirect(productListPath(pageCount));
+    // 保管や削除で商品が減り、ページがなくなったときは、最後のページを開く。操作の結果の文は残す。
+    const extra: Record<string, string> = {};
+    if (typeof result === "string") {
+      extra.result = result;
+    }
+    if (typeof product === "string") {
+      extra.product = product;
+    }
+    redirect(productListPath(pageCount, view, extra));
   }
   const siteUrl = requireEnv("SITE_URL");
   const message = resultMessage(result, product, products);
@@ -59,7 +80,8 @@ async function ProductList({
   return (
     <ProductListView
       products={products}
-      total={total}
+      counts={counts}
+      view={view}
       page={page}
       pageCount={pageCount}
       siteUrl={siteUrl}
@@ -76,12 +98,22 @@ function pageNumber(value: string | string[] | undefined): number {
   return Number.isSafeInteger(page) && page >= 1 ? page : 1;
 }
 
-// 販売を止めた、再開したあとに示す文。同じページに戻るため、操作した商品は、このページにある。
+// 操作のあとに示す文。
 function resultMessage(
   result: string | string[] | undefined,
   productId: string | string[] | undefined,
   products: ProductSummary[],
 ): string | null {
+  // 保管、保管の解除、削除をした商品は、今の表示から外れるため、商品の名前を添えない。
+  switch (result) {
+    case "archived":
+      return "商品を保管しました。お客さんには表示されません。「保管中」から、保管を解除できます。";
+    case "restored":
+      return "保管を解除しました。商品は販売停止中です。内容を確認してから、販売を再開してください。";
+    case "deleted":
+      return "下書きを削除しました。";
+  }
+  // 販売を止めた、再開した商品は、同じページに残るため、このページにある。
   if (result !== "stopped" && result !== "resumed") {
     return null;
   }

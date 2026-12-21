@@ -6,7 +6,9 @@ import {
   createTestSupabase,
 } from "../../../tests/support/supabase";
 import {
+  archiveProduct,
   copyProduct,
+  deleteDraftProduct,
   getOwnProduct,
   listOwnProducts,
   missingForPublish,
@@ -18,6 +20,7 @@ import {
   publishProduct,
   saveProduct,
   setProductSalesStopped,
+  unarchiveProduct,
   validateProductInput,
 } from "./products";
 
@@ -511,6 +514,7 @@ function fakeUserClient(results: Result | Result[]) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
+    filter: vi.fn(() => query),
     order: vi.fn(() => query),
     range: vi.fn(() => query),
     maybeSingle: vi.fn(async () => result),
@@ -613,17 +617,32 @@ describe("getOwnProduct と listOwnProducts", () => {
     expect(fake.createUserClient).not.toHaveBeenCalled();
   });
 
-  it("一覧は、1ページ分だけを、新しく登録したものから並べて読む", async () => {
-    const fake = fakeUserClient({ data: [ROW], error: null, count: 23 });
-    const page = await listOwnProducts(fake.deps, OWNER, 3);
+  it("一覧は、ふだんの表示の1ページ分だけを、新しく登録したものから並べて読み、保管中の商品の数も数える", async () => {
+    const fake = fakeUserClient([
+      { data: [ROW], error: null, count: 23 },
+      { data: null, error: null, count: 4 },
+    ]);
+    const page = await listOwnProducts(fake.deps, OWNER, 3, "active");
     expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(fake.from).toHaveBeenCalledWith("products");
-    expect(fake.query.select).toHaveBeenCalledWith(
+    expect(fake.query.select).toHaveBeenNthCalledWith(
+      1,
       "id, status, name, price, stock, unit_label, sales_stopped, updated_at",
       { count: "exact" },
     );
     // 行ごとの決まりに任せず、その森びとの商品に絞る。件数も、その森びとの商品の数になる。
-    expect(fake.query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
+    expect(fake.query.eq).toHaveBeenNthCalledWith(
+      1,
+      "producer_id",
+      PRODUCER_ID,
+    );
+    // ふだんの表示は、保管中の商品を外す。
+    expect(fake.query.filter).toHaveBeenNthCalledWith(
+      1,
+      "status",
+      "neq",
+      "archived",
+    );
     expect(fake.query.order).toHaveBeenNthCalledWith(1, "created_at", {
       ascending: false,
     });
@@ -631,6 +650,22 @@ describe("getOwnProduct と listOwnProducts", () => {
     // 3ページ目は、21件目から30件目(0 から数えて 20 から 29)。
     expect(OWN_PRODUCTS_PAGE_SIZE).toBe(10);
     expect(fake.query.range).toHaveBeenCalledWith(20, 29);
+    // 保管中の商品の数は、行を読まずに数える。
+    expect(fake.query.select).toHaveBeenNthCalledWith(2, "id", {
+      count: "exact",
+      head: true,
+    });
+    expect(fake.query.eq).toHaveBeenNthCalledWith(
+      2,
+      "producer_id",
+      PRODUCER_ID,
+    );
+    expect(fake.query.filter).toHaveBeenNthCalledWith(
+      2,
+      "status",
+      "eq",
+      "archived",
+    );
     expect(page).toEqual({
       products: [
         {
@@ -644,17 +679,42 @@ describe("getOwnProduct と listOwnProducts", () => {
           updatedAt: "2026-12-20T06:30:00+00:00",
         },
       ],
-      total: 23,
+      counts: { active: 23, archived: 4 },
     });
   });
 
+  it("保管中の表示は、保管中の商品だけを読み、ふだんの表示の商品の数も数える", async () => {
+    const fake = fakeUserClient([
+      { data: [{ ...ROW, status: "archived" }], error: null, count: 1 },
+      { data: null, error: null, count: 7 },
+    ]);
+    const page = await listOwnProducts(fake.deps, OWNER, 1, "archived");
+    expect(fake.query.filter).toHaveBeenNthCalledWith(
+      1,
+      "status",
+      "eq",
+      "archived",
+    );
+    expect(fake.query.filter).toHaveBeenNthCalledWith(
+      2,
+      "status",
+      "neq",
+      "archived",
+    );
+    expect(page.products[0]).toMatchObject({ status: "archived" });
+    expect(page.counts).toEqual({ active: 7, archived: 1 });
+  });
+
   it("1ページ目は、1件目から10件目を読み、下書きの行も読む", async () => {
-    const fake = fakeUserClient({
-      data: [{ ...ROW, status: "draft", name: null, price: null }],
-      error: null,
-      count: 1,
-    });
-    const page = await listOwnProducts(fake.deps, OWNER, 1);
+    const fake = fakeUserClient([
+      {
+        data: [{ ...ROW, status: "draft", name: null, price: null }],
+        error: null,
+        count: 1,
+      },
+      { data: null, error: null, count: 0 },
+    ]);
+    const page = await listOwnProducts(fake.deps, OWNER, 1, "active");
     expect(fake.query.range).toHaveBeenCalledWith(0, 9);
     expect(page.products[0]).toMatchObject({
       status: "draft",
@@ -663,49 +723,100 @@ describe("getOwnProduct と listOwnProducts", () => {
     });
   });
 
-  it("商品の数より後ろのページは、商品を返さず、その森びとの商品の数を数え直して返す", async () => {
+  it("商品の数より後ろのページは、商品を返さず、その表示の商品の数を数え直して返す", async () => {
     const fake = fakeUserClient([
       {
         data: null,
         error: { code: "PGRST103", message: "Requested range not satisfiable" },
         count: null,
       },
+      { data: null, error: null, count: 2 },
       { data: null, error: null, count: 11 },
     ]);
-    const page = await listOwnProducts(fake.deps, OWNER, 9);
-    expect(page).toEqual({ products: [], total: 11 });
-    expect(fake.query.select).toHaveBeenNthCalledWith(2, "id", {
+    const page = await listOwnProducts(fake.deps, OWNER, 9, "active");
+    expect(page).toEqual({
+      products: [],
+      counts: { active: 11, archived: 2 },
+    });
+    expect(fake.query.select).toHaveBeenNthCalledWith(3, "id", {
       count: "exact",
       head: true,
     });
     expect(fake.query.eq).toHaveBeenNthCalledWith(
-      2,
+      3,
       "producer_id",
       PRODUCER_ID,
     );
+    expect(fake.query.filter).toHaveBeenNthCalledWith(
+      3,
+      "status",
+      "neq",
+      "archived",
+    );
   });
 
-  it("数え直しが誤りを返したときと、ほかの誤りは、そのまま投げる", async () => {
+  it("数え直しと、もう1つの表示の数えが誤りを返したときと、ほかの誤りは、そのまま投げる", async () => {
     const countError = new Error("count");
     const retried = fakeUserClient([
       { data: null, error: { code: "PGRST103" }, count: null },
+      { data: null, error: null, count: 0 },
       { data: null, error: countError, count: null },
     ]);
-    await expect(listOwnProducts(retried.deps, OWNER, 9)).rejects.toBe(
-      countError,
-    );
+    await expect(
+      listOwnProducts(retried.deps, OWNER, 9, "active"),
+    ).rejects.toBe(countError);
+    const otherError = new Error("other");
+    const otherFailed = fakeUserClient([
+      { data: [ROW], error: null, count: 1 },
+      { data: null, error: otherError, count: null },
+    ]);
+    await expect(
+      listOwnProducts(otherFailed.deps, OWNER, 1, "active"),
+    ).rejects.toBe(otherError);
     const other = { code: "42501", message: "permission denied" };
-    const failed = fakeUserClient({ data: null, error: other, count: null });
-    await expect(listOwnProducts(failed.deps, OWNER, 1)).rejects.toBe(other);
-    expect(failed.query.select).toHaveBeenCalledTimes(1);
+    const failed = fakeUserClient([
+      { data: null, error: other, count: null },
+      { data: null, error: null, count: 0 },
+    ]);
+    await expect(listOwnProducts(failed.deps, OWNER, 1, "active")).rejects.toBe(
+      other,
+    );
+    expect(failed.query.select).toHaveBeenCalledTimes(2);
+  });
+
+  it("決めていない商品の状態は、誤りとして投げる", async () => {
+    const listed = fakeUserClient([
+      { data: [{ ...ROW, status: "hidden" }], error: null, count: 1 },
+      { data: null, error: null, count: 0 },
+    ]);
+    await expect(
+      listOwnProducts(listed.deps, OWNER, 1, "active"),
+    ).rejects.toThrow("商品の状態が正しくありません");
+    const single = fakeUserClient({
+      data: { ...ROW, status: "hidden" },
+      error: null,
+    });
+    await expect(getOwnProduct(single.deps, OWNER, PRODUCT_ID)).rejects.toThrow(
+      "商品の状態が正しくありません",
+    );
+  });
+
+  it("保管中の商品を1つ読む", async () => {
+    const fake = fakeUserClient({
+      data: { ...ROW, status: "archived" },
+      error: null,
+    });
+    expect(await getOwnProduct(fake.deps, OWNER, PRODUCT_ID)).toMatchObject({
+      status: "archived",
+    });
   });
 
   it("森びとの id の形でない値は、データベースに渡さずに投げる", async () => {
     const fake = fakeUserClient({ data: [], error: null, count: 0 });
     const owner = { accessToken: ACCESS_TOKEN, producerId: "not-a-uuid" };
-    await expect(listOwnProducts(fake.deps, owner, 1)).rejects.toThrow(
-      "森びとの id",
-    );
+    await expect(
+      listOwnProducts(fake.deps, owner, 1, "active"),
+    ).rejects.toThrow("森びとの id");
     await expect(getOwnProduct(fake.deps, owner, PRODUCT_ID)).rejects.toThrow(
       "森びとの id",
     );
@@ -715,18 +826,18 @@ describe("getOwnProduct と listOwnProducts", () => {
   it("ページの番号が 1 より小さいか整数でないときは、データベースを読まずに投げる", async () => {
     const fake = fakeUserClient({ data: [], error: null, count: 0 });
     for (const page of [0, -1, 1.5, Number.NaN]) {
-      await expect(listOwnProducts(fake.deps, OWNER, page)).rejects.toThrow(
-        "ページの番号",
-      );
+      await expect(
+        listOwnProducts(fake.deps, OWNER, page, "active"),
+      ).rejects.toThrow("ページの番号");
     }
     expect(fake.createUserClient).not.toHaveBeenCalled();
   });
 
   it("商品の数を読めなかったときは投げる", async () => {
     const fake = fakeUserClient({ data: [], error: null, count: null });
-    await expect(listOwnProducts(fake.deps, OWNER, 1)).rejects.toThrow(
-      "商品の数",
-    );
+    await expect(
+      listOwnProducts(fake.deps, OWNER, 1, "active"),
+    ).rejects.toThrow("商品の数");
   });
 });
 
@@ -939,7 +1050,73 @@ describe("publishProduct と setProductSalesStopped", () => {
     await expect(copyProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).rejects.toBe(
       error,
     );
-    await expect(listOwnProducts(fake.deps, OWNER, 1)).rejects.toBe(error);
+    await expect(listOwnProducts(fake.deps, OWNER, 1, "active")).rejects.toBe(
+      error,
+    );
+    await expect(
+      archiveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toBe(error);
+    await expect(
+      unarchiveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toBe(error);
+    await expect(
+      deleteDraftProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("archiveProduct、unarchiveProduct、deleteDraftProduct", () => {
+  it.each(["archived", "not_published", "not_found", "not_producer"])(
+    "保管の結果 %s をそのまま返す",
+    async (data) => {
+      const fake = fakeUserClient({ data, error: null });
+      expect(await archiveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toBe(
+        data,
+      );
+      expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+      expect(fake.rpc).toHaveBeenCalledWith("product_archive", {
+        p_product_id: PRODUCT_ID,
+      });
+    },
+  );
+
+  it.each(["restored", "not_archived", "not_found", "not_producer"])(
+    "保管の解除の結果 %s をそのまま返す",
+    async (data) => {
+      const fake = fakeUserClient({ data, error: null });
+      expect(await unarchiveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID)).toBe(
+        data,
+      );
+      expect(fake.rpc).toHaveBeenCalledWith("product_unarchive", {
+        p_product_id: PRODUCT_ID,
+      });
+    },
+  );
+
+  it.each(["deleted", "not_draft", "not_found", "not_producer"])(
+    "下書きの削除の結果 %s をそのまま返す",
+    async (data) => {
+      const fake = fakeUserClient({ data, error: null });
+      expect(
+        await deleteDraftProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+      ).toBe(data);
+      expect(fake.rpc).toHaveBeenCalledWith("product_delete_draft", {
+        p_product_id: PRODUCT_ID,
+      });
+    },
+  );
+
+  it("決めていない結果は、誤りとして投げる", async () => {
+    const fake = fakeUserClient({ data: "saved", error: null });
+    await expect(
+      archiveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toThrow("商品の保管の結果が正しくありません");
+    await expect(
+      unarchiveProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toThrow("商品の保管を解除した結果が正しくありません");
+    await expect(
+      deleteDraftProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toThrow("下書きの削除の結果が正しくありません");
   });
 });
 
