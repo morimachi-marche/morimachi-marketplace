@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import { RadioGroup } from "@/components/choice";
+import { submitWithoutReset } from "@/components/form-submit";
 import { Field, fieldDescribedBy, INPUT_CLASS } from "@/components/field";
 import { errorCountTitle, Notice } from "@/components/notice";
 import { Textarea } from "@/components/textarea";
@@ -82,7 +83,12 @@ export function LegalNoticeForm({
     : undefined;
 
   return (
-    <form action={formAction} className="space-y-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      className="space-y-6"
+      noValidate
+    >
       <FormErrors invalid={state.status === "invalid"} errors={errors} />
       {prefilled && (
         <Notice kind="info" role="note">
@@ -285,7 +291,12 @@ export function ShippingOriginForm({
   const id = "shipping-origin-prefectureCode";
 
   return (
-    <form action={formAction} className="space-y-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      className="space-y-6"
+      noValidate
+    >
       <FormErrors invalid={state.status === "invalid"} errors={errors} />
       <Field id={id} label="発送元の都道府県" required error={error}>
         <PrefectureSelect
@@ -316,7 +327,12 @@ export function YamatoCreditContractForm({
   const errors = state.status === "invalid" ? state.errors : {};
 
   return (
-    <form action={formAction} className="space-y-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      className="space-y-6"
+      noValidate
+    >
       <FormErrors invalid={state.status === "invalid"} errors={errors} />
       <RadioGroup
         id="yamato-credit-contract-hasContract"

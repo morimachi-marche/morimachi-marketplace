@@ -10,6 +10,7 @@ import { InvitationMessage } from "./invitation-message";
 import { type ConsentFormError, initialConsentFormState } from "./state";
 import { buttonClass } from "@/components/button";
 import { Checkbox } from "@/components/choice";
+import { submitWithoutReset } from "@/components/form-submit";
 import {
   Field,
   FieldError,
@@ -71,7 +72,12 @@ export function ConsentForm({
   ).length;
 
   return (
-    <form action={formAction} className="mt-6 space-y-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      className="mt-6 space-y-6"
+      noValidate
+    >
       {errorCount > 0 && (
         <Notice
           kind="error"
