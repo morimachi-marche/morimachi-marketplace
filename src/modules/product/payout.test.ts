@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { estimatePayout } from "./payout";
+import { CARD_FEE_WITH_TAX_PERCENT, estimatePayout } from "./payout";
 
 describe("森びとが受け取る額の見込み(FR-320)", () => {
+  it("消費税を足した決済手数料の率は 3.96% で、利用規約(販売者向け)に示す値になる", () => {
+    expect(CARD_FEE_WITH_TAX_PERCENT).toBe(3.96);
+  });
+
   it("決済手数料は、価格と送料の総額の 3.6% に消費税を足した額を四捨五入し、アプリケーション手数料は、価格だけに率をかけて切り捨てる", () => {
     expect(
       estimatePayout({

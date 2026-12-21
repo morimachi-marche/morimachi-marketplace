@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 
 import { Prose } from "@/components/prose";
-import { CARD_FEE_PERCENT, CONSUMPTION_TAX_PERCENT } from "@/modules/product";
+import {
+  CARD_FEE_PERCENT,
+  CARD_FEE_WITH_TAX_PERCENT,
+  CONSUMPTION_TAX_PERCENT,
+} from "@/modules/product";
 
 export const metadata: Metadata = {
   title: "利用規約(販売者向け)",
@@ -21,14 +25,15 @@ export default function ProducerTermsPage() {
         </p>
         <ul>
           <li>
-            決済の分:
+            決済手数料:
             購入者が支払った総額(商品の価格と送料)に、決済サービスの料率をかけた額と、その消費税です。日本で発行されたカードの料率は
             {CARD_FEE_PERCENT}%で、消費税({CONSUMPTION_TAX_PERCENT}
-            %)がかかります。実際の額は、注文ごとに、決済サービスの記録で決まります。
+            %)を足すと{CARD_FEE_WITH_TAX_PERCENT}
+            %です(2026年12月現在)。実際の額は、注文ごとに、決済サービスの記録で決まります。
           </li>
           <li>
-            森町マルシェの分:
-            商品の価格に、販売者ごとに定めた率をかけた額(1円未満は切り捨て)です。送料にはかかりません。
+            アプリケーション手数料:
+            森町マルシェが受け取る手数料です。商品の価格に、販売者ごとに定めた率をかけた額(1円未満は切り捨て)です。送料にはかかりません。
           </li>
         </ul>
         <p>そのほかの本文は、準備中です。</p>

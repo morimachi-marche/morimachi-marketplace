@@ -124,7 +124,7 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await form.getByRole("radio", { name: "全国一律" }).check();
   await form.getByRole("textbox", { name: "送料の額(税込)" }).fill("500");
   const payout = form.getByRole("region", { name: "あなたが受け取る額" });
-  // 販売手数料は、決済の分 (1000 + 500) × 3.96% = 59.4 と、森町マルシェの分 1000 × 15% = 150 を足した額
+  // 販売手数料は、決済手数料 (1000 + 500) × 3.96% = 59.4 と、アプリケーション手数料 1000 × 15% = 150 を足した額
   await expect(payout.getByText("− ¥209")).toBeVisible();
   await expect(payout.getByText("¥1,291")).toBeVisible();
   // 数え方を変えると、数の単位が変わる(FR-322)。
