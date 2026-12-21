@@ -21,6 +21,7 @@ import {
   readSalesStopNote,
   SALES_STOP_NOTE_MAX_LENGTH,
   saveProduct,
+  setProductSalesStopNote,
   setProductSalesStopped,
   unarchiveProduct,
   validateProductInput,
@@ -1109,6 +1110,53 @@ describe("publishProduct と setProductSalesStopped", () => {
     ).rejects.toBe(error);
     await expect(
       deleteDraftProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("setProductSalesStopNote", () => {
+  it.each([
+    "saved",
+    "not_stopped",
+    "not_published",
+    "invalid",
+    "not_found",
+    "not_producer",
+  ])("一言の保存の結果 %s をそのまま返す", async (data) => {
+    const fake = fakeUserClient({ data, error: null });
+    expect(
+      await setProductSalesStopNote(
+        fake.deps,
+        ACCESS_TOKEN,
+        PRODUCT_ID,
+        "冬に戻ります",
+      ),
+    ).toBe(data);
+    // 販売の停止の関数は呼ばない(販売中の商品を止めないため)。
+    expect(fake.rpc).toHaveBeenCalledTimes(1);
+    expect(fake.rpc).toHaveBeenCalledWith("product_set_sales_stop_note", {
+      p_product_id: PRODUCT_ID,
+      p_note: "冬に戻ります",
+    });
+  });
+
+  it("一言がないときは、一言を渡さない(データベースの関数で空になり、一言が消える)", async () => {
+    const fake = fakeUserClient({ data: "saved", error: null });
+    await setProductSalesStopNote(fake.deps, ACCESS_TOKEN, PRODUCT_ID, null);
+    expect(fake.rpc).toHaveBeenCalledWith("product_set_sales_stop_note", {
+      p_product_id: PRODUCT_ID,
+    });
+  });
+
+  it("決めていない結果は誤りとして投げ、データベースの誤りはそのまま投げる", async () => {
+    const unknown = fakeUserClient({ data: "unknown", error: null });
+    await expect(
+      setProductSalesStopNote(unknown.deps, ACCESS_TOKEN, PRODUCT_ID, null),
+    ).rejects.toThrow("一言の保存の結果が正しくありません");
+    const error = new Error("database");
+    const failed = fakeUserClient({ data: null, error });
+    await expect(
+      setProductSalesStopNote(failed.deps, ACCESS_TOKEN, PRODUCT_ID, null),
     ).rejects.toBe(error);
   });
 });

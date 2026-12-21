@@ -124,6 +124,8 @@ function resultMessage(
       return `${target}販売を再開しました。`;
     case "note_saved":
       return `${target}お客さんへの一言を保存しました。`;
+    case "note_not_stopped":
+      return `${name ? `「${name}」は` : "この商品は"}販売中です。一言は、販売を止めるときに書いてください。保存していません。`;
     case "note_invalid":
       return `お客さんへの一言は、${SALES_STOP_NOTE_MAX_LENGTH}文字までの1行で入れてください。保存していません。`;
     default:

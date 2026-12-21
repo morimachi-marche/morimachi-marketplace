@@ -486,8 +486,9 @@ export type SetSalesStoppedResult =
   "saved" | "not_published" | "invalid" | "not_found" | "not_producer";
 
 // 販売を止める、または再開する(FR-033)。公開した商品だけ。
-// 止めるときは、一言(FR-326)も書く。note が null のときは、一言をなくす。すでに止めている商品を止めると、一言だけを書き換える。
+// 止めるときは、一言(FR-326)も書く。note が null のときは、一言をなくす。
 // 再開するときは、一言を変えない(次に止めるときに使う)。一言は、readSalesStopNote で確かめてから渡す。
+// 止めている商品の一言だけを直すときは、setProductSalesStopNote を使う(販売中の商品を止めないため)。
 export async function setProductSalesStopped(
   deps: ProductDeps,
   accessToken: string,
@@ -516,6 +517,47 @@ export async function setProductSalesStopped(
     return data;
   }
   throw new Error(`販売の停止の結果が正しくありません: ${data}`);
+}
+
+// 販売を止めている商品の、一言だけを直す(FR-326)。販売の停止と再開は変えない。note が null のときは、一言をなくす。
+//   not_stopped: 販売中の商品(一言の欄を開いたあとに、別の画面で再開したときなど)。一言も販売も変えていない。
+export type SetSalesStopNoteResult =
+  | "saved"
+  | "not_stopped"
+  | "not_published"
+  | "invalid"
+  | "not_found"
+  | "not_producer";
+
+const SET_SALES_STOP_NOTE_RESULTS: readonly string[] = [
+  "saved",
+  "not_stopped",
+  "not_published",
+  "invalid",
+  "not_found",
+  "not_producer",
+];
+
+export async function setProductSalesStopNote(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+  note: string | null,
+): Promise<SetSalesStopNoteResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_set_sales_stop_note", {
+      p_product_id: productId,
+      // 渡さない引数は、データベースの関数で空(null)になる。
+      ...(note !== null ? { p_note: note } : {}),
+    });
+  if (error) {
+    throw error;
+  }
+  if (SET_SALES_STOP_NOTE_RESULTS.includes(data)) {
+    return data as SetSalesStopNoteResult;
+  }
+  throw new Error(`一言の保存の結果が正しくありません: ${data}`);
 }
 
 // 画面から受け取った一言(FR-326)を確かめる。前後の空白を除き、空なら一言なし(null)にする。

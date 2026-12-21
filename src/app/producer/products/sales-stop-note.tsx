@@ -7,7 +7,7 @@ import { Field, fieldDescribedBy, TextInput } from "@/components/field";
 import { characterLength } from "@/lib/text-length";
 import type { OwnProductsView } from "@/modules/product";
 
-import { setSalesStoppedAction } from "./list-actions";
+import { setSalesStopNoteAction, setSalesStoppedAction } from "./list-actions";
 
 // 販売を止めた商品に添える、森びとの一言(FR-326)の部品。
 // 一覧のカードには、ふだんは入力欄を出さない(見た目の案のとおり、一覧は見渡す場所にする)。
@@ -98,7 +98,7 @@ function NoteForm({
   onCancel,
   className,
 }: Target & {
-  // stop: 販売を止めて、一言を書く。edit: 止めている商品の一言だけを書き換える。
+  // stop: 販売を止めて、一言を書く。edit: 止めている商品の一言だけを書き換える(販売の停止と再開は変えない)。
   mode: "stop" | "edit";
   onCancel: () => void;
   className: string;
@@ -114,13 +114,15 @@ function NoteForm({
     "販売を止めている間、商品ページに出ます。例: 次は6月ごろに販売します";
   return (
     <form
-      action={setSalesStoppedAction}
+      action={mode === "stop" ? setSalesStoppedAction : setSalesStopNoteAction}
       aria-label={`「${productName}」の${mode === "stop" ? "販売の停止" : "お客さんへの一言"}`}
       className={`flex flex-col gap-3 rounded-card border-2 border-border bg-white p-4 ${className}`}
     >
       <input type="hidden" name="productId" value={productId} />
-      <input type="hidden" name="stopped" value="true" />
-      <input type="hidden" name="mode" value={mode} />
+      {/* 「一言を直す」は、販売の停止を送らない(別の画面で再開した商品を、また止めないため) */}
+      {mode === "stop" ? (
+        <input type="hidden" name="stopped" value="true" />
+      ) : null}
       <input type="hidden" name="page" value={page} />
       <input type="hidden" name="view" value={view} />
       {mode === "stop" ? (

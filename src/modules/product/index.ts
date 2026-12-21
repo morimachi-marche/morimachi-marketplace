@@ -29,6 +29,7 @@ export type {
   ProductValue,
   PublishProductResult,
   SalesStopNoteReading,
+  SetSalesStopNoteResult,
   SaveProductResult,
   SaveProductTarget,
   SetSalesStoppedResult,
@@ -120,6 +121,20 @@ export function setProductSalesStopped(
     accessToken,
     productId,
     stopped,
+    note,
+  );
+}
+
+// 販売を止めている商品の、一言だけを直す(FR-326)。
+export function setProductSalesStopNote(
+  accessToken: string,
+  productId: string,
+  note: string | null,
+) {
+  return products.setProductSalesStopNote(
+    { createUserClient },
+    accessToken,
+    productId,
     note,
   );
 }

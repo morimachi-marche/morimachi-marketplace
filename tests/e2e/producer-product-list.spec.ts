@@ -210,12 +210,30 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(selling.getByText("冬に戻ります")).toBeVisible();
   await expect(selling.getByText("販売停止中", { exact: true })).toBeVisible();
 
-  // 再開すると「販売中」に戻り、一言は示さない。
-  await selling.getByRole("button", { name: "販売を再開する" }).click();
+  // 一言の欄を開いたまま、別のページで販売を再開してから保存しても、商品は止まらず、一言も変わらない。
+  await selling.getByRole("button", { name: "一言を直す" }).click();
+  await editNote.fill("春に戻ります");
+  const otherPage = await page.context().newPage();
+  await otherPage.goto("/producer/products");
+  await productItem(otherPage, "売っている おにぎり")
+    .getByRole("button", { name: "販売を再開する" })
+    .click();
   await expect(
-    main.getByText("「売っている おにぎり」の販売を再開しました。"),
+    visibleMain(otherPage).getByText(
+      "「売っている おにぎり」の販売を再開しました。",
+    ),
+  ).toBeVisible();
+  await otherPage.close();
+  await noteForm.getByRole("button", { name: "一言を保存する" }).click();
+  await expect(
+    main.getByText(
+      "「売っている おにぎり」は販売中です。一言は、販売を止めるときに書いてください。保存していません。",
+    ),
   ).toBeVisible();
   await expect(selling.getByText("販売中", { exact: true })).toBeVisible();
+  await expect(selling.getByText("春に戻ります")).toHaveCount(0);
+
+  // 再開した商品には、一言を示さない。
   await expect(selling.getByText("冬に戻ります")).toHaveCount(0);
 
   // 再開しても、一言は消さない。次に止めるときは、前の一言を欄に初めから入れる。

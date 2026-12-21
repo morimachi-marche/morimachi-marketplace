@@ -751,6 +751,9 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"product_set_sales_stop_note":
+{ Args: { "p_note"?: string,"p_product_id": string }; Returns: string
+                           },
 "product_set_sales_stopped":
 { Args: { "p_note"?: string,"p_product_id": string,"p_stopped": boolean }; Returns: string
                            },

@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、販売を止めた商品に一言を添えられること(FR-326)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(146);
+select plan(157);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -26,6 +26,7 @@ from unnest(array[
   'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text)',
   'public.product_publish(uuid, boolean)',
   'public.product_set_sales_stopped(uuid, boolean, text)',
+  'public.product_set_sales_stop_note(uuid, text)',
   'public.product_copy(uuid)',
   'public.product_archive(uuid)',
   'public.product_unarchive(uuid)',
@@ -562,6 +563,32 @@ select is(public.product_set_sales_stopped((select id from ids where name = 'emp
   '下書きには、一言を書けない');
 select is(public.product_set_sales_stopped((select id from ids where name = 'pick'), true, '冬に戻ります'), 'saved',
   '一言を書き直せる');
+
+-- 止めている商品の一言だけを直す関数。販売の停止と再開は変えない。
+select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), '春に戻ります'), 'saved',
+  '止めている商品の一言を直せる');
+select row_eq(
+  $$select sales_stopped, sales_stop_note, version from public.products where id = (select id from ids where name = 'pick')$$,
+  row(true, '春に戻ります'::text, (select version from pick_version)),
+  '一言を直しても、販売は止まったままで、版の番号は変わらない'
+);
+select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), repeat('あ', 41)), 'invalid',
+  '一言を直す関数も、40文字を超える一言は保存しない');
+select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), E'春に\n戻ります'), 'invalid',
+  '一言を直す関数も、改行のある一言は保存しない');
+select is((select sales_stop_note from public.products where id = (select id from ids where name = 'pick')), '春に戻ります',
+  '保存しなかったときは、前の一言のまま');
+select is(public.product_set_sales_stop_note((select id from ids where name = 'ship'), '次は6月'), 'not_stopped',
+  '販売中の商品の一言は、直す操作では変えない(欄を開いたあとに別の画面で再開した商品を、また止めないため)');
+select row_eq(
+  $$select sales_stopped, sales_stop_note from public.products where id = (select id from ids where name = 'ship')$$,
+  row(false, null::text),
+  '一言を直す操作を断った販売中の商品は、販売中のままで、一言も変わらない'
+);
+select is(public.product_set_sales_stop_note((select id from ids where name = 'empty'), '次は6月'), 'not_published',
+  '下書きの一言は、直せない');
+select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), '冬に戻ります'), 'saved',
+  '一言を、もとに戻せる');
 insert into ids select 'pick-copy', (public.product_copy((select id from ids where name = 'pick'))).product_id;
 select is((select sales_stop_note from public.products where id = (select id from ids where name = 'pick-copy')), null,
   'コピーは、一言を引き継がない(新しい下書きは、販売を止めていないため)');
@@ -571,6 +598,8 @@ select is((select sales_stop_note from public.products where id = (select id fro
   '保管すると、一言は消える(保管を解除した瞬間に、古い一言を購入者に見せないため)');
 select is(public.product_set_sales_stopped((select id from ids where name = 'pick'), true, '次は6月'), 'not_published',
   '保管中の商品には、一言を書けない');
+select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), '次は6月'), 'not_published',
+  '保管中の商品の一言は、直せない');
 select is(public.product_unarchive((select id from ids where name = 'pick')), 'restored',
   '一言を消した商品の保管を解除できる');
 select row_eq(
@@ -580,6 +609,14 @@ select row_eq(
 );
 select is(public.product_set_sales_stopped((select id from ids where name = 'p2'), true, '次は6月'), 'not_found',
   'ほかの森びとの商品には、一言を書けない');
+reset role;
+update public.products set sales_stopped = true where id = (select id from ids where name = 'p2');
+set local role authenticated;
+select is(public.product_set_sales_stop_note((select id from ids where name = 'p2'), '次は6月'), 'not_found',
+  'ほかの森びとの、止めている商品の一言は、直せない');
+reset role;
+update public.products set sales_stopped = false where id = (select id from ids where name = 'p2');
+set local role authenticated;
 
 reset role;
 select row_eq(
