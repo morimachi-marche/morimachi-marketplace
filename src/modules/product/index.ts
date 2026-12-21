@@ -28,6 +28,7 @@ export type {
 } from "./products";
 export {
   COOL_SIZE_MAX,
+  DEFAULT_UNIT_LABEL,
   DELIVERY_DAYS_MAX,
   DESCRIPTION_MAX_LENGTH,
   DESCRIPTION_TEMPLATE,
@@ -42,6 +43,7 @@ export {
   PRICE_MAX,
   PRICE_MIN,
   REGIONAL_SIZES,
+  UNIT_LABEL_MAX_LENGTH,
   STOCK_MAX,
   validateProductInput,
 } from "./products";

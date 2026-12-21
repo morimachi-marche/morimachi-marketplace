@@ -29,11 +29,7 @@ import type {
   ProductInputError,
 } from "@/modules/product";
 // 価格を入れるたびに、ブラウザーで受け取る額を求めるため、計算のファイルを直接読み込む(payout.ts の注記)。
-import {
-  CARD_FEE_PERCENT,
-  CONSUMPTION_TAX_PERCENT,
-  estimatePayout,
-} from "@/modules/product/payout";
+import { estimatePayout } from "@/modules/product/payout";
 
 import { saveProductAction } from "./actions";
 import {
@@ -57,6 +53,8 @@ export type ProductFormLimits = {
   labelingMaxLength: number;
   pickupPlaceMaxLength: number;
   orderQuestionMaxLength: number;
+  unitLabelMaxLength: number;
+  defaultUnitLabel: string;
   regionalSizes: readonly number[];
   coolSizeMax: number;
   preparationDaysMax: number;
@@ -90,7 +88,7 @@ const SHIPPING_FEE_OPTIONS = [
   {
     value: "free",
     label: "送料無料",
-    description: "送料は、あなたが負担します",
+    description: "送料は、森びとが負担します",
   },
   { value: "flat", label: "全国一律", description: "どこに送っても同じ額" },
   {
@@ -158,6 +156,8 @@ export function ProductForm({
     startTransition(() => formAction(formData));
   };
 
+  // 数え方が空のときは、保存で「個」になるため、画面でも「個」と示す。
+  const unit = values.unitLabel.trim() || limits.defaultUnitLabel;
   const isShipping = values.fulfillmentMethod === "shipping";
   const isPickup = values.fulfillmentMethod === "pickup";
   const acceptsDeliveryDate = isPickup || values.acceptsDeliveryDate === "on";
@@ -196,7 +196,7 @@ export function ProductForm({
           name="description"
           label="説明"
           required
-          hint="見出しを初めから入れてあります。要らない見出しは消せます。"
+          hint="書くことの見出し(▼ どんな商品か など)を、初めから入れてあります。要らない見出しは、消してかまいません。"
           rows={8}
           maxLength={limits.descriptionMaxLength}
           value={values.description}
@@ -218,6 +218,7 @@ export function ProductForm({
         />
         <PayoutEstimateBox
           values={values}
+          unit={unit}
           applicationFeePercent={applicationFeePercent}
         />
         <RadioGroup
@@ -231,13 +232,24 @@ export function ProductForm({
           error={error("taxRate")}
         />
         <TextField
+          id="product-unitLabel"
+          name="unitLabel"
+          label="数え方"
+          hint="在庫の数と、買える数の単位です。「パック」「本」「袋」などに変えられます。"
+          maxLength={limits.unitLabelMaxLength}
+          widthClass="tablet:max-w-field-postal"
+          value={values.unitLabel}
+          error={error("unitLabel")}
+          onChange={(value) => update("unitLabel", value)}
+        />
+        <TextField
           id="product-stock"
           name="stock"
           label="在庫の数"
           required
           hint="売れると、自動で減ります。0になると「在庫切れ」と出ます。"
           inputMode="numeric"
-          suffix="点"
+          suffix={unit}
           widthClass="tablet:max-w-field-postal"
           value={values.stock}
           error={error("stock")}
@@ -354,7 +366,7 @@ export function ProductForm({
               />
             ) : null}
             <Notice kind="info" role="note">
-              決済の手数料は、送料を含む支払いの総額にかかります。森町マルシェの手数料は、商品の価格にかかり、送料にはかかりません。お客さんの都合で、発送したあとに返金するときは、お客さんが払った送料を引いて返します。
+              販売手数料のうち、決済の分は、送料を含む支払いの総額にかかります。森町マルシェの分は、商品の価格にかかり、送料にはかかりません。お客さんの都合で、発送したあとに返金するときは、お客さんが払った送料を引いて返します。
             </Notice>
           </>
         ) : null}
@@ -367,11 +379,11 @@ export function ProductForm({
           required
           hint={
             isShipping
-              ? "1つの箱で送れる数です。"
-              : "1回の注文で、お客さんが買える数です。"
+              ? "1回の注文で、お客さんが買える数の上限です。1つの箱に入る数までにします。"
+              : "1回の注文で、お客さんが買える数の上限です。"
           }
           inputMode="numeric"
-          suffix="点まで"
+          suffix={`${unit}まで`}
           widthClass="tablet:max-w-field-postal"
           value={values.maxQuantity}
           error={error("maxQuantity")}
@@ -450,9 +462,9 @@ export function ProductForm({
             {isPickup && preparationDays === 0 ? (
               <Field
                 id="product-sameDayOrderDeadline"
-                label="当日の受け取りを受ける注文の締め切り"
+                label="当日受け取りの締め切り時刻"
                 required
-                hint="この時刻を過ぎた注文は、翌日からの受け取りになります。"
+                hint="この時刻までの注文は、その日に受け取れます。過ぎた注文は、翌日からの受け取りになります。"
                 error={error("sameDayOrderDeadline")}
               >
                 <TextInput
@@ -610,18 +622,21 @@ export function ProductForm({
   );
 }
 
-// 価格(と全国一律の送料)を入れると、その場で、手数料と受け取る額を示す(FR-320)。1個を売ったときの額である。
+// 価格(と全国一律の送料)を入れると、その場で、販売手数料と受け取る額を示す(FR-320)。数え方の1つ分を売ったときの額である。
+// 販売手数料は、決済の分と森町マルシェの分を足した額で、1行で示す。内訳は、利用規約(販売者向け)に書く。
+// 森町マルシェの分の率は、森びとごとに違うため、自分の率をここに示す。
 function PayoutEstimateBox({
   values,
+  unit,
   applicationFeePercent,
 }: {
   values: ProductInput;
+  unit: string;
   applicationFeePercent: number;
 }) {
   const price = parseInteger(values.price);
-  const isFlat =
-    values.fulfillmentMethod === "shipping" &&
-    values.shippingFeeType === "flat";
+  const isShipping = values.fulfillmentMethod === "shipping";
+  const isFlat = isShipping && values.shippingFeeType === "flat";
   const flatFee = isFlat ? parseInteger(values.flatShippingFee) : null;
   const estimate =
     price !== null && price >= 50
@@ -631,19 +646,6 @@ function PayoutEstimateBox({
           applicationFeePercent,
         })
       : null;
-  const notes: string[] = [
-    "1個を売ったときの額です。",
-    `決済の手数料は、日本で発行されたカードの率(${CARD_FEE_PERCENT}%)に消費税(${CONSUMPTION_TAX_PERCENT}%)を足した、およその額です。`,
-  ];
-  if (values.fulfillmentMethod === "shipping") {
-    if (values.shippingFeeType === "regional") {
-      notes.push(
-        "地域別の送料は、送り先で変わるため入れていません。お客さんが払う送料を受け取り、その送料にも決済の手数料がかかります。",
-      );
-    } else if (values.shippingFeeType === "free") {
-      notes.push("送料無料の商品の送料は、あなたが負担します。");
-    }
-  }
 
   return (
     <section
@@ -659,10 +661,9 @@ function PayoutEstimateBox({
           {isFlat && flatFee !== null ? (
             <Row label="送料(全国一律)" value={yen(estimate.shippingFee)} />
           ) : null}
-          <Row label="決済の手数料" value={`− ${yen(estimate.paymentFee)}`} />
           <Row
-            label={`森町マルシェの手数料(価格の${applicationFeePercent}%)`}
-            value={`− ${yen(estimate.applicationFee)}`}
+            label="販売手数料"
+            value={`− ${yen(estimate.paymentFee + estimate.applicationFee)}`}
           />
           <div className="mt-1 flex justify-between gap-4 border-t border-border pt-1 text-heading font-bold">
             <dt>受け取る額</dt>
@@ -672,11 +673,16 @@ function PayoutEstimateBox({
       ) : (
         <p>価格を入れると、その場で計算します。</p>
       )}
-      <ul className="mt-1 flex flex-col gap-0.5 text-note text-text-muted">
-        {notes.map((note) => (
-          <li key={note}>{note}</li>
-        ))}
-      </ul>
+      <p className="mt-1 text-note text-text-muted">
+        1{unit}を売ったときの、およその額です。
+        {isShipping && values.shippingFeeType === "regional"
+          ? "地域別の送料は、送り先で変わるため、入れていません。"
+          : null}
+        あなたの森町マルシェの手数料の率は、{applicationFeePercent}
+        %です。内訳は、
+        <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
+        をご覧ください。
+      </p>
     </section>
   );
 }

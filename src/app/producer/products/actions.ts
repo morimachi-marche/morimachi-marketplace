@@ -126,6 +126,7 @@ function readInput(formData: FormData): ProductInput {
     price: text(formData.get("price")),
     stock: text(formData.get("stock")),
     labeling: text(formData.get("labeling")),
+    unitLabel: text(formData.get("unitLabel")),
     taxRate: text(formData.get("taxRate")),
     maxQuantity: text(formData.get("maxQuantity")),
     fulfillmentMethod: text(formData.get("fulfillmentMethod")),

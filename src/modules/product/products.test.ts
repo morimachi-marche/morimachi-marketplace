@@ -35,6 +35,7 @@ const EMPTY_INPUT: ProductInput = {
   price: "",
   stock: "",
   labeling: "",
+  unitLabel: "",
   taxRate: "",
   maxQuantity: "",
   fulfillmentMethod: "",
@@ -60,6 +61,7 @@ const EMPTY_VALUE: ProductValue = {
   price: null,
   stock: null,
   labeling: null,
+  unitLabel: "個",
   taxRate: null,
   maxQuantity: null,
   fulfillmentMethod: null,
@@ -118,6 +120,21 @@ describe("validateProductInput", () => {
       ok: true,
       value: EMPTY_VALUE,
     });
+  });
+
+  it("数え方は、入れないときは「個」にし、入れたときは前後の空白を外し、10文字を超えるものは受け付けない(FR-322)", () => {
+    expect(validateProductInput(EMPTY_INPUT)).toMatchObject({
+      value: { unitLabel: "個" },
+    });
+    expect(
+      validateProductInput({ ...EMPTY_INPUT, unitLabel: " パック " }),
+    ).toMatchObject({ value: { unitLabel: "パック" } });
+    expect(
+      validateProductInput({ ...EMPTY_INPUT, unitLabel: "あ".repeat(10) }),
+    ).toMatchObject({ ok: true });
+    expect(
+      validateProductInput({ ...EMPTY_INPUT, unitLabel: "あ".repeat(11) }),
+    ).toEqual({ ok: false, errors: { unitLabel: "too_long" } });
   });
 
   it("発送する商品を、前後の空白を外し、全角の数字とカンマを直した形にする", () => {
@@ -505,6 +522,7 @@ const ROW = {
   price: 300,
   stock: 20,
   labeling: null,
+  unit_label: "パック",
   tax_rate: "reduced",
   max_quantity: 10,
   fulfillment_method: "pickup",
@@ -542,6 +560,7 @@ describe("getOwnProduct と listOwnProducts", () => {
       fulfillmentMethod: "pickup",
       sameDayOrderDeadline: "15:00",
       salesStopped: true,
+      unitLabel: "パック",
       version: 3,
       licenseConfirmedAt: "2026-12-20T06:00:00+00:00",
     });
@@ -619,6 +638,7 @@ describe("saveProduct と copyProduct", () => {
       p_accepts_delivery_date: false,
       p_order_answer_required: false,
       p_name: "りんご",
+      p_unit_label: "個",
     });
     expect(result).toEqual({
       status: "saved",

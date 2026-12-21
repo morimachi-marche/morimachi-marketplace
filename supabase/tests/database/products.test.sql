@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(85);
+select plan(93);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -23,7 +23,7 @@ select ok(
   '商品の書き込みの関数は、authenticated だけが呼べる'
 )
 from unnest(array[
-  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text)',
+  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text)',
   'public.product_publish(uuid, boolean)',
   'public.product_set_sales_stopped(uuid, boolean)',
   'public.product_copy(uuid)'
@@ -116,7 +116,8 @@ as $$
     p_delivery_days => (p ->> 'delivery_days')::smallint, p_preparation_days => (p ->> 'preparation_days')::smallint,
     p_same_day_order_deadline => (p ->> 'same_day_order_deadline')::time, p_pickup_place => p ->> 'pickup_place',
     p_cancellation_fee_percent => (p ->> 'cancellation_fee_percent')::smallint,
-    p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question'
+    p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question',
+    p_unit_label => coalesce(p ->> 'unit_label', '個')
   );
 $$;
 grant execute on function pg_temp.save(uuid, jsonb, integer) to anon, authenticated;
@@ -404,6 +405,30 @@ select is(public.product_set_sales_stopped((select id from ids where name = 'p2'
   'ほかの森びとの商品の販売は、止められない');
 select is((public.product_copy((select id from ids where name = 'p2'))).status, 'not_found',
   'ほかの森びとの商品は、コピーできない');
+
+-- 数え方(FR-322)。
+insert into ids select 'unit', (public.product_save(p_no_hokkaido_okinawa => false, p_accepts_delivery_date => false,
+  p_order_answer_required => false)).product_id;
+select is((select unit_label from public.products where id = (select id from ids where name = 'unit')), '個',
+  '数え方を渡さないときは、「個」になる');
+select is((pg_temp.save((select id from ids where name = 'unit'), '{"unit_label": "パック"}')).status, 'saved',
+  '数え方を保存できる');
+select is((select unit_label from public.products where id = (select id from ids where name = 'unit')), 'パック',
+  '保存した数え方を持つ');
+insert into ids select 'unit-copy', (public.product_copy((select id from ids where name = 'unit'))).product_id;
+select is((select unit_label from public.products where id = (select id from ids where name = 'unit-copy')), 'パック',
+  'コピーは、数え方を引き継ぐ');
+select is((pg_temp.save((select id from ids where name = 'unit'), '{"unit_label": "12345678901"}')).status, 'invalid',
+  '10文字を超える数え方は、保存しない');
+select is((pg_temp.save((select id from ids where name = 'unit'), '{"unit_label": " 個"}')).status, 'invalid',
+  '前後に空白のある数え方は、保存しない');
+select is(
+  (public.product_save(p_no_hokkaido_okinawa => false, p_accepts_delivery_date => false,
+    p_order_answer_required => false, p_unit_label => null)).status,
+  'invalid', '数え方を空で渡すと、保存しない');
+insert into ids select 'unit-new', (pg_temp.save(null, '{"unit_label": "本"}')).product_id;
+select is((select unit_label from public.products where id = (select id from ids where name = 'unit-new')), '本',
+  '新しい商品を、数え方を入れて保存できる');
 
 reset role;
 select row_eq(

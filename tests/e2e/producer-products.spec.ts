@@ -21,7 +21,7 @@ function visibleMain(page: Page) {
   return page.getByRole("main");
 }
 
-test("生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320、FR-321)", async ({
+test("生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322)", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
@@ -122,10 +122,17 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await form.getByRole("radio", { name: "全国一律" }).check();
   await form.getByRole("textbox", { name: "送料の額(税込)" }).fill("500");
   const payout = form.getByRole("region", { name: "あなたが受け取る額" });
-  // 決済の手数料は (1000 + 500) × 3.96% = 59.4、森町マルシェの手数料は 1000 × 15% = 150
-  await expect(payout.getByText("− ¥59")).toBeVisible();
-  await expect(payout.getByText("− ¥150")).toBeVisible();
+  // 販売手数料は、決済の分 (1000 + 500) × 3.96% = 59.4 と、森町マルシェの分 1000 × 15% = 150 を足した額
+  await expect(payout.getByText("− ¥209")).toBeVisible();
   await expect(payout.getByText("¥1,291")).toBeVisible();
+  // 数え方を変えると、数の単位が変わる(FR-322)。
+  await form.getByRole("textbox", { name: "数え方" }).fill("本");
+  await expect(
+    payout.getByText(/1本を売ったときの、およその額です。/),
+  ).toBeVisible();
+  await expect(
+    payout.getByRole("link", { name: "利用規約(販売者向け)" }),
+  ).toBeVisible();
 
   await form.getByRole("textbox", { name: "発送までの日数" }).fill("3");
   await form
@@ -166,6 +173,7 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(edit.getByRole("textbox", { name: "商品の名前" })).toHaveValue(
     "朝どりの とうもろこし",
   );
+  await expect(edit.getByRole("textbox", { name: "数え方" })).toHaveValue("本");
   await edit.getByRole("textbox", { name: "商品の名前" }).fill("");
   await edit.getByRole("button", { name: "変更を保存する" }).click();
   await expect(

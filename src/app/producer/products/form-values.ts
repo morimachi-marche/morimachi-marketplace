@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   COOL_SIZE_MAX,
+  DEFAULT_UNIT_LABEL,
   DELIVERY_DAYS_MAX,
   DESCRIPTION_MAX_LENGTH,
   DESCRIPTION_TEMPLATE,
@@ -13,6 +14,7 @@ import {
   type Product,
   type ProductInput,
   REGIONAL_SIZES,
+  UNIT_LABEL_MAX_LENGTH,
 } from "@/modules/product";
 
 import type { ProductFormLimits } from "./product-form";
@@ -26,6 +28,8 @@ export const productFormLimits: ProductFormLimits = {
   labelingMaxLength: LABELING_MAX_LENGTH,
   pickupPlaceMaxLength: PICKUP_PLACE_MAX_LENGTH,
   orderQuestionMaxLength: ORDER_QUESTION_MAX_LENGTH,
+  unitLabelMaxLength: UNIT_LABEL_MAX_LENGTH,
+  defaultUnitLabel: DEFAULT_UNIT_LABEL,
   regionalSizes: REGIONAL_SIZES,
   coolSizeMax: COOL_SIZE_MAX,
   preparationDaysMax: PREPARATION_DAYS_MAX,
@@ -39,6 +43,7 @@ export const newProductInput: ProductInput = {
   price: "",
   stock: "",
   labeling: "",
+  unitLabel: DEFAULT_UNIT_LABEL,
   taxRate: "",
   maxQuantity: "1",
   fulfillmentMethod: "",
@@ -66,6 +71,7 @@ export function productToInput(product: Product): ProductInput {
     price: numberText(product.price),
     stock: numberText(product.stock),
     labeling: product.labeling ?? "",
+    unitLabel: product.unitLabel,
     taxRate: product.taxRate ?? "",
     maxQuantity: numberText(product.maxQuantity),
     fulfillmentMethod: product.fulfillmentMethod ?? "",

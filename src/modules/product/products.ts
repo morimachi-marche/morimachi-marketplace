@@ -21,6 +21,9 @@ export const DESCRIPTION_MAX_LENGTH = 3000;
 export const LABELING_MAX_LENGTH = 3000;
 export const PICKUP_PLACE_MAX_LENGTH = 200;
 export const ORDER_QUESTION_MAX_LENGTH = 200;
+// 数え方(個、パックなど。FR-322)。入れないときは「個」にする。
+export const UNIT_LABEL_MAX_LENGTH = 10;
+export const DEFAULT_UNIT_LABEL = "個";
 // 価格の下限は、Stripe が日本円で受け付ける最小の額である。
 export const PRICE_MIN = 50;
 export const PRICE_MAX = 9_999_999;
@@ -60,6 +63,7 @@ export type ProductValue = {
   stock: number | null;
   // 商品の表示(食品や化粧品に必要な表示。FR-022)。
   labeling: string | null;
+  unitLabel: string;
   taxRate: TaxRate | null;
   maxQuantity: number | null;
   fulfillmentMethod: FulfillmentMethod | null;
@@ -103,6 +107,7 @@ export type ProductInput = {
   price: string;
   stock: string;
   labeling: string;
+  unitLabel: string;
   taxRate: string;
   maxQuantity: string;
   fulfillmentMethod: string;
@@ -206,6 +211,10 @@ export function validateProductInput(input: ProductInput): ProductValidation {
     price: integer(input.price, PRICE_MIN, PRICE_MAX, "price", errors),
     stock: integer(input.stock, 0, STOCK_MAX, "stock", errors),
     labeling: text(input.labeling, LABELING_MAX_LENGTH, "labeling", errors),
+    // 数え方は、空にできない(データベースの列が空を持たない)。入れないときは「個」にする。
+    unitLabel:
+      text(input.unitLabel, UNIT_LABEL_MAX_LENGTH, "unitLabel", errors) ??
+      DEFAULT_UNIT_LABEL,
     taxRate: choice(
       input.taxRate,
       ["standard", "reduced", "exempt"] as const,
@@ -374,6 +383,7 @@ export async function saveProduct(
         p_cancellation_fee_percent: value.cancellationFeePercent,
         p_accepts_buyer_returns: value.acceptsBuyerReturns,
         p_order_question: value.orderQuestion,
+        p_unit_label: value.unitLabel,
       }),
     });
   if (error) {
@@ -492,7 +502,7 @@ export async function setProductSalesStopped(
 }
 
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at, updated_at, version";
+  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at, updated_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -503,6 +513,7 @@ type ProductRow = Pick<
   | "price"
   | "stock"
   | "labeling"
+  | "unit_label"
   | "tax_rate"
   | "max_quantity"
   | "fulfillment_method"
@@ -578,6 +589,7 @@ function toProduct(row: ProductRow): Product {
     price: row.price,
     stock: row.stock,
     labeling: row.labeling,
+    unitLabel: row.unit_label,
     taxRate: row.tax_rate as TaxRate | null,
     maxQuantity: row.max_quantity,
     fulfillmentMethod: row.fulfillment_method as FulfillmentMethod | null,
