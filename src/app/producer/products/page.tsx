@@ -10,6 +10,7 @@ import {
   OWN_PRODUCTS_PAGE_SIZE,
   type OwnProductsView,
   type ProductSummary,
+  SALES_STOP_NOTE_MAX_LENGTH,
 } from "@/modules/product";
 
 import { ProductListView } from "./product-list-view";
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   title: "商品",
 };
 
-// 商品の一覧(SCR-037)。森びとが、自分の商品の状態を一目で見て、直す、コピーする、販売を止める・再開する、
+// 商品の一覧(SCR-037)。森びとが、自分の商品の状態を一目で見て、直す、コピーする、販売を止める・再開する(お客さんへの一言。FR-326)、
 // シェアする、保管する、下書きを削除する操作を、ここから行う(FR-033、FR-308、FR-309、FR-313、FR-323、FR-324)。
 // 商品の登録(SCR-038)も、ここから開く。ふだんは下書きと公開した商品を並べ、切り替えで保管中の商品だけを並べる(?view=archived)。
 // 1ページに OWN_PRODUCTS_PAGE_SIZE 件を並べ、それより多いときだけ、ページ送りを示す。読むのも、そのページの分だけにする。
@@ -113,13 +114,21 @@ function resultMessage(
     case "deleted":
       return "下書きを削除しました。";
   }
-  // 販売を止めた、再開した商品は、同じページに残るため、このページにある。
-  if (result !== "stopped" && result !== "resumed") {
-    return null;
-  }
+  // 販売を止めた、再開した、一言を直した商品は、同じページに残るため、このページにある。
   const name = products.find((item) => item.productId === productId)?.name;
   const target = name ? `「${name}」の` : "";
-  return result === "stopped"
-    ? `${target}販売を止めました。お客さんは、この商品を注文できません。`
-    : `${target}販売を再開しました。`;
+  switch (result) {
+    case "stopped":
+      return `${target}販売を止めました。お客さんは、この商品を注文できません。`;
+    case "resumed":
+      return `${target}販売を再開しました。`;
+    case "note_saved":
+      return `${target}お客さんへの一言を保存しました。`;
+    case "note_not_stopped":
+      return `${name ? `「${name}」は` : "この商品は"}販売中です。一言は、販売を止めるときに書いてください。保存していません。`;
+    case "note_invalid":
+      return `お客さんへの一言は、${SALES_STOP_NOTE_MAX_LENGTH}文字までの1行で入れてください。保存していません。`;
+    default:
+      return null;
+  }
 }

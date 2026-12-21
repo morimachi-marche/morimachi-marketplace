@@ -10,8 +10,8 @@ import {
 import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
-// 商品の一覧(森びとの画面。SCR-037)で、状態の札、販売の停止と再開、コピー、ページ送り、下書きの削除、保管と保管の解除を、
-// 本番と同じビルドで、画面から確かめる(基本設計書の TST-003。Issue #400、Issue #404)。生産者と商品は、データベースに直接作る(TST-023)。
+// 商品の一覧(森びとの画面。SCR-037)で、状態の札、販売の停止と再開、お客さんへの一言、コピー、ページ送り、下書きの削除、
+// 保管と保管の解除を、本番と同じビルドで、画面から確かめる(基本設計書の TST-003。Issue #400、Issue #404、Issue #406)。生産者と商品は、データベースに直接作る(TST-023)。
 // 書き込みの関数が、ほかの生産者の商品を書かないことは、pgTAP のテスト(supabase/tests/database/products.test.sql)で確かめる。
 
 const password = "correct-horse-battery";
@@ -151,20 +151,95 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
     selling.getByRole("button", { name: "URL をコピー" }),
   ).toBeVisible();
 
-  // 販売を止めると、札が「販売停止中」になり、再開すると「販売中」に戻る(FR-033)。並びは変わらない。
+  // 止めている商品には、お客さんへの一言を示す。一言がないときは、ないことを示す(FR-326)。
+  await expect(stopped.getByText("お客さんへの一言はありません")).toBeVisible();
+  await expect(
+    stopped.getByRole("button", { name: "一言を書く" }),
+  ).toBeVisible();
+  await expect(selling.getByRole("button", { name: "一言を書く" })).toHaveCount(
+    0,
+  );
+
+  // 「販売を止める」を押すと、一言の欄を開く。キャンセルすると、止めずに閉じる。
   await selling.getByRole("button", { name: "販売を止める" }).click();
+  const stopForm = selling.getByRole("form", {
+    name: "「売っている おにぎり」の販売の停止",
+  });
+  const stopNote = stopForm.getByRole("textbox", {
+    name: "お客さんへの一言(任意)",
+  });
+  await expect(stopNote).toBeFocused();
+  await stopForm.getByRole("button", { name: "キャンセル" }).click();
+  await expect(stopForm).toHaveCount(0);
+  await expect(selling.getByText("販売中", { exact: true })).toBeVisible();
+
+  // 上限を超える一言は、送れない。
+  await selling.getByRole("button", { name: "販売を止める" }).click();
+  await stopNote.fill("あ".repeat(41));
+  await expect(stopForm.getByText("41 / 40文字(1文字多い)")).toBeVisible();
+  await expect(
+    stopForm.getByRole("button", { name: "販売を止める" }),
+  ).toBeDisabled();
+
+  // 一言を添えて販売を止めると、札が「販売停止中」になり、一言を示す(FR-033、FR-326)。並びは変わらない。
+  await stopNote.fill("次は6月ごろに販売します");
+  await stopForm.getByRole("button", { name: "販売を止める" }).click();
   await expect(
     main.getByText(
       "「売っている おにぎり」の販売を止めました。お客さんは、この商品を注文できません。",
     ),
   ).toBeVisible();
   await expect(selling.getByText("販売停止中", { exact: true })).toBeVisible();
+  await expect(selling.getByText("次は6月ごろに販売します")).toBeVisible();
   await expect(items.nth(1)).toContainText("売っている おにぎり");
-  await selling.getByRole("button", { name: "販売を再開する" }).click();
+
+  // 止めている商品の一言を直す。欄には、今の一言を初めから入れる。
+  await selling.getByRole("button", { name: "一言を直す" }).click();
+  const noteForm = selling.getByRole("form", {
+    name: "「売っている おにぎり」のお客さんへの一言",
+  });
+  const editNote = noteForm.getByRole("textbox", {
+    name: "お客さんへの一言(任意)",
+  });
+  await expect(editNote).toHaveValue("次は6月ごろに販売します");
+  await editNote.fill("冬に戻ります");
+  await noteForm.getByRole("button", { name: "一言を保存する" }).click();
   await expect(
-    main.getByText("「売っている おにぎり」の販売を再開しました。"),
+    main.getByText("「売っている おにぎり」のお客さんへの一言を保存しました。"),
+  ).toBeVisible();
+  await expect(selling.getByText("冬に戻ります")).toBeVisible();
+  await expect(selling.getByText("販売停止中", { exact: true })).toBeVisible();
+
+  // 一言の欄を開いたまま、別のページで販売を再開してから保存しても、商品は止まらず、一言も変わらない。
+  await selling.getByRole("button", { name: "一言を直す" }).click();
+  await editNote.fill("春に戻ります");
+  const otherPage = await page.context().newPage();
+  await otherPage.goto("/producer/products");
+  await productItem(otherPage, "売っている おにぎり")
+    .getByRole("button", { name: "販売を再開する" })
+    .click();
+  await expect(
+    visibleMain(otherPage).getByText(
+      "「売っている おにぎり」の販売を再開しました。",
+    ),
+  ).toBeVisible();
+  await otherPage.close();
+  await noteForm.getByRole("button", { name: "一言を保存する" }).click();
+  await expect(
+    main.getByText(
+      "「売っている おにぎり」は販売中です。一言は、販売を止めるときに書いてください。保存していません。",
+    ),
   ).toBeVisible();
   await expect(selling.getByText("販売中", { exact: true })).toBeVisible();
+  await expect(selling.getByText("春に戻ります")).toHaveCount(0);
+
+  // 再開した商品には、一言を示さない。
+  await expect(selling.getByText("冬に戻ります")).toHaveCount(0);
+
+  // 再開しても、一言は消さない。次に止めるときは、前の一言を欄に初めから入れる。
+  await selling.getByRole("button", { name: "販売を止める" }).click();
+  await expect(stopNote).toHaveValue("冬に戻ります");
+  await stopForm.getByRole("button", { name: "キャンセル" }).click();
 
   // カードを押すと、その商品を直す画面を開く。
   await stopped.getByRole("link").click();

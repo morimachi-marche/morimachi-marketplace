@@ -24,6 +24,8 @@ export const ORDER_QUESTION_MAX_LENGTH = 200;
 // 数え方(個、パックなど。FR-322)。入れないときは「個」にする。
 export const UNIT_LABEL_MAX_LENGTH = 10;
 export const DEFAULT_UNIT_LABEL = "個";
+// 販売を止めた商品に添える、森びとの一言(FR-326)。理由と次の予定の2文が入り、スマートフォンの幅で2行に収まる長さにする。
+export const SALES_STOP_NOTE_MAX_LENGTH = 40;
 // 価格の下限は、Stripe が日本円で受け付ける最小の額である。
 export const PRICE_MIN = 50;
 export const PRICE_MAX = 9_999_999;
@@ -96,6 +98,8 @@ export type Product = ProductValue & {
   productId: string;
   status: ProductStatus;
   salesStopped: boolean;
+  // 販売を止めた商品に添える、森びとの一言(FR-326)。ないときは null。購入者に見せるのは、販売を止めている間だけである。
+  salesStopNote: string | null;
   licenseConfirmedAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
@@ -477,21 +481,28 @@ export async function publishProduct(
   throw new Error(`商品の公開の結果が正しくありません: ${data}`);
 }
 
+// invalid: 一言が決まり(SALES_STOP_NOTE_MAX_LENGTH、1行)に合わない。販売の停止も、一言も、変えていない。
 export type SetSalesStoppedResult =
-  "saved" | "not_published" | "not_found" | "not_producer";
+  "saved" | "not_published" | "invalid" | "not_found" | "not_producer";
 
 // 販売を止める、または再開する(FR-033)。公開した商品だけ。
+// 止めるときは、一言(FR-326)も書く。note が null のときは、一言をなくす。
+// 再開するときは、一言を変えない(次に止めるときに使う)。一言は、readSalesStopNote で確かめてから渡す。
+// 止めている商品の一言だけを直すときは、setProductSalesStopNote を使う(販売中の商品を止めないため)。
 export async function setProductSalesStopped(
   deps: ProductDeps,
   accessToken: string,
   productId: string,
   stopped: boolean,
+  note: string | null = null,
 ): Promise<SetSalesStoppedResult> {
   const { data, error } = await deps
     .createUserClient(accessToken)
     .rpc("product_set_sales_stopped", {
       p_product_id: productId,
       p_stopped: stopped,
+      // 渡さない引数は、データベースの関数で空(null)になる。
+      ...(stopped && note !== null ? { p_note: note } : {}),
     });
   if (error) {
     throw error;
@@ -499,6 +510,7 @@ export async function setProductSalesStopped(
   if (
     data === "saved" ||
     data === "not_published" ||
+    data === "invalid" ||
     data === "not_found" ||
     data === "not_producer"
   ) {
@@ -507,8 +519,69 @@ export async function setProductSalesStopped(
   throw new Error(`販売の停止の結果が正しくありません: ${data}`);
 }
 
+// 販売を止めている商品の、一言だけを直す(FR-326)。販売の停止と再開は変えない。note が null のときは、一言をなくす。
+//   not_stopped: 販売中の商品(一言の欄を開いたあとに、別の画面で再開したときなど)。一言も販売も変えていない。
+export type SetSalesStopNoteResult =
+  | "saved"
+  | "not_stopped"
+  | "not_published"
+  | "invalid"
+  | "not_found"
+  | "not_producer";
+
+const SET_SALES_STOP_NOTE_RESULTS: readonly string[] = [
+  "saved",
+  "not_stopped",
+  "not_published",
+  "invalid",
+  "not_found",
+  "not_producer",
+];
+
+export async function setProductSalesStopNote(
+  deps: ProductDeps,
+  accessToken: string,
+  productId: string,
+  note: string | null,
+): Promise<SetSalesStopNoteResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_set_sales_stop_note", {
+      p_product_id: productId,
+      // 渡さない引数は、データベースの関数で空(null)になる。
+      ...(note !== null ? { p_note: note } : {}),
+    });
+  if (error) {
+    throw error;
+  }
+  if (SET_SALES_STOP_NOTE_RESULTS.includes(data)) {
+    return data as SetSalesStopNoteResult;
+  }
+  throw new Error(`一言の保存の結果が正しくありません: ${data}`);
+}
+
+// 画面から受け取った一言(FR-326)を確かめる。前後の空白を除き、空なら一言なし(null)にする。
+// 長すぎるもの(too_long)と、改行のあるもの(multiline)は断る。データベースの決まり(products_sales_stop_note_check)と同じにする。
+export type SalesStopNoteReading =
+  | { ok: true; note: string | null }
+  | { ok: false; error: "too_long" | "multiline" };
+
+export function readSalesStopNote(raw: string): SalesStopNoteReading {
+  const note = raw.trim();
+  if (note === "") {
+    return { ok: true, note: null };
+  }
+  if (/[\r\n]/.test(note)) {
+    return { ok: false, error: "multiline" };
+  }
+  if (characterLength(note) > SALES_STOP_NOTE_MAX_LENGTH) {
+    return { ok: false, error: "too_long" };
+  }
+  return { ok: true, note };
+}
+
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at, updated_at, version";
+  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -538,6 +611,7 @@ type ProductRow = Pick<
   | "order_question"
   | "order_answer_required"
   | "sales_stopped"
+  | "sales_stop_note"
   | "license_confirmed_at"
   | "published_at"
   | "updated_at"
@@ -638,6 +712,7 @@ export type ProductSummary = Pick<
   | "stock"
   | "unitLabel"
   | "salesStopped"
+  | "salesStopNote"
   | "updatedAt"
 >;
 
@@ -651,7 +726,7 @@ export type OwnProductsPage = {
 };
 
 const PRODUCT_SUMMARY_COLUMNS =
-  "id, status, name, price, stock, unit_label, sales_stopped, updated_at";
+  "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at";
 
 // 商品を読む森びと。その人のログインの状態(accessToken)で読み、その森びとの商品(producerId)に絞る。
 // 行ごとの決まりも自分の商品だけを通すが、購入者に見せる読み取りの決まり(公開した商品はだれでも読める)を足すと、
@@ -730,6 +805,7 @@ export async function listOwnProducts(
       stock: row.stock,
       unitLabel: row.unit_label,
       salesStopped: row.sales_stopped,
+      salesStopNote: row.sales_stop_note,
       updatedAt: row.updated_at,
     })),
     counts: {
@@ -843,6 +919,7 @@ function toProduct(row: ProductRow): Product {
     orderQuestion: row.order_question,
     orderAnswerRequired: row.order_answer_required,
     salesStopped: row.sales_stopped,
+    salesStopNote: row.sales_stop_note,
     licenseConfirmedAt: row.license_confirmed_at,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,

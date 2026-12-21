@@ -18,7 +18,10 @@ import {
   type ProductInput,
   type ProductValue,
   publishProduct,
+  readSalesStopNote,
+  SALES_STOP_NOTE_MAX_LENGTH,
   saveProduct,
+  setProductSalesStopNote,
   setProductSalesStopped,
   unarchiveProduct,
   validateProductInput,
@@ -554,6 +557,7 @@ const ROW = {
   order_question: "種類と数を書いてください",
   order_answer_required: true,
   sales_stopped: true,
+  sales_stop_note: "次は6月ごろに販売します",
   license_confirmed_at: "2026-12-20T06:00:00+00:00",
   published_at: "2026-12-20T06:00:00+00:00",
   updated_at: "2026-12-20T06:30:00+00:00",
@@ -575,6 +579,7 @@ describe("getOwnProduct と listOwnProducts", () => {
       fulfillmentMethod: "pickup",
       sameDayOrderDeadline: "15:00",
       salesStopped: true,
+      salesStopNote: "次は6月ごろに販売します",
       unitLabel: "パック",
       version: 3,
       licenseConfirmedAt: "2026-12-20T06:00:00+00:00",
@@ -627,7 +632,7 @@ describe("getOwnProduct と listOwnProducts", () => {
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.select).toHaveBeenNthCalledWith(
       1,
-      "id, status, name, price, stock, unit_label, sales_stopped, updated_at",
+      "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at",
       { count: "exact" },
     );
     // 行ごとの決まりに任せず、その森びとの商品に絞る。件数も、その森びとの商品の数になる。
@@ -676,6 +681,7 @@ describe("getOwnProduct と listOwnProducts", () => {
           stock: 20,
           unitLabel: "パック",
           salesStopped: true,
+          salesStopNote: "次は6月ごろに販売します",
           updatedAt: "2026-12-20T06:30:00+00:00",
         },
       ],
@@ -1014,7 +1020,7 @@ describe("publishProduct と setProductSalesStopped", () => {
     ).rejects.toThrow("商品の公開の結果が正しくありません");
   });
 
-  it.each(["saved", "not_published", "not_found", "not_producer"])(
+  it.each(["saved", "not_published", "invalid", "not_found", "not_producer"])(
     "販売の停止の結果 %s をそのまま返す",
     async (data) => {
       const fake = fakeUserClient({ data, error: null });
@@ -1028,8 +1034,51 @@ describe("publishProduct と setProductSalesStopped", () => {
     },
   );
 
+  it("止めるときは、一言を渡す。一言がないときは渡さない(データベースの関数で空になり、前の一言が消える)", async () => {
+    const withNote = fakeUserClient({ data: "saved", error: null });
+    await setProductSalesStopped(
+      withNote.deps,
+      ACCESS_TOKEN,
+      PRODUCT_ID,
+      true,
+      "次は6月ごろに販売します",
+    );
+    expect(withNote.rpc).toHaveBeenCalledWith("product_set_sales_stopped", {
+      p_product_id: PRODUCT_ID,
+      p_stopped: true,
+      p_note: "次は6月ごろに販売します",
+    });
+    const withoutNote = fakeUserClient({ data: "saved", error: null });
+    await setProductSalesStopped(
+      withoutNote.deps,
+      ACCESS_TOKEN,
+      PRODUCT_ID,
+      true,
+      null,
+    );
+    expect(withoutNote.rpc).toHaveBeenCalledWith("product_set_sales_stopped", {
+      p_product_id: PRODUCT_ID,
+      p_stopped: true,
+    });
+  });
+
+  it("再開するときは、一言を渡さない(データベースの関数も、再開では一言を変えない)", async () => {
+    const fake = fakeUserClient({ data: "saved", error: null });
+    await setProductSalesStopped(
+      fake.deps,
+      ACCESS_TOKEN,
+      PRODUCT_ID,
+      false,
+      "使わない一言",
+    );
+    expect(fake.rpc).toHaveBeenCalledWith("product_set_sales_stopped", {
+      p_product_id: PRODUCT_ID,
+      p_stopped: false,
+    });
+  });
+
   it("決めていない販売の停止の結果は、誤りとして投げる", async () => {
-    const fake = fakeUserClient({ data: "invalid", error: null });
+    const fake = fakeUserClient({ data: "unknown", error: null });
     await expect(
       setProductSalesStopped(fake.deps, ACCESS_TOKEN, PRODUCT_ID, true),
     ).rejects.toThrow("販売の停止の結果が正しくありません");
@@ -1062,6 +1111,95 @@ describe("publishProduct と setProductSalesStopped", () => {
     await expect(
       deleteDraftProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
     ).rejects.toBe(error);
+  });
+});
+
+describe("setProductSalesStopNote", () => {
+  it.each([
+    "saved",
+    "not_stopped",
+    "not_published",
+    "invalid",
+    "not_found",
+    "not_producer",
+  ])("一言の保存の結果 %s をそのまま返す", async (data) => {
+    const fake = fakeUserClient({ data, error: null });
+    expect(
+      await setProductSalesStopNote(
+        fake.deps,
+        ACCESS_TOKEN,
+        PRODUCT_ID,
+        "冬に戻ります",
+      ),
+    ).toBe(data);
+    // 販売の停止の関数は呼ばない(販売中の商品を止めないため)。
+    expect(fake.rpc).toHaveBeenCalledTimes(1);
+    expect(fake.rpc).toHaveBeenCalledWith("product_set_sales_stop_note", {
+      p_product_id: PRODUCT_ID,
+      p_note: "冬に戻ります",
+    });
+  });
+
+  it("一言がないときは、一言を渡さない(データベースの関数で空になり、一言が消える)", async () => {
+    const fake = fakeUserClient({ data: "saved", error: null });
+    await setProductSalesStopNote(fake.deps, ACCESS_TOKEN, PRODUCT_ID, null);
+    expect(fake.rpc).toHaveBeenCalledWith("product_set_sales_stop_note", {
+      p_product_id: PRODUCT_ID,
+    });
+  });
+
+  it("決めていない結果は誤りとして投げ、データベースの誤りはそのまま投げる", async () => {
+    const unknown = fakeUserClient({ data: "unknown", error: null });
+    await expect(
+      setProductSalesStopNote(unknown.deps, ACCESS_TOKEN, PRODUCT_ID, null),
+    ).rejects.toThrow("一言の保存の結果が正しくありません");
+    const error = new Error("database");
+    const failed = fakeUserClient({ data: null, error });
+    await expect(
+      setProductSalesStopNote(failed.deps, ACCESS_TOKEN, PRODUCT_ID, null),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("readSalesStopNote", () => {
+  it("前後の空白を除いた一言を返す", () => {
+    expect(readSalesStopNote(" 次は6月ごろに販売します\u3000")).toEqual({
+      ok: true,
+      note: "次は6月ごろに販売します",
+    });
+  });
+
+  it("空か空白だけのときは、一言なし(null)にする", () => {
+    expect(readSalesStopNote("")).toEqual({ ok: true, note: null });
+    expect(readSalesStopNote("  \u3000 ")).toEqual({ ok: true, note: null });
+  });
+
+  it("上限の文字数までは受け付け、超えると断る(データベースと同じく、文字の数で数える)", () => {
+    expect(SALES_STOP_NOTE_MAX_LENGTH).toBe(40);
+    expect(readSalesStopNote("あ".repeat(40))).toEqual({
+      ok: true,
+      note: "あ".repeat(40),
+    });
+    // 「𠮷」は、JavaScript の length では2だが、1文字と数える。
+    expect(readSalesStopNote("𠮷".repeat(40))).toEqual({
+      ok: true,
+      note: "𠮷".repeat(40),
+    });
+    expect(readSalesStopNote("あ".repeat(41))).toEqual({
+      ok: false,
+      error: "too_long",
+    });
+  });
+
+  it("改行のある一言は断る(1行の言葉にする)", () => {
+    expect(readSalesStopNote("次は6月\nごろです")).toEqual({
+      ok: false,
+      error: "multiline",
+    });
+    expect(readSalesStopNote("次は6月\rごろです")).toEqual({
+      ok: false,
+      error: "multiline",
+    });
   });
 });
 

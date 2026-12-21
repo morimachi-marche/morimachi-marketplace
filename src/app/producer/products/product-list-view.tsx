@@ -11,6 +11,7 @@ import {
   productListStatus,
   type ProductListStatus,
   type ProductSummary,
+  SALES_STOP_NOTE_MAX_LENGTH,
 } from "@/modules/product";
 
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
@@ -23,6 +24,7 @@ import {
   unarchiveProductAction,
 } from "./list-actions";
 import { visiblePages } from "./pagination";
+import { SalesStopNote, StopSalesButton } from "./sales-stop-note";
 import {
   PRODUCT_LIST_PATH,
   PRODUCT_NEW_PATH,
@@ -260,6 +262,15 @@ export function ProductItem({
   const published = product.status === "published";
   const name = product.name ?? "名前のない下書き";
   const url = new URL(productPagePath(product.productId), siteUrl).toString();
+  // 販売を止めた商品に添える一言(FR-326)の欄に渡す値。
+  const noteTarget = {
+    productId: product.productId,
+    productName: name,
+    note: product.salesStopNote,
+    noteMaxLength: SALES_STOP_NOTE_MAX_LENGTH,
+    page,
+    view,
+  };
   return (
     <li className="border-b border-border py-3">
       <Link
@@ -285,27 +296,37 @@ export function ProductItem({
         </div>
         <ChevronIcon />
       </Link>
+      {published && product.salesStopped ? (
+        <SalesStopNote {...noteTarget} />
+      ) : null}
       <div className="mt-3 grid grid-cols-2 gap-2">
         {published ? (
           <>
             <ShareButton url={url} text={`${name} | 森町マルシェ`} fullWidth />
             <CopyUrlButton url={url} fullWidth />
-            <form action={setSalesStoppedAction}>
-              <input type="hidden" name="productId" value={product.productId} />
-              <input
-                type="hidden"
-                name="stopped"
-                value={product.salesStopped ? "false" : "true"}
-              />
-              <input type="hidden" name="page" value={page} />
-              <input type="hidden" name="view" value={view} />
-              <button
-                type="submit"
-                className={buttonClass({ variant: "outline", fullWidth: true })}
-              >
-                {product.salesStopped ? "販売を再開する" : "販売を止める"}
-              </button>
-            </form>
+            {product.salesStopped ? (
+              <form action={setSalesStoppedAction}>
+                <input
+                  type="hidden"
+                  name="productId"
+                  value={product.productId}
+                />
+                <input type="hidden" name="stopped" value="false" />
+                <input type="hidden" name="page" value={page} />
+                <input type="hidden" name="view" value={view} />
+                <button
+                  type="submit"
+                  className={buttonClass({
+                    variant: "outline",
+                    fullWidth: true,
+                  })}
+                >
+                  販売を再開する
+                </button>
+              </form>
+            ) : (
+              <StopSalesButton {...noteTarget} />
+            )}
           </>
         ) : null}
         {product.status === "archived" ? (
