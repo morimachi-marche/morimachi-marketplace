@@ -13,6 +13,9 @@
 
 export const CARD_FEE_PERCENT = 3.6;
 export const CONSUMPTION_TAX_PERCENT = 10;
+// 消費税を足した決済手数料の率(3.96%)。利用規約(販売者向け)に示す。
+export const CARD_FEE_WITH_TAX_PERCENT =
+  Math.round(CARD_FEE_PERCENT * (100 + CONSUMPTION_TAX_PERCENT)) / 100;
 
 export type PayoutEstimate = {
   price: number;
