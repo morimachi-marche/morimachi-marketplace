@@ -2,7 +2,7 @@
 -- 今の公開の情報の表(producer_profiles)は、役割が外れていない生産者の行を、だれでも読める。特定商取引法に基づく表記と、
 -- 送料を求めるための項目は、ページが準備中でも要るためである。ページの中身を同じ表に置くと、準備中のページの中身も読めてしまう。
 -- そのため、ページの中身だけを別の表に置き、公開の条件(FR-294)がそろった行だけを、だれでも読めるようにする(AUTH-039)。
--- 表示名は、表記のページと生産者の画面でも使うため、今の表に残す。
+-- 表示名は、表記のページと生産者の画面でも使うため、今の表に残す。紹介文は、新しい表に写す。
 -- 文字の項目の長さと形は、Next.js のアプリの確かめ(src/modules/producer/page.ts、page-links.ts)と同じにする(SYS-017)。
 
 create table public.producer_pages (
@@ -120,12 +120,53 @@ create trigger producer_pages_create_row
   for each row
   execute function public.producer_pages_create_row();
 
--- 今いる生産者(役割が外れた生産者を含む)の行を作り、紹介文を移す。
+-- 今いる生産者(役割が外れた生産者を含む)の行を作り、紹介文を写す。
 insert into public.producer_pages (producer_id, introduction)
 select producer_id, introduction from public.producer_profiles;
 
-drop function public.producer_save_page(text, text);
-alter table public.producer_profiles drop column introduction;
+-- 前の紹介文の列(producer_profiles.introduction)と、前の保存の関数(producer_save_page)は、ここでは消さない。
+-- マイグレーションを適用してから、新しいコードを公開するまでの間、適用前のコードが、この列を読み、この関数を呼ぶためである
+-- (開発の進め方(CONTRIBUTING.md)の「マイグレーションの適用」)。列と関数は、新しいコードを本番に公開したあとの、別のマイグレーションで消す。
+-- その間に前の関数で保存された紹介文が、新しい表にも入るように、前の関数を、両方に書く形に直す。
+create or replace function public.producer_save_page(
+  p_display_name text default null,
+  p_introduction text default null
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_producer_id uuid := private.producer_current_producer_id();
+begin
+  if v_producer_id is null then
+    return 'not_producer';
+  end if;
+
+  -- 新しい保存の関数と同じ順(ページの情報の表、生産者の情報の表)で行を押さえる。順が違うと、同時に動いたときに、互いに待ち合って止まる。
+  perform 1 from public.producer_pages where producer_id = v_producer_id for update;
+
+  begin
+    update public.producer_profiles
+    set display_name = p_display_name,
+        introduction = p_introduction,
+        updated_at = now()
+    where producer_id = v_producer_id;
+    if not found then
+      raise exception 'producer_profile_missing';
+    end if;
+    update public.producer_pages
+    set introduction = p_introduction,
+        updated_at = now()
+    where producer_id = v_producer_id;
+  exception
+    when check_violation then
+      return 'invalid';
+  end;
+  return 'saved';
+end;
+$$;
 
 -- 生産者のページの画像を置く場所。だれでも見てよいため、公開の場所にする。URL は推測できない名前にする(SYS-025)。
 -- 商品の写真(product-photos)と分けるのは、使われていない画像を消す処理が、データを持つモジュールごとに動くためである(OPS-043)。
@@ -165,7 +206,8 @@ $$;
 -- ページに載せること(表示名、売っているもの、紹介文、カバー画像、プロフィール画像)を保存する(FR-014、FR-289、FR-290、FR-332)。
 -- どれも、渡さないと空にする。公開の条件がそろわない値も保存でき、そのときはページが準備中になる(FR-294)。
 -- 返す値は、saved、invalid、not_producer のほかに、新しく登録する画像がないときの cover_photo_missing、profile_photo_missing。
-create function public.producer_save_page(
+-- 名前は、前の保存の関数(producer_save_page)と分ける。同じ名前にすると、データの口が、どちらを呼ぶかを決められない。
+create function public.producer_save_page_content(
   p_display_name text default null,
   p_offerings text default null,
   p_introduction text default null,
@@ -231,7 +273,7 @@ begin
 end;
 $$;
 
-grant execute on function public.producer_save_page(text, text, text, text, text) to authenticated;
+grant execute on function public.producer_save_page_content(text, text, text, text, text) to authenticated;
 
 -- 店の情報と、SNS とウェブサイトのリンクを保存する(FR-292、FR-293)。どれも、渡さないと空にする。
 create function public.producer_save_shop(

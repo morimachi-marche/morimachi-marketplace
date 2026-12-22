@@ -287,7 +287,7 @@ describe("ページの情報の保存", () => {
     const fake = fakeClient({ data: "saved", error: null });
     expect(await savePage(fake.deps, ACCESS_TOKEN, pageValue)).toBe("saved");
     expect(fake.create).toHaveBeenCalledWith(ACCESS_TOKEN);
-    expect(fake.rpc).toHaveBeenCalledWith("producer_save_page", {
+    expect(fake.rpc).toHaveBeenCalledWith("producer_save_page_content", {
       p_display_name: "見本農園",
       p_offerings: "野菜",
       p_introduction: "紹介",

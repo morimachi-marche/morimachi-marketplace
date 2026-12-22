@@ -257,7 +257,7 @@ export async function savePage(
 ): Promise<SavePageResult> {
   const { data, error } = await deps
     .createUserClient(accessToken)
-    .rpc("producer_save_page", {
+    .rpc("producer_save_page_content", {
       p_display_name: value.displayName ?? undefined,
       p_offerings: value.offerings ?? undefined,
       p_introduction: value.introduction ?? undefined,

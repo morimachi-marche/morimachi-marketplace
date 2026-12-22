@@ -4,7 +4,7 @@
 -- 表記の必要な項目が欠けていると保存しないこと(FR-012)、掛売り契約の有無を保存でき(FR-286)、答えたあとは空に戻せないこと(ENT-005)を確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(79);
+select plan(84);
 
 -- 表、スキーマ、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -58,7 +58,7 @@ select ok(
 )
 from unnest(array[
   'public.producer_save_legal_notice(text, text, text, smallint, text, text, text, text)',
-  'public.producer_save_page(text, text, text, text, text)',
+  'public.producer_save_page(text, text)',
   'public.producer_save_shipping_origin(smallint)',
   'public.producer_save_yamato_credit_contract(boolean)'
 ]::regprocedure[]) f;
@@ -136,7 +136,7 @@ select results_eq(
 );
 select is(
   (select count(*)::integer from public.producer_profiles
-   where display_name is null and seller_type is null and seller_name is null
+   where display_name is null and introduction is null and seller_type is null and seller_name is null
      and representative_name is null and postal_code is null and prefecture_code is null and address_line is null
      and building is null and phone is null
      and shipping_prefecture_code is null),
@@ -173,6 +173,10 @@ select throws_ok(
 );
 
 -- ログインしていない人。
+-- ほかの生産者のページの情報の表の紹介文。前の保存の関数が、この行を変えないことを、あとで確かめる(Issue #365)。
+update public.producer_pages set introduction = 'ほかの生産者の紹介文です。'
+where producer_id = '30000000-0000-0000-0000-000000000002';
+
 set local role anon;
 select results_eq(
   $$select producer_id from public.producer_profiles order by producer_id$$,
@@ -410,25 +414,42 @@ select row_eq(
   '保存しなかったときは、前の表記のまま変えない'
 );
 
--- 表示名(FR-014)。ページの中身と一緒に保存する(ページの中身は producer_pages.test.sql で確かめる)。
-select is(public.producer_save_page('見本農園'), 'saved', '表示名を保存できる');
-select is(
-  (select display_name from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'),
-  '見本農園',
-  '表示名が保存される'
+-- 生産者のページの情報(FR-014)。
+select is(public.producer_save_page('見本農園', '野菜を育てています。'), 'saved', '生産者のページの情報を保存できる');
+select row_eq(
+  $$select display_name, introduction from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'$$,
+  row('見本農園'::text, '野菜を育てています。'::text),
+  '生産者のページの情報が保存される'
 );
 select ok(
   (select display_name from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000002')
     is distinct from '見本農園',
-  'ほかの生産者の表示名は変わらない'
+  'ほかの生産者のページの情報は変わらない'
 );
-select is(public.producer_save_page(repeat('あ', 51)), 'invalid', '長すぎる表示名は、保存しない');
-select is(public.producer_save_page(' 見本'), 'invalid', '前後に空白のある表示名は、保存しない');
-select is(public.producer_save_page(), 'saved', '表示名は、空にできる');
+select is(public.producer_save_page(repeat('あ', 51), null), 'invalid', '長すぎる表示名は、保存しない');
+select is(public.producer_save_page(' 見本', null), 'invalid', '前後に空白のある表示名は、保存しない');
+-- 前の保存の関数は、新しいコードを公開するまでの間、紹介文を、新しい表(producer_pages)にも書く(Issue #365)。
 select is(
-  (select display_name from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'),
+  (select introduction from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
+  '野菜を育てています。',
+  '前の保存の関数で保存した紹介文は、ページの情報の表にも入る'
+);
+select is(public.producer_save_page('見本農園', repeat('あ', 2001)), 'invalid', '長すぎる紹介文は、どちらの表にも保存しない');
+select is(
+  (select introduction from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
+  '野菜を育てています。',
+  '保存しなかったときは、ページの情報の表の紹介文も変えない'
+);
+select is(public.producer_save_page(), 'saved', '生産者のページの情報は、空にできる');
+select row_eq(
+  $$select display_name, introduction from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'$$,
+  row(null::text, null::text),
+  '生産者のページの情報が空になる'
+);
+select is(
+  (select introduction from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
   null,
-  '表示名が空になる'
+  '空にすると、ページの情報の表の紹介文も空になる'
 );
 
 -- 発送元の都道府県(FR-028)。
@@ -475,6 +496,11 @@ select row_eq(
     where producer_id = '30000000-0000-0000-0000-000000000002'$$,
   row(null::text, null::text, null::smallint, null::boolean),
   '生産者の書き込みは、ほかの生産者の行を変えない'
+);
+select is(
+  (select introduction from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000002'),
+  'ほかの生産者の紹介文です。',
+  '前の保存の関数は、ほかの生産者のページの情報の表の行を変えない'
 );
 select row_eq(
   $$select seller_name, address_line, yamato_credit_contract from public.producer_profiles

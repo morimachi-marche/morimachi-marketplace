@@ -152,7 +152,7 @@ export function PhotoField({
         <p id={`${ID}-hint`} className="text-note text-text-muted">
           {maxCount}
           枚まで。3枚以上あると、よく見てもらえます。1枚目が、一覧に出る写真になります。1枚
-          10MB まで。撮影した場所の情報は、送る前に取り除きます。
+          10MB まで。
         </p>
       </div>
 
