@@ -170,7 +170,15 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect.poll(() => photoPaths(form)).toEqual([paths[1], paths[0]]);
 
   // 動かす操作をしなくても、写真を選んで「後ろへ」「前へ」で、順番を変えられる。
-  await form.getByRole("button", { name: "1枚目の写真", exact: true }).click();
+  // 並べ替えの部品は、離したことを押したことと取り違えないように、離してから 0.05 秒の間は、押す操作を無視する。
+  // テストの操作はそれより速いことがあるため、選べるまで押し直す。
+  const first = form.getByRole("button", { name: "1枚目の写真", exact: true });
+  await expect(async () => {
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true", {
+      timeout: 500,
+    });
+  }).toPass();
   await form.getByRole("button", { name: "後ろへ" }).click();
   expect(await photoPaths(form)).toEqual([paths[0], paths[1]]);
   await expect(form.getByText("2枚目の写真を選んでいます")).toBeVisible();
