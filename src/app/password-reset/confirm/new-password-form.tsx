@@ -95,12 +95,6 @@ export function NewPasswordForm({
             : "パスワードが長すぎます。短くしてください。";
       return (
         <form action={formAction} className="mt-6 space-y-6" noValidate>
-          {errorText && (
-            <Notice
-              kind="error"
-              title={errorCountTitle(1, { allMissing: false })}
-            />
-          )}
           <input type="hidden" name="token" value={token} />
           <Field
             id="new-password-password"
@@ -122,6 +116,13 @@ export function NewPasswordForm({
               className={INPUT_CLASS}
             />
           </Field>
+          {errorText && (
+            <Notice
+              kind="error"
+              title={errorCountTitle(1, { allMissing: false })}
+            />
+          )}
+
           <button
             type="submit"
             disabled={pending}

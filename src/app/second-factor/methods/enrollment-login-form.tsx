@@ -31,7 +31,6 @@ export function EnrollmentLoginForm({ linkToken }: { linkToken: string }) {
       <p>
         認証アプリを登録する前に、このアカウントのメールアドレスとパスワードを入れてください。
       </p>
-      {message && <Notice kind="error">{message}</Notice>}
 
       <input type="hidden" name="token" value={linkToken} />
 
@@ -58,6 +57,8 @@ export function EnrollmentLoginForm({ linkToken }: { linkToken: string }) {
           className={INPUT_CLASS}
         />
       </Field>
+
+      {message && <Notice kind="error">{message}</Notice>}
 
       <button
         type="submit"

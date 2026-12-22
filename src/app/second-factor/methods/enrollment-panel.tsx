@@ -97,8 +97,6 @@ function EnrollmentFinishForm({
         </code>
       </div>
 
-      {message && <Notice kind="error">{message}</Notice>}
-
       <input type="hidden" name="token" value={linkToken} />
       <input type="hidden" name="factorId" value={factorId} />
 
@@ -117,6 +115,8 @@ function EnrollmentFinishForm({
           className={`${INPUT_CLASS} tracking-widest`}
         />
       </Field>
+
+      {message && <Notice kind="error">{message}</Notice>}
 
       <button
         type="submit"

@@ -192,4 +192,19 @@ test("入力に誤りがあると、項目ごとに示し、入れた値を残�
   await expect(page.getByText("都道府県を選んでください。")).toHaveCount(0);
   await expect(prefecture).toHaveValue("13");
   await expect(makeDefault).not.toBeChecked();
+
+  // 帯に直す欄の名前を並べ、押すと、その欄に移る。直した欄は、送り直す前に消える。
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert.getByRole("link")).toHaveText(["郵便番号", "電話番号"]);
+  await alert.getByRole("link", { name: "郵便番号" }).click();
+  const postalCode = page.getByRole("textbox", {
+    name: "郵便番号",
+    exact: true,
+  });
+  await expect(postalCode).toBeFocused();
+  await postalCode.fill("1000001");
+  await expect(alert.getByRole("link")).toHaveText(["電話番号"]);
+  await expect(
+    page.getByText("郵便番号は、7桁の数字で入れてください。"),
+  ).toHaveCount(0);
 });

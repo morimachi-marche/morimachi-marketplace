@@ -70,6 +70,7 @@ export function RadioGroup({
       .join(" ") || undefined;
   return (
     <fieldset
+      id={id}
       aria-labelledby={`${id}-legend`}
       aria-describedby={describedBy}
       aria-invalid={error ? true : undefined}

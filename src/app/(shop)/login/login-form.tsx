@@ -41,14 +41,6 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form action={formAction} className="mt-6 space-y-6" noValidate>
       <ScriptedMarker />
-      {missing.length > 0 && (
-        <Notice
-          kind="error"
-          title={errorCountTitle(missing.length, { allMissing: true })}
-        />
-      )}
-      {message && <Notice kind="error">{message}</Notice>}
-
       <input type="hidden" name="next" value={next} />
 
       <Field
@@ -92,6 +84,14 @@ export function LoginForm({ next }: { next: string }) {
           className={INPUT_CLASS}
         />
       </Field>
+
+      {missing.length > 0 && (
+        <Notice
+          kind="error"
+          title={errorCountTitle(missing.length, { allMissing: true })}
+        />
+      )}
+      {message && <Notice kind="error">{message}</Notice>}
 
       <button
         type="submit"

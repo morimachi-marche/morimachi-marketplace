@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/choice";
 import { submitWithoutReset } from "@/components/form-submit";
 import { Field, fieldDescribedBy, INPUT_CLASS } from "@/components/field";
 import { errorCountTitle, Notice } from "@/components/notice";
+import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { BackLink } from "@/components/text-link";
 
 // 送り先の住所の保存と更新のフォーム(SCR-030)。
@@ -29,6 +30,24 @@ export type AddressFormLimits = {
   recipientNameMaxLength: number;
   addressLineMaxLength: number;
   buildingMaxLength: number;
+};
+
+const FIELD_ORDER = [
+  "recipientName",
+  "postalCode",
+  "prefectureCode",
+  "addressLine",
+  "building",
+  "phone",
+] as const satisfies readonly MemberAddressField[];
+
+const FIELD_LABELS: Record<MemberAddressField, string> = {
+  recipientName: "氏名",
+  postalCode: "郵便番号",
+  prefectureCode: "都道府県",
+  addressLine: "市区町村と番地",
+  building: "建物名、部屋番号など(なければ空のまま)",
+  phone: "電話番号",
 };
 
 export function AddressForm({
@@ -48,9 +67,18 @@ export function AddressForm({
   );
   const returned = state.status === "idle" ? undefined : state.input;
   const [values, setValues] = useState<MemberAddressInput>(returned ?? initial);
-  const errors = state.status === "invalid" ? state.errors : {};
+  // 送ったあとに値を変えた欄は、赤い文字も、帯の項目の名前も、送り直す前に消す。
+  const errors: Partial<Record<MemberAddressField, MemberAddressError>> =
+    state.status === "invalid"
+      ? Object.fromEntries(
+          Object.entries(state.errors).filter(([field]) => {
+            const key = field as MemberAddressField;
+            return values[key] === state.input[key];
+          }),
+        )
+      : {};
   const idPrefix = `address-${addressId ?? "new"}`;
-  const errorKinds = Object.values(errors);
+  const errorFields = FIELD_ORDER.filter((field) => errors[field]);
 
   function update<K extends keyof MemberAddressInput>(
     key: K,
@@ -66,29 +94,10 @@ export function AddressForm({
       className="mt-6 space-y-6"
       noValidate
     >
-      {errorKinds.length > 0 && (
-        <Notice
-          kind="error"
-          title={errorCountTitle(errorKinds.length, {
-            allMissing: errorKinds.every((error) => error === "required"),
-          })}
-        />
-      )}
-      {state.status === "limit_reached" && (
-        <Notice kind="error">
-          保存できるのは20件までです。使わない送り先を消してから、保存してください。
-        </Notice>
-      )}
-      {state.status === "not_found" && (
-        <Notice kind="error">
-          この送り先は見つかりません。ほかの画面で消された可能性があります。
-        </Notice>
-      )}
-
       <TextField
         idPrefix={idPrefix}
         field="recipientName"
-        label="氏名"
+        label={FIELD_LABELS.recipientName}
         autoComplete="name"
         maxLength={limits.recipientNameMaxLength}
         values={values}
@@ -98,7 +107,7 @@ export function AddressForm({
       <TextField
         idPrefix={idPrefix}
         field="postalCode"
-        label="郵便番号"
+        label={FIELD_LABELS.postalCode}
         hint="7桁の数字。ハイフンは、あってもなくてもかまいません。"
         autoComplete="postal-code"
         inputMode="numeric"
@@ -110,7 +119,7 @@ export function AddressForm({
 
       <Field
         id={`${idPrefix}-prefectureCode`}
-        label="都道府県"
+        label={FIELD_LABELS.prefectureCode}
         required
         error={
           errors.prefectureCode
@@ -143,7 +152,7 @@ export function AddressForm({
       <TextField
         idPrefix={idPrefix}
         field="addressLine"
-        label="市区町村と番地"
+        label={FIELD_LABELS.addressLine}
         autoComplete="address-line1"
         maxLength={limits.addressLineMaxLength}
         values={values}
@@ -153,7 +162,7 @@ export function AddressForm({
       <TextField
         idPrefix={idPrefix}
         field="building"
-        label="建物名、部屋番号など(なければ空のまま)"
+        label={FIELD_LABELS.building}
         autoComplete="address-line2"
         maxLength={limits.buildingMaxLength}
         optional
@@ -164,7 +173,7 @@ export function AddressForm({
       <TextField
         idPrefix={idPrefix}
         field="phone"
-        label="電話番号"
+        label={FIELD_LABELS.phone}
         hint="ハイフンは、あってもなくてもかまいません。"
         autoComplete="tel-national"
         inputMode="tel"
@@ -182,6 +191,35 @@ export function AddressForm({
         label="いつもの送り先にする"
       />
 
+      <SubmitResult pending={pending}>
+        {errorFields.length > 0 && (
+          <Notice
+            kind="error"
+            title={errorCountTitle(errorFields.length, {
+              allMissing: errorFields.every(
+                (field) => errors[field] === "required",
+              ),
+            })}
+          >
+            <ErrorFieldLinks
+              fields={errorFields.map((field) => ({
+                id: `${idPrefix}-${field}`,
+                label: FIELD_LABELS[field],
+              }))}
+            />
+          </Notice>
+        )}
+        {state.status === "limit_reached" && (
+          <Notice kind="error">
+            保存できるのは20件までです。使わない送り先を消してから、保存してください。
+          </Notice>
+        )}
+        {state.status === "not_found" && (
+          <Notice kind="error">
+            この送り先は見つかりません。ほかの画面で消された可能性があります。
+          </Notice>
+        )}
+      </SubmitResult>
       <button
         type="submit"
         disabled={pending}

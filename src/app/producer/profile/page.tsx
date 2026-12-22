@@ -22,7 +22,7 @@ import {
   ShippingOriginForm,
   YamatoCreditContractForm,
 } from "./profile-forms";
-import { PROFILE_PATH, PROFILE_RESULTS } from "./state";
+import { PROFILE_PATH, PROFILE_RESULTS, type ProfileResult } from "./state";
 
 export const metadata: Metadata = {
   title: "森びとの情報",
@@ -63,10 +63,9 @@ async function ProducerProfile({
     throw new Error("生産者の公開の情報の行がありません");
   }
   const { result } = await searchParams;
-  const message =
-    typeof result === "string" && Object.hasOwn(PROFILE_RESULTS, result)
-      ? PROFILE_RESULTS[result as keyof typeof PROFILE_RESULTS]
-      : null;
+  // 保存の結果は、保存したフォームのボタンのすぐ上に示す。
+  const savedMessage = (saved: ProfileResult) =>
+    result === saved ? PROFILE_RESULTS[saved] : null;
   const notice = profile.legalNotice;
   // Next.js は、前に開いたページを見えない状態で残し、フォームの状態(useState)も残す。
   // 保存した値が変わったときに、フォームを作り直すため、最初の値を key にする。
@@ -110,15 +109,6 @@ async function ProducerProfile({
     <>
       <h1 className="font-heading text-title">森びとの情報</h1>
       <ProducerNav current={PROFILE_PATH} />
-      {message && (
-        <p
-          role="status"
-          className="mt-6 rounded-input border border-brand bg-brand-surface p-3"
-        >
-          {message}
-        </p>
-      )}
-
       <div className="mt-8 flex flex-col gap-10">
         <FormSection
           id="legal-notice"
@@ -128,6 +118,7 @@ async function ProducerProfile({
           <LegalNoticeForm
             key={JSON.stringify(legalNoticeInitial)}
             initial={legalNoticeInitial}
+            savedMessage={savedMessage("legal_notice_saved")}
             prefilled={prefilled}
             limits={limits}
           />
@@ -141,6 +132,7 @@ async function ProducerProfile({
           <PageForm
             key={JSON.stringify(pageInitial)}
             initial={pageInitial}
+            savedMessage={savedMessage("page_saved")}
             limits={limits}
           />
         </FormSection>
@@ -153,6 +145,7 @@ async function ProducerProfile({
           <ShippingOriginForm
             key={JSON.stringify(shippingOriginInitial)}
             initial={shippingOriginInitial}
+            savedMessage={savedMessage("shipping_origin_saved")}
           />
         </FormSection>
 
@@ -164,6 +157,7 @@ async function ProducerProfile({
           <YamatoCreditContractForm
             key={JSON.stringify(yamatoCreditContractInitial)}
             initial={yamatoCreditContractInitial}
+            savedMessage={savedMessage("yamato_credit_contract_saved")}
           />
         </FormSection>
       </div>

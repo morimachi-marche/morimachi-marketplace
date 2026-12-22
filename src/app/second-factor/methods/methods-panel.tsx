@@ -106,12 +106,13 @@ function ReauthenticationForm() {
         本人の確認のため、パスワードと、いま登録している認証アプリのコードを入れてください。
         確認から10分の間、手段を追加できます。
       </p>
-      {message && <Alert message={message} />}
       <PasswordField id="reauthentication-password" />
       <CodeField
         id="reauthentication-code"
         label="いま登録している認証アプリに表示された6桁のコード"
       />
+      {message && <Alert message={message} />}
+
       <button
         type="submit"
         disabled={pending}
@@ -190,12 +191,12 @@ function AdditionFinishForm({
           {secret}
         </code>
       </div>
-      {message && <Alert message={message} />}
       <input type="hidden" name="factorId" value={factorId} />
       <CodeField
         id="addition-code"
         label="追加する認証アプリに表示された6桁のコード"
       />
+      {message && <Alert message={message} />}
       <button
         type="submit"
         disabled={pending}
@@ -223,13 +224,13 @@ function RemovalForm({ factorId }: { factorId: string }) {
           本人の確認のため、パスワードと、<strong>残す</strong>
           認証アプリのコードを入れてください。消すと、この画面を除き、ほかの端末のログインは終わります。
         </p>
-        {message && <Alert message={message} />}
         <input type="hidden" name="factorId" value={factorId} />
         <PasswordField id={`removal-password-${factorId}`} />
         <CodeField
           id={`removal-code-${factorId}`}
           label="残す認証アプリに表示された6桁のコード"
         />
+        {message && <Alert message={message} />}
         <button
           type="submit"
           disabled={pending}

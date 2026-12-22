@@ -23,11 +23,6 @@ export function WithdrawForm() {
 
   return (
     <form action={formAction} className="mt-6 space-y-6" noValidate>
-      {passwordMissing && (
-        <Notice kind="error" title={errorCountTitle(1, { allMissing: true })} />
-      )}
-      {message && <Notice kind="error">{message}</Notice>}
-
       <Field
         id="withdraw-password"
         label="パスワード"
@@ -46,6 +41,11 @@ export function WithdrawForm() {
           className={INPUT_CLASS}
         />
       </Field>
+
+      {passwordMissing && (
+        <Notice kind="error" title={errorCountTitle(1, { allMissing: true })} />
+      )}
+      {message && <Notice kind="error">{message}</Notice>}
 
       <button
         type="submit"

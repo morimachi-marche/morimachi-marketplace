@@ -199,6 +199,9 @@ test("会員が招待に同意すると生産者になり、Stripe のアカウ�
   await page
     .getByRole("checkbox", { name: "利用規約(販売者向け)に同意する" })
     .check();
+  // 同意のチェックを入れると、送り直す前に、赤い文字も帯も消える。
+  await expect(page.getByText("利用規約に同意してください。")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   await submit.click();
   await expect(page).toHaveURL(/\/producer-invitation\/done$/);
   await expectStripeAccountCreatedAndClose(member.memberId);

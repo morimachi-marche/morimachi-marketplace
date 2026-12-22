@@ -98,6 +98,24 @@ test("入力に誤りがあれば、誤りの文を示し、入れた値を残�
   ).toBeVisible();
   await expect(page.getByLabel("メールアドレス")).toHaveValue("not-an-email");
   await expect(page.getByRole("status")).toHaveCount(0);
+
+  // 帯に直す欄の名前を並べ、押すと、その欄に移る。直した欄は、送り直す前に消える。
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert.getByRole("link")).toHaveText([
+    "メールアドレス",
+    "パスワード",
+    "規約への同意",
+  ]);
+  await alert.getByRole("link", { name: "パスワード" }).click();
+  await expect(page.getByLabel("パスワード")).toBeFocused();
+  await page.getByLabel("パスワード").fill("correct-horse-battery");
+  await expect(page.getByText("パスワードが短すぎます。")).toHaveCount(0);
+  await page.getByLabel("メールアドレス").fill("a@example.com");
+  await expect(alert.getByRole("link")).toHaveText(["規約への同意"]);
+  await page
+    .getByRole("checkbox", { name: "利用規約とプライバシーポリシーに同意する" })
+    .check();
+  await expect(alert).toHaveCount(0);
 });
 
 test("誤りのあとも、同意のチェックを残し、何も入れずに送り直しても、同意を送る(FR-212)", async ({
