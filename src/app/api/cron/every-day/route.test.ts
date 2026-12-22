@@ -11,6 +11,11 @@ const notificationMocks = vi.hoisted(() => ({
   sendNotification: vi.fn(),
 }));
 
+const productMocks = vi.hoisted(() => ({
+  deleteUnusedProductPhotos: vi.fn(),
+}));
+
+vi.mock("@/modules/product", () => productMocks);
 vi.mock("@/modules/producer", () => producerMocks);
 vi.mock("@/modules/notification", () => notificationMocks);
 
@@ -32,6 +37,10 @@ beforeEach(() => {
     failed: 0,
     notificationIds: [],
   });
+  productMocks.deleteUnusedProductPhotos.mockResolvedValue({
+    deleted: 0,
+    failed: 0,
+  });
   notificationMocks.sendNotification.mockResolvedValue("sent");
   vi.stubEnv("CRON_SECRET", secret);
 });
@@ -47,6 +56,7 @@ describe("1日1回の処理の入口", () => {
     expect((await GET(request())).status).toBe(401);
     expect((await GET(request("Bearer wrong-secret"))).status).toBe(401);
     expect(producerMocks.checkProducerStripeAccounts).not.toHaveBeenCalled();
+    expect(productMocks.deleteUnusedProductPhotos).not.toHaveBeenCalled();
   });
 
   it("生産者の Stripe のアカウントを突き合わせ、記録した知らせを送る(OPS-041、IF-083)", async () => {
@@ -86,5 +96,22 @@ describe("1日1回の処理の入口", () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ ok: false });
+    // 1つが失敗しても、残りの処理は行う。
+    expect(productMocks.deleteUnusedProductPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("使われていない商品の写真を消し、消せない写真があるときと、例外のときは、500 を返す(OPS-043)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await GET(request(`Bearer ${secret}`))).status).toBe(200);
+    expect(productMocks.deleteUnusedProductPhotos).toHaveBeenCalledTimes(1);
+    productMocks.deleteUnusedProductPhotos.mockResolvedValueOnce({
+      deleted: 2,
+      failed: 1,
+    });
+    expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
+    productMocks.deleteUnusedProductPhotos.mockRejectedValueOnce(
+      new Error("接続できない"),
+    );
+    expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
   });
 });

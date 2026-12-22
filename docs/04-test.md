@@ -325,6 +325,10 @@
 | FR-325 | SYS-035、TRN-064、ENT-009、SCR-037 |  |  |  |
 | FR-326 | SYS-035、TRN-047、TRN-064、ENT-009、SCR-037 |  |  |  |
 | FR-327 | SYS-035、TRN-047、ENT-009、SCR-009 |  |  |  |
+| FR-328 | SYS-005、SYS-025、SYS-035、ENT-009、SCR-037、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
+| FR-329 | SYS-035、TRN-046、ENT-009、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
+| FR-330 | SYS-025、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
+| FR-331 | SYS-035、ENT-009、OPS-043、SCR-037 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |

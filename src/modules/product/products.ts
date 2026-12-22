@@ -16,6 +16,8 @@ export type ProductDeps = {
 };
 
 // 範囲と長さ。データベースの決まり(products の check)と同じにする。
+// 写真の枚数(FR-328)。1枚の大きさと形式は、photos.ts にある。
+export const PHOTOS_MAX_COUNT = 8;
 export const NAME_MAX_LENGTH = 40;
 export const DESCRIPTION_MAX_LENGTH = 3000;
 export const LABELING_MAX_LENGTH = 3000;
@@ -89,6 +91,8 @@ export type ProductValue = {
   acceptsBuyerReturns: boolean | null;
   orderQuestion: string | null;
   orderAnswerRequired: boolean;
+  // 写真の場所。並び順のまま持ち、1枚目を一覧に示す(FR-328)。
+  photoPaths: string[];
 };
 
 // 商品の状態。下書き、公開、保管中(FR-324)。保管中の商品は、お客さんに見えず、注文できず、販売も止まっている。
@@ -132,6 +136,8 @@ export type ProductInput = {
   acceptsBuyerReturns: string;
   orderQuestion: string;
   orderAnswerRequired: string;
+  // 送り終えた写真の場所。並び順のまま受け取る。
+  photoPaths: string[];
 };
 
 export type ProductField = keyof ProductInput;
@@ -286,6 +292,7 @@ export function validateProductInput(input: ProductInput): ProductValidation {
     // 答えを必須にできるのは、質問があるときだけ。
     orderAnswerRequired:
       orderQuestion !== null && checked(input.orderAnswerRequired),
+    photoPaths: photoPaths(input.photoPaths, errors),
   };
 
   if (Object.keys(errors).length > 0) {
@@ -303,6 +310,7 @@ export function missingForPublish(value: ProductValue): ProductField[] {
       missing.push(field);
     }
   };
+  need("photoPaths", value.photoPaths.length > 0);
   need("name", value.name !== null);
   need("description", value.description !== null);
   need("price", value.price !== null);
@@ -339,6 +347,7 @@ export function missingForPublish(value: ProductValue): ProductField[] {
 //   invalid: データベースの決まりに合わなかった(公開した商品で、公開の条件を外す入力を含む)。
 //   conflict: 画面を開いたあとに、商品が変わった(注文で在庫が減った、ほかのタブで直したなど)。開き直してもらう。
 //   fulfillment_locked: 公開した商品の受け渡しの方法を変えようとした。変えるときは、コピーして別の商品にする。
+//   photo_missing: 新しく足した写真が、ファイルの保存にない(送ってから時間がたったときなど)。選び直してもらう。
 //   archived: 保管中の商品は、保存しない。直すときは、保管を解除してから直す(FR-324)。
 //   not_found: 自分の商品にない。
 //   not_producer: ログインを終えた、役割が外れていない森びとでない。
@@ -349,6 +358,7 @@ export type SaveProductResult =
         | "invalid"
         | "conflict"
         | "fulfillment_locked"
+        | "photo_missing"
         | "archived"
         | "not_found"
         | "not_producer";
@@ -369,6 +379,7 @@ export async function saveProduct(
       p_no_hokkaido_okinawa: value.noHokkaidoOkinawa,
       p_accepts_delivery_date: value.acceptsDeliveryDate,
       p_order_answer_required: value.orderAnswerRequired,
+      p_photo_paths: value.photoPaths,
       // 空の値は渡さず、データベースで空にする。
       ...present({
         p_product_id: target?.productId ?? null,
@@ -436,6 +447,7 @@ function toSaveProductResult(data: {
     data.status === "invalid" ||
     data.status === "conflict" ||
     data.status === "fulfillment_locked" ||
+    data.status === "photo_missing" ||
     data.status === "archived" ||
     data.status === "not_found" ||
     data.status === "not_producer"
@@ -581,7 +593,7 @@ export function readSalesStopNote(raw: string): SalesStopNoteReading {
 }
 
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
+  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -610,6 +622,7 @@ type ProductRow = Pick<
   | "accepts_buyer_returns"
   | "order_question"
   | "order_answer_required"
+  | "photo_paths"
   | "sales_stopped"
   | "sales_stop_note"
   | "license_confirmed_at"
@@ -714,7 +727,10 @@ export type ProductSummary = Pick<
   | "salesStopped"
   | "salesStopNote"
   | "updatedAt"
->;
+> & {
+  // 1枚目の写真の場所。写真のない下書きでは null。
+  photoPath: string | null;
+};
 
 // 商品の一覧の表示。active は、下書きと公開した商品(ふだんの表示)。archived は、保管中の商品だけ(FR-324)。
 export type OwnProductsView = "active" | "archived";
@@ -726,7 +742,7 @@ export type OwnProductsPage = {
 };
 
 const PRODUCT_SUMMARY_COLUMNS =
-  "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at";
+  "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at, photo_paths";
 
 // 商品を読む森びと。その人のログインの状態(accessToken)で読み、その森びとの商品(producerId)に絞る。
 // 行ごとの決まりも自分の商品だけを通すが、購入者に見せる読み取りの決まり(公開した商品はだれでも読める)を足すと、
@@ -807,6 +823,7 @@ export async function listOwnProducts(
       salesStopped: row.sales_stopped,
       salesStopNote: row.sales_stop_note,
       updatedAt: row.updated_at,
+      photoPath: row.photo_paths[0] ?? null,
     })),
     counts: {
       [view]: requireCount(count),
@@ -918,6 +935,7 @@ function toProduct(row: ProductRow): Product {
     acceptsBuyerReturns: row.accepts_buyer_returns,
     orderQuestion: row.order_question,
     orderAnswerRequired: row.order_answer_required,
+    photoPaths: row.photo_paths,
     salesStopped: row.sales_stopped,
     salesStopNote: row.sales_stop_note,
     licenseConfirmedAt: row.license_confirmed_at,
@@ -952,6 +970,24 @@ function text(
   }
   return trimmed;
 }
+
+// 写真の場所(FR-328)。形と、枚数と、重なりを確かめる。その森びとの写真だけであることと、ファイルがあることは、データベースが確かめる。
+function photoPaths(
+  paths: string[],
+  errors: Partial<Record<ProductField, ProductInputError>>,
+): string[] {
+  if (paths.length > PHOTOS_MAX_COUNT) {
+    errors.photoPaths = "out_of_range";
+  } else if (
+    new Set(paths).size !== paths.length ||
+    !paths.every((path) => PHOTO_PATH_PATTERN.test(path))
+  ) {
+    errors.photoPaths = "choice_invalid";
+  }
+  return paths;
+}
+
+const PHOTO_PATH_PATTERN = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 
 // 整数の項目。全角の数字とカンマを受け付ける。空なら null にする。
 function integer(

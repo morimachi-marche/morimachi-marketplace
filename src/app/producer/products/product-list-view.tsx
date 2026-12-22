@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { buttonClass } from "@/components/button";
@@ -10,6 +11,7 @@ import {
   type OwnProductsView,
   productListStatus,
   type ProductListStatus,
+  productPhotoUrl,
   type ProductSummary,
   SALES_STOP_NOTE_MAX_LENGTH,
 } from "@/modules/product";
@@ -277,6 +279,18 @@ export function ProductItem({
         href={productEditPath(product.productId)}
         className="flex items-center gap-3 text-text no-underline"
       >
+        {/* 名前がすぐ横にあるため、写真は飾りとして扱い、読み上げない。写真のない下書きは、枠だけを示す */}
+        <div className="relative aspect-photo w-18 shrink-0 overflow-hidden rounded-input bg-photo">
+          {product.photoPath ? (
+            <Image
+              src={productPhotoUrl(product.photoPath)}
+              alt=""
+              fill
+              sizes="72px"
+              className="object-cover"
+            />
+          ) : null}
+        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-body font-bold break-words">{name}</p>
           <p className="text-note text-text-muted">
@@ -360,7 +374,7 @@ export function ProductItem({
               type="submit"
               className={buttonClass({ variant: "subtle", fullWidth: true })}
             >
-              保管する
+              保管中に移す
             </button>
           </form>
         ) : null}

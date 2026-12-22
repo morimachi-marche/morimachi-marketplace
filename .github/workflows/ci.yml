@@ -184,7 +184,10 @@ jobs:
           echo "::add-mask::$secret"
           echo "secret=$secret" >> "$GITHUB_OUTPUT"
       # 本番と同じビルドで動かす(理由は、ADR-0014 の 2026-11-29 の「更新」)。ビルドにはシークレットを渡さない。
+      # SUPABASE_URL はシークレットではなく、写真の送り先と、写真を変換する元を限るために、ビルドのときに読む(next.config.ts)。
       - run: npm run build
+        env:
+          SUPABASE_URL: ${{ steps.supabase.outputs.api_url }}
       # Playwright が next start でサイトを起動する(playwright.config.ts)。シークレットは、このステップにだけ渡す。
       # メールは、Resend に検証の API キーで接続し、Resend のテスト用の宛先にだけ送る(TST-015、OPS-011)。
       - run: npm run test:e2e

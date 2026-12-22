@@ -11,7 +11,11 @@ import { getOwnApplicationFeePercent } from "@/modules/producer";
 
 import { ProducerNav } from "../../producer-nav";
 import { copyProductAction, unarchiveProductAction } from "../list-actions";
-import { productFormLimits, productToInput } from "../form-values";
+import {
+  productFormLimits,
+  productToInput,
+  productToPhotos,
+} from "../form-values";
 import { ProductForm } from "../product-form";
 import { productEditPath, productListPath, PRODUCT_RESULTS } from "../state";
 
@@ -123,6 +127,7 @@ async function EditProduct({
         <ProductForm
           key={product.version}
           initial={productToInput(product)}
+          initialPhotos={productToPhotos(product)}
           initialTarget={{
             productId: product.productId,
             version: product.version,

@@ -27,6 +27,8 @@ import type {
 import { estimatePayout } from "@/modules/product/payout";
 
 import { saveProductAction } from "./actions";
+import { createPhotoUploadAction } from "./photo-actions";
+import { type FormPhoto, PhotoField } from "./photo-field";
 import {
   initialProductFormState,
   missingMessage,
@@ -36,11 +38,11 @@ import {
   productErrorMessage,
 } from "./state";
 
-// 商品の登録と更新の画面(SCR-038)のフォーム。追加の案の「商品の登録(直した案)」の順(商品のこと、受け渡し、
+// 商品の登録と更新の画面(SCR-038)のフォーム。追加の案の「商品の登録(直した案)」の順(写真、商品のこと、受け渡し、
 // お客さんに書いてもらうこと、食品や化粧品の表示、確認)で欄を置き、選んだ受け渡しの方法と送料の決め方に要る欄だけを示す。
 // 入力は、状態(useState)で持つ。誤りを返したときに、入れた値を消さないためである。
 // 隠れた欄の値は、送らない(モジュールが、合わない値を捨てるが、送る値を画面に見えるものと同じにするため)。
-// 写真の欄は「商品の写真」の作業で、「お客さんからの見え方を確かめる」は「商品の一覧と商品ページ」の作業で足す。
+// 「お客さんからの見え方を確かめる」は「商品の一覧と商品ページ」の作業で足す。
 
 export type ProductFormLimits = {
   nameMaxLength: number;
@@ -54,6 +56,7 @@ export type ProductFormLimits = {
   coolSizeMax: number;
   preparationDaysMax: number;
   deliveryDaysMax: number;
+  photosMaxCount: number;
 };
 
 const TAX_RATE_OPTIONS = [
@@ -112,12 +115,15 @@ const FORM_ERROR = "保存できませんでした。入力を確かめてくだ
 
 export function ProductForm({
   initial,
+  initialPhotos,
   initialTarget,
   published,
   applicationFeePercent,
   limits,
 }: {
   initial: ProductInput;
+  // 保存してある写真。
+  initialPhotos: FormPhoto[];
   // 直す商品と、画面を開いたときの版の番号。新しい商品では null。
   initialTarget: ProductFormTarget;
   // 公開中の商品。下書きに戻せず、受け渡しの方法を変えられない(FR-312)。
@@ -135,8 +141,12 @@ export function ProductForm({
   const [licenseConfirmed, setLicenseConfirmed] = useState(
     state.status === "idle" ? false : state.licenseConfirmed,
   );
+  // 写真は、画面に示す画像の URL と一緒に、入力の値とは分けて持つ。保存に失敗しても、送った写真は残る。
+  const [photos, setPhotos] = useState(initialPhotos);
+  const [uploading, setUploading] = useState(false);
+  const busy = pending || uploading;
   const target = state.status === "idle" ? initialTarget : state.target;
-  const update = (key: ProductField, value: string) =>
+  const update = (key: Exclude<ProductField, "photoPaths">, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   const error = fieldErrors(state);
 
@@ -164,7 +174,18 @@ export function ProductForm({
       ) : null}
       <FormNotice state={state} published={published} target={target} />
 
-      <FormSection id="product-about" number={1} title="商品のこと">
+      <FormSection id="product-photo" number={1} title="写真">
+        <PhotoField
+          photos={photos}
+          onChange={setPhotos}
+          onUploadingChange={setUploading}
+          createUpload={createPhotoUploadAction}
+          maxCount={limits.photosMaxCount}
+          error={error("photoPaths")}
+        />
+      </FormSection>
+
+      <FormSection id="product-about" number={2} title="商品のこと">
         <TextField
           id="product-name"
           name="name"
@@ -241,7 +262,7 @@ export function ProductForm({
         />
       </FormSection>
 
-      <FormSection id="product-fulfillment" number={2} title="受け渡し">
+      <FormSection id="product-fulfillment" number={3} title="受け渡し">
         {published ? (
           // 無効にした選択肢は送られないため、選んだ値を隠した欄で送る(公開の関数は、変えていないことを確かめる)。
           <input
@@ -507,7 +528,7 @@ export function ProductForm({
 
       <FormSection
         id="product-question"
-        number={3}
+        number={4}
         title="お客さんに書いてもらうこと"
       >
         <TextAreaField
@@ -533,7 +554,7 @@ export function ProductForm({
         ) : null}
       </FormSection>
 
-      <FormSection id="product-labeling" number={4} title="食品や化粧品の表示">
+      <FormSection id="product-labeling" number={5} title="食品や化粧品の表示">
         <TextAreaField
           id="product-labelingText"
           name="labeling"
@@ -547,16 +568,16 @@ export function ProductForm({
         />
       </FormSection>
 
-      <FormSection id="product-confirm" number={5} title="確認">
+      <FormSection id="product-confirm" number={6} title="確認">
         {published ? (
           <button
             type="submit"
             name="intent"
             value="update"
-            disabled={pending}
+            disabled={busy}
             className={buttonClass({ fullWidth: true })}
           >
-            {pending ? "保存しています" : "変更を保存する"}
+            {submitLabel(pending, uploading, "変更を保存する")}
           </button>
         ) : (
           <>
@@ -585,16 +606,16 @@ export function ProductForm({
               type="submit"
               name="intent"
               value="publish"
-              disabled={pending}
+              disabled={busy}
               className={buttonClass({ fullWidth: true })}
             >
-              {pending ? "保存しています" : "この内容で公開する"}
+              {submitLabel(pending, uploading, "この内容で公開する")}
             </button>
             <button
               type="submit"
               name="intent"
               value="draft"
-              disabled={pending}
+              disabled={busy}
               className={buttonClass({ variant: "outline", fullWidth: true })}
             >
               下書きに保存する
@@ -604,6 +625,17 @@ export function ProductForm({
       </FormSection>
     </form>
   );
+}
+
+function submitLabel(
+  pending: boolean,
+  uploading: boolean,
+  label: string,
+): string {
+  if (pending) {
+    return "保存しています";
+  }
+  return uploading ? "写真を送っています" : label;
 }
 
 // 価格(と全国一律の送料)を入れると、その場で、販売手数料と受け取る額を示す(FR-320)。数え方の1つ分を売ったときの額である。
@@ -726,6 +758,12 @@ function FormNotice({
           return (
             <Notice kind="error" title="保存できませんでした。">
               公開した商品の受け渡しの方法は、変えられません。変えるときは、商品をコピーして、別の商品として登録してください。
+            </Notice>
+          );
+        case "photo_missing":
+          return (
+            <Notice kind="error" title="保存できませんでした。">
+              選んでから時間がたった写真があります。新しく加えた写真を外して、選び直してください。
             </Notice>
           );
         case "invalid":

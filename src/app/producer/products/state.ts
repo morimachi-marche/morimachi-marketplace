@@ -9,13 +9,14 @@ import type {
 // 商品の登録と更新の画面(SCR-038)のフォームの状態。
 //   idle: まだ送っていない。
 //   invalid: 入力に誤りがある。errors に、項目ごとの誤りが入る。保存はしていない。
-//   save_failed: データベースが保存を断った(conflict、fulfillment_locked、invalid)。保存はしていない。
+//   save_failed: データベースが保存を断った(conflict、fulfillment_locked、photo_missing、invalid)。保存はしていない。
 //   not_published: 下書きには保存したが、公開できなかった。publish に理由が、missing に足りない商品の項目が入る。
 // input は、入れられた値である。誤りを返したときも、入れた値を入力欄に戻すために返す。
 // target は、保存した商品と、保存したあとの版の番号である。下書きに保存したあとも同じフォームで続けるため、次の送信で使う。
 export type ProductFormTarget = { productId: string; version: number } | null;
 
-export type SaveFailure = "conflict" | "fulfillment_locked" | "invalid";
+export type SaveFailure =
+  "conflict" | "fulfillment_locked" | "photo_missing" | "invalid";
 
 export type ProductFormState =
   | { status: "idle" }
@@ -115,6 +116,8 @@ export function productErrorMessage(
 // 範囲の文。範囲は、モジュールとデータベースの決まり(products の check)と同じにする。
 function outOfRangeMessage(field: ProductField): string {
   switch (field) {
+    case "photoPaths":
+      return "写真は、8枚までにしてください。";
     case "price":
       return "50円から9,999,999円までで入れてください。";
     case "stock":
@@ -137,6 +140,8 @@ function outOfRangeMessage(field: ProductField): string {
 // 公開に足りない項目を、欄の下に示す文。選ぶ項目は、選ぶように示す。
 export function missingMessage(field: ProductField): string {
   switch (field) {
+    case "photoPaths":
+      return "公開するには、写真を1枚以上入れてください。";
     case "taxRate":
     case "fulfillmentMethod":
     case "shippingFeeType":

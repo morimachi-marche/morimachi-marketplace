@@ -39,6 +39,11 @@ const PRODUCT_ID = "40000000-0000-4000-8000-000000000001";
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 const OWNER = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
 
+const PHOTO_PATHS = [
+  `${PRODUCER_ID}/50000000-0000-4000-8000-000000000001.jpg`,
+  `${PRODUCER_ID}/50000000-0000-4000-8000-000000000002.jpg`,
+];
+
 const EMPTY_INPUT: ProductInput = {
   name: "",
   description: "",
@@ -63,6 +68,7 @@ const EMPTY_INPUT: ProductInput = {
   acceptsBuyerReturns: "",
   orderQuestion: "",
   orderAnswerRequired: "",
+  photoPaths: [],
 };
 
 const EMPTY_VALUE: ProductValue = {
@@ -89,6 +95,7 @@ const EMPTY_VALUE: ProductValue = {
   acceptsBuyerReturns: null,
   orderQuestion: null,
   orderAnswerRequired: false,
+  photoPaths: [],
 };
 
 const SHIPPING_INPUT: ProductInput = {
@@ -104,6 +111,7 @@ const SHIPPING_INPUT: ProductInput = {
   flatShippingFee: "800",
   deliveryDays: "3",
   acceptsBuyerReturns: "no",
+  photoPaths: PHOTO_PATHS,
 };
 
 const PICKUP_INPUT: ProductInput = {
@@ -122,6 +130,7 @@ const PICKUP_INPUT: ProductInput = {
   acceptsBuyerReturns: "no",
   orderQuestion: "種類と数を書いてください",
   orderAnswerRequired: "on",
+  photoPaths: [PHOTO_PATHS[0]],
 };
 
 describe("validateProductInput", () => {
@@ -163,6 +172,7 @@ describe("validateProductInput", () => {
         flatShippingFee: 800,
         deliveryDays: 3,
         acceptsBuyerReturns: false,
+        photoPaths: PHOTO_PATHS,
       },
     });
   });
@@ -188,6 +198,7 @@ describe("validateProductInput", () => {
         acceptsBuyerReturns: false,
         orderQuestion: "種類と数を書いてください",
         orderAnswerRequired: true,
+        photoPaths: [PHOTO_PATHS[0]],
       },
     });
   });
@@ -417,6 +428,35 @@ describe("validateProductInput", () => {
     expect(result).toEqual({ ok: false, errors: { [field]: error } });
   });
 
+  it("写真は、8枚までを、並び順のまま受け取る(FR-328)", () => {
+    const paths = Array.from(
+      { length: 9 },
+      (_, i) =>
+        `${PRODUCER_ID}/50000000-0000-4000-8000-00000000000${9 - i}.jpg`,
+    );
+    const eight = validateProductInput({
+      ...EMPTY_INPUT,
+      photoPaths: paths.slice(0, 8),
+    });
+    expect(eight.ok && eight.value.photoPaths).toEqual(paths.slice(0, 8));
+    expect(validateProductInput({ ...EMPTY_INPUT, photoPaths: paths })).toEqual(
+      { ok: false, errors: { photoPaths: "out_of_range" } },
+    );
+  });
+
+  it.each([
+    [[PHOTO_PATHS[0], PHOTO_PATHS[0]]],
+    [[`x${PHOTO_PATHS[0]}`]],
+    [[`${PHOTO_PATHS[0]}x`]],
+    [["https://example.com/a.jpg"]],
+    [[""]],
+  ])("写真の場所の形でない値と、重なりは、誤りにする(%o)", (photoPaths) => {
+    expect(validateProductInput({ ...EMPTY_INPUT, photoPaths })).toEqual({
+      ok: false,
+      errors: { photoPaths: "choice_invalid" },
+    });
+  });
+
   it("長さは、サロゲートペアの文字を1文字と数える(データベースの char_length と同じ)", () => {
     expect(
       validateProductInput({ ...SHIPPING_INPUT, name: "𠮷".repeat(40) }).ok,
@@ -438,6 +478,7 @@ describe("missingForPublish", () => {
 
   it("空の下書きでは、どの受け渡しの方法にも要る項目を返す", () => {
     expect(missingForPublish(EMPTY_VALUE)).toEqual([
+      "photoPaths",
       "name",
       "description",
       "price",
@@ -556,6 +597,7 @@ const ROW = {
   accepts_buyer_returns: false,
   order_question: "種類と数を書いてください",
   order_answer_required: true,
+  photo_paths: PHOTO_PATHS,
   sales_stopped: true,
   sales_stop_note: "次は6月ごろに販売します",
   license_confirmed_at: "2026-12-20T06:00:00+00:00",
@@ -581,6 +623,7 @@ describe("getOwnProduct と listOwnProducts", () => {
       salesStopped: true,
       salesStopNote: "次は6月ごろに販売します",
       unitLabel: "パック",
+      photoPaths: PHOTO_PATHS,
       version: 3,
       licenseConfirmedAt: "2026-12-20T06:00:00+00:00",
     });
@@ -632,7 +675,7 @@ describe("getOwnProduct と listOwnProducts", () => {
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.select).toHaveBeenNthCalledWith(
       1,
-      "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at",
+      "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at, photo_paths",
       { count: "exact" },
     );
     // 行ごとの決まりに任せず、その森びとの商品に絞る。件数も、その森びとの商品の数になる。
@@ -683,6 +726,7 @@ describe("getOwnProduct と listOwnProducts", () => {
           salesStopped: true,
           salesStopNote: "次は6月ごろに販売します",
           updatedAt: "2026-12-20T06:30:00+00:00",
+          photoPath: PHOTO_PATHS[0],
         },
       ],
       counts: { active: 23, archived: 4 },
@@ -691,7 +735,11 @@ describe("getOwnProduct と listOwnProducts", () => {
 
   it("保管中の表示は、保管中の商品だけを読み、ふだんの表示の商品の数も数える", async () => {
     const fake = fakeUserClient([
-      { data: [{ ...ROW, status: "archived" }], error: null, count: 1 },
+      {
+        data: [{ ...ROW, status: "archived", photo_paths: [] }],
+        error: null,
+        count: 1,
+      },
       { data: null, error: null, count: 7 },
     ]);
     const page = await listOwnProducts(fake.deps, OWNER, 1, "archived");
@@ -707,7 +755,10 @@ describe("getOwnProduct と listOwnProducts", () => {
       "neq",
       "archived",
     );
-    expect(page.products[0]).toMatchObject({ status: "archived" });
+    expect(page.products[0]).toMatchObject({
+      status: "archived",
+      photoPath: null,
+    });
     expect(page.counts).toEqual({ active: 7, archived: 1 });
   });
 
@@ -882,6 +933,7 @@ describe("saveProduct と copyProduct", () => {
     const result = await saveProduct(fake.deps, ACCESS_TOKEN, null, {
       ...EMPTY_VALUE,
       name: "りんご",
+      photoPaths: PHOTO_PATHS,
     });
     expect(fake.rpc).toHaveBeenCalledWith("product_save", {
       p_no_hokkaido_okinawa: false,
@@ -889,6 +941,7 @@ describe("saveProduct と copyProduct", () => {
       p_order_answer_required: false,
       p_name: "りんご",
       p_unit_label: "個",
+      p_photo_paths: PHOTO_PATHS,
     });
     expect(result).toEqual({
       status: "saved",
@@ -918,7 +971,7 @@ describe("saveProduct と copyProduct", () => {
     expect(result).toEqual({ status: "invalid" });
   });
 
-  it.each(["conflict", "fulfillment_locked"] as const)(
+  it.each(["conflict", "fulfillment_locked", "photo_missing"] as const)(
     "保存の結果 %s をそのまま返す",
     async (status) => {
       const fake = fakeUserClient({

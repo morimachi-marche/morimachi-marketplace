@@ -373,7 +373,9 @@ test("森びとは、下書きを確認してから削除し、公開した商�
   // 削除できるのは下書きだけで、保管できるのは公開した商品だけである。
   const draft = productItem(page, "使わない 下書き");
   const published = productItem(page, "季節の 栗");
-  await expect(draft.getByRole("button", { name: "保管する" })).toHaveCount(0);
+  await expect(draft.getByRole("button", { name: "保管中に移す" })).toHaveCount(
+    0,
+  );
   await expect(published.getByRole("button", { name: "削除する" })).toHaveCount(
     0,
   );
@@ -398,10 +400,10 @@ test("森びとは、下書きを確認してから削除し、公開した商�
   await expect(tabs.getByText("公開中・下書き(1)")).toBeVisible();
 
   // 保管すると、ふだんの表示から外れる。
-  await published.getByRole("button", { name: "保管する" }).click();
+  await published.getByRole("button", { name: "保管中に移す" }).click();
   await expect(
     main.getByText(
-      "商品を保管しました。お客さんには表示されません。「保管中」から、保管を解除できます。",
+      "商品を保管中に移しました。お客さんには表示されません。「保管中」から、保管を解除できます。",
     ),
   ).toBeVisible();
   await expect(
