@@ -153,7 +153,8 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   expect(jpeg.includes("Exif")).toBe(false);
   expect(readJpegSize(jpeg)).toEqual({ width: 1024, height: 2048 });
 
-  // 写真を押したまま動かすと、順番が変わる。
+  // 写真を押したまま動かすと、順番が変わる。マウスは画面の中しか押せないため、先に写真を画面に入れる。
+  await form.getByRole("img", { name: "2枚目の写真" }).scrollIntoViewIfNeeded();
   const from = (await form
     .getByRole("img", { name: "2枚目の写真" })
     .boundingBox())!;
