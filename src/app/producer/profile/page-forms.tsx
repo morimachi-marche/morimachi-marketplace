@@ -113,7 +113,7 @@ export function PageForm({
         id={id("coverPhotoPath")}
         name="coverPhotoPath"
         label={PAGE_LABELS.coverPhotoPath}
-        hint="ページのいちばん上に、大きく出る画像です。売っているものが伝わる、横長の写真が向いています。10MB まで。撮影した場所の情報は、送る前に取り除きます。"
+        hint="ページのいちばん上に、大きく出ます。スマートフォンで撮った写真で大丈夫です。売っているものが伝わる写真を選んでください。スマートフォンを横にして撮ると、きれいに収まります。10MB まで。"
         shape="cover"
         photo={photos.cover}
         onChange={(cover) => setPhotos((current) => ({ ...current, cover }))}
@@ -127,7 +127,7 @@ export function PageForm({
         id={id("profilePhotoPath")}
         name="profilePhotoPath"
         label={PAGE_LABELS.profilePhotoPath}
-        hint="顔写真、店、ロゴなど。丸く切り抜いて出ます。10MB まで。撮影した場所の情報は、送る前に取り除きます。"
+        hint="入れなくても公開できますが、顔や店の写真があると、お客さんに親しみを持ってもらえます。ロゴでもかまいません。丸く切り抜いて出ます。10MB まで。"
         shape="round"
         photo={photos.profile}
         onChange={(profile) =>

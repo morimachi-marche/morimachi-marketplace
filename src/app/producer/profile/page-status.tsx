@@ -6,6 +6,7 @@ import type { PagePublishField } from "@/modules/producer";
 import { missingFieldLinks } from "./state";
 
 // 森びとのページが公開中か準備中かを示す(FR-294)。準備中のときは、足りない項目を並べ、押すとその欄に移る。
+// 自分のページへのリンクは、公開中のときだけ示す(準備中のページを開いても、準備中としか出ないため)。
 export function PageStatus({
   missing,
   pagePath,
@@ -22,7 +23,15 @@ export function PageStatus({
         </StatusBadge>
       </p>
       {isPublic ? (
-        <p>お客さんに見えています。</p>
+        <>
+          <p>お客さんに見えています。</p>
+          <TextLink
+            href={pagePath}
+            className="inline-flex min-h-11 items-center self-start"
+          >
+            自分のページを見る
+          </TextLink>
+        </>
       ) : (
         <>
           <p>
@@ -31,12 +40,6 @@ export function PageStatus({
           <ErrorFieldLinks fields={missingFieldLinks(missing)} />
         </>
       )}
-      <TextLink
-        href={pagePath}
-        className="inline-flex min-h-11 items-center self-start"
-      >
-        自分のページを見る
-      </TextLink>
     </div>
   );
 }

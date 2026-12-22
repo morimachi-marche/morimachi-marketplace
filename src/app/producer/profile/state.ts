@@ -65,7 +65,7 @@ export const PAGE_LABELS: Record<PageField, string> = {
   displayName: "表示名",
   offerings: "売っているもの",
   coverPhotoPath: "カバー画像",
-  profilePhotoPath: "プロフィール画像(なければ空のまま)",
+  profilePhotoPath: "プロフィール画像",
   introduction: "紹介文",
 };
 

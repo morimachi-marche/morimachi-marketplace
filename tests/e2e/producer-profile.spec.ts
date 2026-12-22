@@ -257,6 +257,7 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
   await logInAsMember(page, producer.email, password);
+  await expect(page).toHaveURL(/\/second-factor(\?|$)/);
   await enrollFirstFactor(page, producer.email);
   await page.goto("/producer/profile");
 
@@ -267,6 +268,8 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   const save = content.getByRole("button", {
     name: "ページに載せることを保存する",
   });
+  const ownPage = section.getByRole("link", { name: "自分のページを見る" });
+  await expect(ownPage).toHaveCount(0);
   await expect(section.getByRole("listitem")).toHaveText([
     "表示名",
     "売っているもの",
@@ -321,19 +324,21 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   await expect(
     content.getByText("写真として読み込めません。", { exact: false }),
   ).toHaveCount(0);
-  await content
-    .getByLabel("プロフィール画像(なければ空のまま)", { exact: true })
-    .setInputFiles({
-      name: "profile.jpg",
-      mimeType: "image/jpeg",
-      buffer: photo,
-    });
+  await content.getByLabel("プロフィール画像", { exact: true }).setInputFiles({
+    name: "profile.jpg",
+    mimeType: "image/jpeg",
+    buffer: photo,
+  });
   await expect(
     content.getByRole("img", { name: "登録するプロフィール画像" }),
   ).toBeVisible();
   // 保存の行き先は1回目と同じため、公開中の札で、保存が終わったことを確かめる。
   await save.click();
   await expect(section.getByText("公開中", { exact: true })).toBeVisible();
+  await expect(ownPage).toHaveAttribute(
+    "href",
+    `/producers/${producer.producerId}`,
+  );
   await expect(content.getByRole("textbox", { name: "紹介文" })).toHaveValue(
     "野菜を育てています。\n漬物も出します。",
   );
