@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { openTestDatabase } from "./supabase";
 
 // 商品のテストの記録を作る道具。記録は、テストごとに、コードで作る(基本設計書の TST-023)。
@@ -13,6 +15,8 @@ export async function createProduct(
     salesStopped?: boolean;
     unitLabel?: string;
     createdAt?: Date;
+    // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
+    photoPaths?: string[];
   },
 ): Promise<string> {
   const published = options.status !== "draft";
@@ -22,7 +26,7 @@ export async function createProduct(
       insert into public.products (
         producer_id, status, name, description, price, stock, unit_label, tax_rate, max_quantity,
         fulfillment_method, shipping_fee_type, delivery_days, accepts_buyer_returns,
-        license_confirmed_at, published_at, sales_stopped, created_at
+        license_confirmed_at, published_at, sales_stopped, created_at, photo_paths
       )
       values (
         ${producerId},
@@ -41,7 +45,8 @@ export async function createProduct(
         ${published ? new Date() : null},
         ${published ? new Date() : null},
         ${options.salesStopped ?? options.status === "archived"},
-        ${options.createdAt ?? new Date()}
+        ${options.createdAt ?? new Date()},
+        ${options.photoPaths ?? (published ? [`${producerId}/${randomUUID()}.jpg`] : [])}
       )
       returning id
     `;

@@ -9,14 +9,17 @@ import {
   LABELING_MAX_LENGTH,
   NAME_MAX_LENGTH,
   ORDER_QUESTION_MAX_LENGTH,
+  PHOTOS_MAX_COUNT,
   PICKUP_PLACE_MAX_LENGTH,
   PREPARATION_DAYS_MAX,
   type Product,
   type ProductInput,
+  productPhotoUrl,
   REGIONAL_SIZES,
   UNIT_LABEL_MAX_LENGTH,
 } from "@/modules/product";
 
+import type { FormPhoto } from "./photo-field";
 import type { ProductFormLimits } from "./product-form";
 
 // 商品の登録と更新の画面(SCR-038)の、フォームに渡す値。範囲と長さは、モジュールから受け取る
@@ -34,6 +37,7 @@ export const productFormLimits: ProductFormLimits = {
   coolSizeMax: COOL_SIZE_MAX,
   preparationDaysMax: PREPARATION_DAYS_MAX,
   deliveryDaysMax: DELIVERY_DAYS_MAX,
+  photosMaxCount: PHOTOS_MAX_COUNT,
 };
 
 // 新しい商品の最初の値。説明には、見出しのひな形を入れる(FR-321)。1回の注文で買える数は、1にしておく。
@@ -61,6 +65,7 @@ export const newProductInput: ProductInput = {
   acceptsBuyerReturns: "",
   orderQuestion: "",
   orderAnswerRequired: "",
+  photoPaths: [],
 };
 
 // 保存した商品を、フォームの値(文字)に直す。
@@ -94,7 +99,16 @@ export function productToInput(product: Product): ProductInput {
           : "no",
     orderQuestion: product.orderQuestion ?? "",
     orderAnswerRequired: product.orderAnswerRequired ? "on" : "",
+    photoPaths: product.photoPaths,
   };
+}
+
+// 保存した商品の写真を、写真の欄に示す値に直す。
+export function productToPhotos(product: Product): FormPhoto[] {
+  return product.photoPaths.map((path) => ({
+    path,
+    url: productPhotoUrl(path),
+  }));
 }
 
 function numberText(value: number | null): string {

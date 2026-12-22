@@ -1,5 +1,6 @@
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { sendNotification } from "@/modules/notification";
+import { deleteUnusedProductPhotos } from "@/modules/product";
 import { checkProducerStripeAccounts } from "@/modules/producer";
 
 // 1日1回の定期実行の処理の入口(基本設計書の OPS-030)。だれの求めかを確かめ、モジュールを呼ぶだけにする(SYS-050)。
@@ -33,6 +34,20 @@ export async function GET(request: Request): Promise<Response> {
   } catch (error) {
     console.error(
       "1日1回の処理に失敗した: 生産者の Stripe のアカウントの突き合わせ",
+      error,
+    );
+    ok = false;
+  }
+
+  // どの商品にも使われていない写真を消す(OPS-043)。
+  try {
+    const result = await deleteUnusedProductPhotos();
+    if (result.failed > 0) {
+      ok = false;
+    }
+  } catch (error) {
+    console.error(
+      "1日1回の処理に失敗した: 使われていない商品の写真の削除",
       error,
     );
     ok = false;

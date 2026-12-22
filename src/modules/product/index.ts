@@ -1,10 +1,12 @@
 import "server-only";
 
+import { requireEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createUserClient } from "@/lib/supabase/user";
 import { getSignedInAccount } from "@/modules/account";
 
+import * as photos from "./photos";
 import * as products from "./products";
 import * as shippingRateTable from "./shipping-rate-table";
 
@@ -49,6 +51,7 @@ export {
   missingForPublish,
   NAME_MAX_LENGTH,
   ORDER_QUESTION_MAX_LENGTH,
+  PHOTOS_MAX_COUNT,
   OWN_PRODUCTS_PAGE_SIZE,
   PICKUP_PLACE_MAX_LENGTH,
   PREPARATION_DAYS_MAX,
@@ -107,6 +110,21 @@ export function publishProduct(
     productId,
     licenseConfirmed,
   );
+}
+
+// 商品の写真を1枚送るための URL を出す(FR-328、SYS-025)。その人のログインの状態で出すため、自分の写真だけを送れる。
+export function createProductPhotoUpload(owner: products.ProductOwner) {
+  return photos.createProductPhotoUpload({ createUserClient }, owner);
+}
+
+// 商品の写真の URL。だれでも見られる。
+export function productPhotoUrl(path: string): string {
+  return photos.productPhotoUrl(requireEnv("SUPABASE_URL"), path);
+}
+
+// どの商品にも使われていない写真を消す(OPS-043)。1日1回の処理が呼ぶ。
+export function deleteUnusedProductPhotos() {
+  return photos.deleteUnusedProductPhotos({ db: createAdminClient() });
 }
 
 // 販売を止める、または再開する(FR-033)。止めるときは、一言(FR-326)も書く。

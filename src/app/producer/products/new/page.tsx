@@ -42,6 +42,7 @@ async function NewProduct() {
       <div className="mt-8">
         <ProductForm
           initial={newProductInput}
+          initialPhotos={[]}
           initialTarget={null}
           published={false}
           applicationFeePercent={applicationFeePercent}

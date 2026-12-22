@@ -63,6 +63,7 @@ export async function saveProductAction(
       break;
     case "conflict":
     case "fulfillment_locked":
+    case "photo_missing":
     case "invalid":
       return {
         status: "save_failed",
@@ -147,6 +148,7 @@ function readInput(formData: FormData): ProductInput {
     acceptsBuyerReturns: text(formData.get("acceptsBuyerReturns")),
     orderQuestion: text(formData.get("orderQuestion")),
     orderAnswerRequired: text(formData.get("orderAnswerRequired")),
+    photoPaths: formData.getAll("photoPaths").map(text),
   };
 }
 

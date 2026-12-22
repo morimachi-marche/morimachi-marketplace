@@ -11,13 +11,22 @@ import type { NextConfig } from "next";
 // VERCEL は、Vercel がビルドのときに設定する値である(Vercel の公式ページ「System environment variables」)。
 const isDevelopment = process.env.NODE_ENV === "development";
 const isOnVercel = Boolean(process.env.VERCEL);
+
+// 商品の写真は、ブラウザーから Supabase のファイルの保存に直接送る(基本設計書の SYS-025)。送り先を、その Supabase だけに限る。
+// 値は、ビルドのときの SUPABASE_URL から読む(秘密の値ではない)。値のないビルドでは、写真を送れず、示せない。
+const supabaseUrl = process.env.SUPABASE_URL
+  ? new URL(process.env.SUPABASE_URL)
+  : null;
+const isLocalSupabase =
+  supabaseUrl !== null &&
+  ["127.0.0.1", "localhost"].includes(supabaseUrl.hostname);
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""} https://connect-js.stripe.com https://js.stripe.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data: https://*.stripe.com",
   "font-src 'self'",
-  "connect-src 'self' https://api.stripe.com",
+  `connect-src 'self' https://api.stripe.com${supabaseUrl ? ` ${supabaseUrl.origin}/storage/v1/object/upload/sign/` : ""}`,
   "frame-src https://connect-js.stripe.com https://js.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -37,6 +46,14 @@ const nextConfig: NextConfig = {
   // (基本設計書の OPS-001)。Next.js の公式の文書のとおり、2つを一緒に設定する
   cacheComponents: true,
   partialPrefetching: true,
+  // 商品の写真は、画面の幅に合う大きさと、軽い形式に変えて出す。変換する元は、商品の写真の置き場所に限る(基本設計書の OPS-002)。
+  images: {
+    remotePatterns: supabaseUrl
+      ? [new URL("/storage/v1/object/public/product-photos/**", supabaseUrl)]
+      : [],
+    // 変換する元が手元の番地のときは、Next.js が既定で断る。ローカルの Supabase を使うビルドだけで許す。
+    dangerouslyAllowLocalIP: isLocalSupabase,
+  },
   turbopack: {
     rules: {
       "*.css": {

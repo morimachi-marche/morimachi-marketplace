@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、販売を止めた商品に一言を添えられること(FR-326)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(157);
+select plan(191);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -23,7 +23,7 @@ select ok(
   '商品の書き込みの関数は、authenticated だけが呼べる'
 )
 from unnest(array[
-  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text)',
+  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text, text[])',
   'public.product_publish(uuid, boolean)',
   'public.product_set_sales_stopped(uuid, boolean, text)',
   'public.product_set_sales_stop_note(uuid, text)',
@@ -102,6 +102,15 @@ insert into public.login_sessions (session_id, auth_user_id, second_factor_verif
   ('10000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', now(), now());
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000003';
 
+-- 写真のファイル(Issue #413)。森びと P1 と P2 の、1番から9番までを、送ったばかりの写真として置く。
+create function pg_temp.photo(p_producer integer, p_number integer) returns text language sql immutable as $$
+  select '30000000-0000-0000-0000-00000000000' || p_producer || '/40000000-0000-0000-0000-00000000000' || p_number || '.jpg';
+$$;
+grant execute on function pg_temp.photo(integer, integer) to authenticated;
+insert into storage.objects (bucket_id, name)
+select 'product-photos', pg_temp.photo(producer, number)
+from generate_series(1, 2) producer, generate_series(1, 9) number;
+
 -- 保存の関数を、項目の名前で呼ぶための道具。p に入っていない項目は空(真偽の値は false)で渡す。
 -- 版の番号を渡さないときは、今の版の番号を渡す(画面を開いた直後に保存したときと同じ)。
 create function pg_temp.save(p_id uuid, p jsonb, p_version integer default null)
@@ -123,7 +132,13 @@ as $$
     p_same_day_order_deadline => (p ->> 'same_day_order_deadline')::time, p_pickup_place => p ->> 'pickup_place',
     p_cancellation_fee_percent => (p ->> 'cancellation_fee_percent')::smallint,
     p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question',
-    p_unit_label => coalesce(p ->> 'unit_label', '個')
+    p_unit_label => coalesce(p ->> 'unit_label', '個'),
+    -- 写真は、番号の並び(photos)で渡し、今の森びとの写真の場所に直す。場所をそのまま渡すときは photo_paths を使う。
+    p_photo_paths => array(select jsonb_array_elements_text(p -> 'photo_paths')) || array(
+      select private.producer_current_producer_id() || '/40000000-0000-0000-0000-00000000000' || number || '.jpg'
+      from jsonb_array_elements_text(p -> 'photos') with ordinality as photo (number, position)
+      order by position
+    )
   );
 $$;
 grant execute on function pg_temp.save(uuid, jsonb, integer) to anon, authenticated;
@@ -132,14 +147,14 @@ grant execute on function pg_temp.save(uuid, jsonb, integer) to anon, authentica
 create function pg_temp.shipping() returns jsonb language sql as $$
   select '{"name": "りんご 5kg", "description": "朝どりのりんごです。", "price": 3000, "stock": 10,
            "tax_rate": "reduced", "max_quantity": 2, "fulfillment_method": "shipping", "shipping_fee_type": "flat",
-           "flat_shipping_fee": 800, "delivery_days": 3, "accepts_buyer_returns": false}'::jsonb;
+           "flat_shipping_fee": 800, "delivery_days": 3, "accepts_buyer_returns": false, "photos": [1, 2]}'::jsonb;
 $$;
 create function pg_temp.pickup() returns jsonb language sql as $$
   select '{"name": "おにぎりの詰め合わせ", "description": "注文を受けてから握ります。", "price": 300, "stock": 20,
            "tax_rate": "reduced", "max_quantity": 10, "fulfillment_method": "pickup", "accepts_delivery_date": true,
            "preparation_days": 0, "same_day_order_deadline": "15:00", "pickup_place": "森町森1-1 おにぎり屋",
            "cancellation_fee_percent": 20, "accepts_buyer_returns": false,
-           "order_question": "種類と数を書いてください", "order_answer_required": true}'::jsonb;
+           "order_question": "種類と数を書いてください", "order_answer_required": true, "photos": [3]}'::jsonb;
 $$;
 grant execute on function pg_temp.shipping() to authenticated;
 grant execute on function pg_temp.pickup() to authenticated;
@@ -150,7 +165,8 @@ create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') return
     producer_id, status, name, description, price, stock, tax_rate, max_quantity, fulfillment_method,
     shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days,
     accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent,
-    accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at
+    accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at,
+    photo_paths
   )
   values (
     '30000000-0000-0000-0000-000000000002', p_status, p ->> 'name', p ->> 'description', (p ->> 'price')::integer,
@@ -161,7 +177,8 @@ create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') return
     (p ->> 'preparation_days')::smallint, (p ->> 'same_day_order_deadline')::time, p ->> 'pickup_place',
     (p ->> 'cancellation_fee_percent')::smallint, (p ->> 'accepts_buyer_returns')::boolean, p ->> 'order_question',
     coalesce((p ->> 'order_answer_required')::boolean, false), coalesce((p ->> 'sales_stopped')::boolean, false),
-    case when p_status <> 'draft' then now() end, case when p_status <> 'draft' then now() end
+    case when p_status <> 'draft' then now() end, case when p_status <> 'draft' then now() end,
+    array(select pg_temp.photo(2, number::integer) from jsonb_array_elements_text(p -> 'photos') number)
   );
 $$;
 
@@ -630,6 +647,158 @@ select row_eq(
   row('archived'::text, 1),
   '森びとの保管と削除の操作は、ほかの森びとの商品を変えない'
 );
+
+-- 商品の写真(Issue #413。FR-328〜FR-331)。
+-- 送れる場所は、自分の id の下の、決まった形の名前だけである(SYS-025)。
+reset role;
+select row_eq(
+  $$select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'product-photos'$$,
+  row(true, 10485760::bigint, array['image/jpeg']),
+  '写真の置き場所は公開で、10MB までの JPEG だけを受け取る'
+);
+insert into storage.buckets (id, name) values ('other', 'other');
+-- 送ってからの時間が違う写真: a(22時間)、b(25時間)は P1、c(1000日)は P2。
+insert into storage.objects (bucket_id, name, created_at) values
+  ('product-photos', '30000000-0000-0000-0000-000000000001/50000000-0000-0000-0000-00000000000a.jpg', now() - interval '22 hours'),
+  ('product-photos', '30000000-0000-0000-0000-000000000001/50000000-0000-0000-0000-00000000000b.jpg', now() - interval '25 hours'),
+  ('product-photos', '30000000-0000-0000-0000-000000000002/50000000-0000-0000-0000-00000000000c.jpg', now() - interval '1000 days'),
+  ('other', '30000000-0000-0000-0000-000000000001/50000000-0000-0000-0000-00000000000d.jpg', now() - interval '27 hours'),
+  ('other', '30000000-0000-0000-0000-000000000001/50000000-0000-0000-0000-00000000000e.jpg', now());
+create function pg_temp.old(p_producer integer, p_letter text) returns text language sql immutable as $$
+  select '30000000-0000-0000-0000-00000000000' || p_producer || '/50000000-0000-0000-0000-00000000000' || p_letter || '.jpg';
+$$;
+grant execute on function pg_temp.old(integer, text) to authenticated;
+
+set local role anon;
+set local request.jwt.claims = '{"role": "anon"}';
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('product-photos', '30000000-0000-0000-0000-000000000001/60000000-0000-0000-0000-000000000001.jpg')$$,
+  '42501', null, 'ログインしていない人は、写真を置けない');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", "session_id": "10000000-0000-0000-0000-0000000000d1", "role": "authenticated", "aal": "aal1"}';
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('product-photos', '30000000-0000-0000-0000-000000000001/60000000-0000-0000-0000-000000000001.jpg')$$,
+  '42501', null, '森びとでない会員は、写真を置けない');
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000031", "session_id": "10000000-0000-0000-0000-000000000031", "role": "authenticated", "aal": "aal2"}';
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('product-photos', '30000000-0000-0000-0000-000000000003/60000000-0000-0000-0000-000000000001.jpg')$$,
+  '42501', null, '役割が外れた森びとは、写真を置けない');
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
+select lives_ok(
+  $$insert into storage.objects (bucket_id, name) values ('product-photos', '30000000-0000-0000-0000-000000000001/60000000-0000-0000-0000-000000000001.jpg')$$,
+  '森びとは、自分の id の下に写真を置ける');
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('product-photos', '30000000-0000-0000-0000-000000000002/60000000-0000-0000-0000-000000000001.jpg')$$,
+  '42501', null, 'ほかの森びとの id の下には、写真を置けない');
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('product-photos', '30000000-0000-0000-0000-000000000001/photo.html')$$,
+  '42501', null, '決まった形でない名前では、写真を置けない');
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('other', '30000000-0000-0000-0000-000000000001/60000000-0000-0000-0000-000000000002.jpg')$$,
+  '42501', null, 'ほかの置き場所には、写真を置けない');
+
+-- 保存。並び順のまま持つ。
+insert into ids select 'photo', (pg_temp.save(null, '{"photos": [3, 1, 2]}')).product_id;
+select is(
+  (select photo_paths from public.products where id = (select id from ids where name = 'photo')),
+  array[pg_temp.photo(1, 3), pg_temp.photo(1, 1), pg_temp.photo(1, 2)],
+  '下書きに、写真を選んだ順のまま保存できる');
+select is((pg_temp.save((select id from ids where name = 'photo'), '{"photos": [2, 3]}')).status, 'saved',
+  '写真を外し、並べ替えて保存できる');
+select is(
+  (select photo_paths from public.products where id = (select id from ids where name = 'photo')),
+  array[pg_temp.photo(1, 2), pg_temp.photo(1, 3)],
+  '外した写真はなくなり、並べ替えた順になる');
+select is((pg_temp.save(null, '{"photos": [1, 2, 3, 4, 5, 6, 7, 8]}')).status, 'saved', '写真は、8枚まで保存できる');
+select is((pg_temp.save(null, '{"photos": [1, 2, 3, 4, 5, 6, 7, 8, 9]}')).status, 'invalid', '写真は、9枚では保存できない');
+select is((pg_temp.save(null, '{"photos": [1, 1]}')).status, 'invalid', '同じ写真を2枚は保存できない');
+select is(
+  (pg_temp.save(null, jsonb_build_object('photo_paths', jsonb_build_array(pg_temp.photo(2, 1))))).status,
+  'invalid', 'ほかの森びとが送った写真は、自分の商品に保存できない');
+select is(
+  (public.product_save(p_no_hokkaido_okinawa => false, p_accepts_delivery_date => false, p_order_answer_required => false,
+    p_photo_paths => array[null, pg_temp.photo(1, 1)])).status,
+  'photo_missing', '写真の場所に、空の値を入れられない');
+select is(
+  (public.product_save(p_no_hokkaido_okinawa => false, p_accepts_delivery_date => false, p_order_answer_required => false,
+    p_photo_paths => null)).status,
+  'invalid', '写真の場所の並びを空(null)で渡すと、保存しない');
+select is(
+  (pg_temp.save(null, '{"photo_paths": ["30000000-0000-0000-0000-000000000001/70000000-0000-0000-0000-000000000001.jpg"]}')).status,
+  'photo_missing', 'ファイルの保存にない写真は、保存できない');
+select is(
+  (pg_temp.save((select id from ids where name = 'photo'),
+    '{"photo_paths": ["30000000-0000-0000-0000-000000000001/70000000-0000-0000-0000-000000000001.jpg"]}')).status,
+  'photo_missing', 'すでにある商品にも、ファイルの保存にない写真は足せない');
+select is(
+  (pg_temp.save(null, jsonb_build_object('photo_paths', jsonb_build_array(pg_temp.old(1, 'e'))))).status,
+  'photo_missing', 'ほかの置き場所のファイルは、商品の写真にできない');
+select is(
+  (pg_temp.save(null, jsonb_build_object('photo_paths', jsonb_build_array(pg_temp.old(1, 'a'))))).status,
+  'saved', '送ってから23時間までの写真は、保存できる');
+select is(
+  (pg_temp.save(null, jsonb_build_object('photo_paths', jsonb_build_array(pg_temp.old(1, 'b'))))).status,
+  'photo_missing', '送ってから23時間を過ぎた写真は、新しく足せない(消される直前の写真を使わせない)');
+
+-- 公開。写真が1枚もない商品は公開できず、公開した商品の写真を0枚にできない(FR-036)。
+-- 上のテストで、だれも公開できない形に変えた関数を、公開できる形に戻す。
+reset role;
+create or replace function private.product_producer_can_publish(p_producer_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$ select true; $$;
+set local role authenticated;
+insert into ids select 'no-photo', (pg_temp.save(null, pg_temp.shipping() - 'photos')).product_id;
+select is(public.product_publish((select id from ids where name = 'no-photo'), true), 'incomplete',
+  '写真が1枚もない商品は、公開できない');
+select is((pg_temp.save((select id from ids where name = 'no-photo'), pg_temp.shipping())).status, 'saved',
+  '写真を足して、保存できる');
+select is(public.product_publish((select id from ids where name = 'no-photo'), true), 'published',
+  '写真を足すと、公開できる');
+select is((pg_temp.save((select id from ids where name = 'no-photo'), pg_temp.shipping() - 'photos')).status, 'invalid',
+  '公開した商品の写真を、0枚にする保存はできない');
+
+-- コピー(FR-313)。写真も引き継ぎ、片方で外しても、もう片方には残る。
+insert into ids select 'photo-copy', (public.product_copy((select id from ids where name = 'no-photo'))).product_id;
+select is(
+  (select photo_paths from public.products where id = (select id from ids where name = 'photo-copy')),
+  array[pg_temp.photo(1, 1), pg_temp.photo(1, 2)],
+  'コピーした下書きは、写真を同じ順で引き継ぐ');
+select is((pg_temp.save((select id from ids where name = 'photo-copy'), '{}')).status, 'saved',
+  'コピーした下書きの写真を、すべて外せる');
+select is(
+  (select photo_paths from public.products where id = (select id from ids where name = 'no-photo')),
+  array[pg_temp.photo(1, 1), pg_temp.photo(1, 2)],
+  'コピーで写真を外しても、もとの商品の写真は残る');
+
+-- すでに持っている写真は、送ってから時間がたっていても、そのまま保存できる。
+reset role;
+update public.products set photo_paths = array[pg_temp.old(1, 'b')] where id = (select id from ids where name = 'photo');
+set local role authenticated;
+select is(
+  (pg_temp.save((select id from ids where name = 'photo'),
+    jsonb_build_object('photo_paths', jsonb_build_array(pg_temp.old(1, 'b')), 'name', 'みかん'))).status,
+  'saved', 'すでに持っている写真は、送ってから時間がたっていても、そのまま保存できる');
+select throws_ok($$select * from public.product_list_unused_photos(10)$$, '42501', null,
+  '使われていない写真の一覧は、森びとは呼べない');
+
+-- 使われていない写真(OPS-043)。使われている b と、1日を過ぎていない a と、ほかの置き場所の d は返さない。
+reset role;
+set local role service_role;
+select results_eq(
+  $$select path from public.product_list_unused_photos(1000) path where path like '30000000-0000-0000-0000-00000000000%'$$,
+  $$values ('30000000-0000-0000-0000-000000000002/50000000-0000-0000-0000-00000000000c.jpg')$$,
+  'どの商品にも使われておらず、置いてから1日を過ぎた写真だけを返す');
+reset role;
+update public.products set photo_paths = '{}' where id = (select id from ids where name = 'photo');
+set local role service_role;
+select results_eq(
+  $$select * from public.product_list_unused_photos(1)$$,
+  $$values ('30000000-0000-0000-0000-000000000002/50000000-0000-0000-0000-00000000000c.jpg')$$,
+  '件数を限ると、古いものから返す');
+select is(
+  (select count(*)::integer from public.product_list_unused_photos(1000) path where path like '30000000-0000-0000-0000-00000000000%'), 2,
+  '商品から外した写真は、使われていない写真になる');
+reset role;
 
 select * from finish();
 rollback;

@@ -1,6 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { PRODUCT_PHOTO_BUCKET } from "@/modules/product/photo-limits";
 
 import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import { createPhotoWithLocation, readJpegSize } from "../support/photo";
 import {
   createProducer,
   setProducerLegalNotice,
@@ -21,7 +24,7 @@ function visibleMain(page: Page) {
   return page.getByRole("main");
 }
 
-test("生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322)", async ({
+test("生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
@@ -103,8 +106,11 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await publish.click();
   await expect(
     form.getByText(
-      "公開するには、入力していない項目が6つあります。赤い文字の欄を入れてください。",
+      "公開するには、入力していない項目が7つあります。赤い文字の欄を入れてください。",
     ),
+  ).toBeVisible();
+  await expect(
+    form.getByText("公開するには、写真を1枚以上入れてください。"),
   ).toBeVisible();
   // 商品の名前、価格、在庫の数
   await expect(form.getByText("公開するには、入力してください。")).toHaveCount(
@@ -112,6 +118,63 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   );
   // 消費税の税率、受け渡しの方法、お客さんの都合の返品
   await expect(form.getByText("公開するには、選んでください。")).toHaveCount(3);
+
+  // 写真を選ぶと、その場で送る(FR-328、SYS-025)。読めないファイルは加えず、理由を示す。
+  const landscape = await createPhotoWithLocation(page, {
+    width: 3000,
+    height: 1500,
+    color: "#d9a520",
+  });
+  const small = await createPhotoWithLocation(page, {
+    width: 400,
+    height: 300,
+    color: "#3f7a1d",
+  });
+  expect(landscape.includes("Exif")).toBe(true);
+  await form.locator("#product-photos").setInputFiles([
+    { name: "1.jpg", mimeType: "image/jpeg", buffer: landscape },
+    { name: "2.jpg", mimeType: "image/jpeg", buffer: small },
+    { name: "memo.txt", mimeType: "text/plain", buffer: Buffer.from("memo") },
+  ]);
+  await expect(
+    form.getByText(
+      "「memo.txt」は、写真として読み込めません。JPEG か PNG の写真を選んでください。",
+    ),
+  ).toBeVisible();
+  await expect(form.getByRole("img", { name: /枚目の写真$/ })).toHaveCount(2);
+
+  // 置いた写真に、撮影した場所の情報は入っていない。向きは直し、長い辺は 2048px までに縮める(FR-330)。
+  const paths = await photoPaths(form);
+  const stored = await createTestSupabase()
+    .storage.from(PRODUCT_PHOTO_BUCKET)
+    .download(paths[0]);
+  expect(stored.error).toBeNull();
+  const jpeg = Buffer.from(await stored.data!.arrayBuffer());
+  expect(jpeg.includes("Exif")).toBe(false);
+  expect(readJpegSize(jpeg)).toEqual({ width: 1024, height: 2048 });
+
+  // 写真を押したまま動かすと、順番が変わる。
+  const from = (await form
+    .getByRole("img", { name: "2枚目の写真" })
+    .boundingBox())!;
+  const to = (await form
+    .getByRole("img", { name: "1枚目の写真" })
+    .boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  await expect.poll(() => photoPaths(form)).toEqual([paths[1], paths[0]]);
+
+  // 動かす操作をしなくても、写真を選んで「後ろへ」「前へ」で、順番を変えられる。
+  await form.getByRole("button", { name: "1枚目の写真", exact: true }).click();
+  await form.getByRole("button", { name: "後ろへ" }).click();
+  expect(await photoPaths(form)).toEqual([paths[0], paths[1]]);
+  await expect(form.getByText("2枚目の写真を選んでいます")).toBeVisible();
+  await form.getByRole("button", { name: "前へ" }).click();
+  expect(await photoPaths(form)).toEqual([paths[1], paths[0]]);
 
   // 価格を入れると、その場で、手数料と受け取る額を示す(FR-320)。
   await form
@@ -176,6 +239,15 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
     "朝どりの とうもろこし",
   );
   await expect(edit.getByRole("textbox", { name: "数え方" })).toHaveValue("本");
+  // 保存した写真を、並べた順のまま示す。画像は、Next.js の画像の変換を通して出す(OPS-002)。
+  expect(await photoPaths(edit)).toEqual([paths[1], paths[0]]);
+  await expect
+    .poll(() =>
+      edit
+        .getByRole("img", { name: "1枚目の写真" })
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
   await edit.getByRole("textbox", { name: "商品の名前" }).fill("");
   await edit.getByRole("button", { name: "変更を保存する" }).click();
   await expect(
@@ -183,6 +255,21 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
       "公開中の商品は、必須の項目を空にできません。入力していない項目が1つあります。",
     ),
   ).toBeVisible();
+
+  // 公開した商品の写真は、0枚にできない(FR-036)。
+  await edit
+    .getByRole("textbox", { name: "商品の名前" })
+    .fill("朝どりの とうもろこし");
+  await edit.getByRole("button", { name: "1枚目の写真を削除する" }).click();
+  await edit.getByRole("button", { name: "1枚目の写真を削除する" }).click();
+  await edit.getByRole("button", { name: "変更を保存する" }).click();
+  await expect(
+    edit.getByText("公開するには、写真を1枚以上入れてください。"),
+  ).toBeVisible();
+  await edit
+    .locator("#product-photos")
+    .setInputFiles({ name: "3.jpg", mimeType: "image/jpeg", buffer: small });
+  await expect(edit.getByRole("img", { name: "1枚目の写真" })).toBeVisible();
 
   // 必須の項目を入れれば、保存できる。
   await edit
@@ -193,4 +280,27 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(
     visibleMain(page).getByRole("textbox", { name: "商品の名前" }),
   ).toHaveValue("朝どりの とうもろこし 3本");
+
+  // 商品の一覧のカードに、1枚目の写真を示す。コピーした下書きは、写真を引き継ぐ(FR-313)。
+  const saved = await photoPaths(visibleMain(page));
+  expect(saved).toHaveLength(1);
+  await page.goto("/producer/products");
+  await expect(
+    visibleMain(page)
+      .getByRole("listitem")
+      .filter({ hasText: "朝どりの とうもろこし 3本" })
+      .locator("img"),
+  ).toHaveAttribute("src", new RegExp(encodeURIComponent(saved[0])));
+  await visibleMain(page).getByRole("button", { name: "コピーする" }).click();
+  await expect(page).toHaveURL(/\?result=copied$/);
+  expect(await photoPaths(visibleMain(page))).toEqual(saved);
 });
+
+// フォームに入っている写真の場所を、並び順のまま返す。
+function photoPaths(form: Locator): Promise<string[]> {
+  return form
+    .locator('input[name="photoPaths"]')
+    .evaluateAll((inputs) =>
+      inputs.map((input) => (input as HTMLInputElement).value),
+    );
+}
