@@ -129,7 +129,11 @@ test("スタッフは、生産者の詳細を見られるが、率を変える�
     publicProfile
       .getByRole("definition")
       .filter({ hasText: "まだ入れていない" }),
-  ).toHaveCount(7);
+  ).toHaveCount(8);
+  // 公開の条件がそろっていない森びとのページは、準備中と示す(FR-294)。
+  await expect(
+    publicProfile.getByRole("definition").filter({ hasText: "準備中" }),
+  ).toHaveCount(1);
 
   // 役割が外れた生産者も、詳細と、役割が外れた時点の表記を見られる(FR-196、TRN-041)。
   await page.goto(`/admin/producers/${removed.producerId}`);
