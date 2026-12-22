@@ -302,7 +302,8 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   ).toHaveAttribute("src", new RegExp(encodeURIComponent(saved[0])));
   await visibleMain(page).getByRole("button", { name: "コピーする" }).click();
   await expect(page).toHaveURL(/\?result=copied$/);
-  expect(await photoPaths(visibleMain(page))).toEqual(saved);
+  // URL が変わった直後は、まだフォームが出ていないことがあるため、写真が出るまで待つ。
+  await expect.poll(() => photoPaths(visibleMain(page))).toEqual(saved);
 });
 
 // フォームに入っている写真の場所を、並び順のまま返す。
