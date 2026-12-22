@@ -8,12 +8,11 @@ import {
   PREFECTURES,
 } from "@/lib/japanese-address";
 import type { Database } from "@/lib/supabase/database.types";
-import { normalizeNewlines } from "@/lib/newlines";
 import { characterLength } from "@/lib/text-length";
 import type { ProducerIdentity, StripeGateway } from "@/modules/stripe";
 
-// 生産者の公開の情報(Issue #326)。生産者のページの情報(FR-014)、特定商取引法に基づく表記(FR-012)、発送元の都道府県(FR-028)、
-// ヤマト運輸との掛売り契約の有無(FR-286。Issue #342)。
+// 生産者の公開の情報(Issue #326)。表示名(FR-014)、特定商取引法に基づく表記(FR-012)、発送元の都道府県(FR-028)、
+// ヤマト運輸との掛売り契約の有無(FR-286。Issue #342)。ページの中身(紹介文、画像、店の情報など)は page.ts にある。
 // 生産者の表(ENT-005)とは別の、公開する項目だけを持つ表(producer_profiles)に置く(議事録_2026_1209)。
 // 読み書きは、その人のログインの状態で行う(AUTH-040)。データベースの行ごとの決まりは、役割が外れていない生産者の行を、だれにでも通し、
 // 管理者には、役割が外れた生産者の行も通す(FR-163、FR-196)。書き込みの関数は、今のログインの状態が、役割が外れていない生産者の
@@ -28,7 +27,6 @@ export type ProducerProfileDeps = {
 
 // 長さの上限。データベースの決まり(producer_profiles の check)と同じにする。
 export const DISPLAY_NAME_MAX_LENGTH = 50;
-export const INTRODUCTION_MAX_LENGTH = 2000;
 export const SELLER_NAME_MAX_LENGTH = 100;
 export const REPRESENTATIVE_NAME_MAX_LENGTH = 50;
 // 住所の長さの上限は、送り先の住所(ENT-002)と同じにする。
@@ -57,7 +55,6 @@ export type LegalNotice = {
 export type ProducerProfile = {
   producerId: string;
   displayName: string | null;
-  introduction: string | null;
   legalNotice: LegalNotice | null;
   // JIS X 0401 の都道府県の番号。まだ入れていない生産者は null。
   shippingPrefectureCode: number | null;
@@ -86,7 +83,7 @@ export async function getPublicProducerProfile(
   deps: PublicProducerProfileDeps,
   producerId: string,
 ): Promise<ProducerProfile | null> {
-  if (!UUID_PATTERN.test(producerId)) {
+  if (!isProducerId(producerId)) {
     return null;
   }
   return readProducerProfile(deps.createPublicClient(), producerId);
@@ -95,6 +92,11 @@ export async function getPublicProducerProfile(
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// 生産者の id の形かを返す。
+export function isProducerId(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
 async function readProducerProfile(
   db: Db,
   producerId: string,
@@ -102,7 +104,7 @@ async function readProducerProfile(
   const { data, error } = await db
     .from("producer_profiles")
     .select(
-      "producer_id, display_name, introduction, seller_type, seller_name, representative_name, postal_code, prefecture_code, address_line, building, phone, shipping_prefecture_code, yamato_credit_contract",
+      "producer_id, display_name, seller_type, seller_name, representative_name, postal_code, prefecture_code, address_line, building, phone, shipping_prefecture_code, yamato_credit_contract",
     )
     .eq("producer_id", producerId)
     .maybeSingle();
@@ -115,7 +117,6 @@ async function readProducerProfile(
   return {
     producerId: data.producer_id,
     displayName: data.display_name,
-    introduction: data.introduction,
     legalNotice: toLegalNotice(data),
     shippingPrefectureCode: data.shipping_prefecture_code,
     yamatoCreditContract: data.yamato_credit_contract,
@@ -348,43 +349,6 @@ export async function readLegalNoticeDefaults(
   }
 }
 
-export type PageInput = { displayName: string; introduction: string };
-export type PageField = keyof PageInput;
-export type PageValue = {
-  displayName: string | null;
-  introduction: string | null;
-};
-
-// 生産者のページの情報の入力を確かめる(FR-014)。どちらも、入れなくてよい(空にすると、空で保存する)。
-export function validatePage(
-  input: PageInput,
-): Validation<PageField, PageValue> {
-  const errors: Partial<Record<PageField, ProfileInputError>> = {};
-  const displayName = input.displayName.trim();
-  if (characterLength(displayName) > DISPLAY_NAME_MAX_LENGTH) {
-    errors.displayName = "too_long";
-  }
-  // 紹介文は、改行を残す。前後の空白と改行だけを外す(データベースの決まりの btrim は、空白だけを外すため、改行も外して合わせる)。
-  // 改行は LF にそろえ、画面の文字数と同じく、1文字と数える。
-  const introduction = normalizeNewlines(input.introduction).replace(
-    /^\s+|\s+$/g,
-    "",
-  );
-  if (characterLength(introduction) > INTRODUCTION_MAX_LENGTH) {
-    errors.introduction = "too_long";
-  }
-  if (Object.keys(errors).length > 0) {
-    return { ok: false, errors };
-  }
-  return {
-    ok: true,
-    value: {
-      displayName: displayName === "" ? null : displayName,
-      introduction: introduction === "" ? null : introduction,
-    },
-  };
-}
-
 export type ShippingOriginInput = { prefectureCode: string };
 export type ShippingOriginField = keyof ShippingOriginInput;
 
@@ -453,28 +417,6 @@ export async function saveLegalNotice(
         ? {}
         : { p_representative_name: value.representativeName }),
       ...(value.building === null ? {} : { p_building: value.building }),
-    });
-  if (error) {
-    throw error;
-  }
-  return toSaveResult(data);
-}
-
-// 生産者のページの情報を保存する(FR-014)。空の項目は渡さず、データベースで空にする。
-export async function savePage(
-  deps: ProducerProfileDeps,
-  accessToken: string,
-  value: PageValue,
-): Promise<SaveProfileResult> {
-  const { data, error } = await deps
-    .createUserClient(accessToken)
-    .rpc("producer_save_page", {
-      ...(value.displayName === null
-        ? {}
-        : { p_display_name: value.displayName }),
-      ...(value.introduction === null
-        ? {}
-        : { p_introduction: value.introduction }),
     });
   if (error) {
     throw error;

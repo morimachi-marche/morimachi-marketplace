@@ -20,9 +20,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import { FieldError, RequiredBadge } from "@/components/field";
-
-import type { PhotoUploadResult } from "./photo-actions";
-import { PhotoFileError, sendPhoto, toPhotoJpeg } from "./photo-file";
+import {
+  PHOTO_SIGNED_OUT_MESSAGE,
+  photoProblemMessage,
+  type PhotoUploadResult,
+  sendPhoto,
+  toPhotoJpeg,
+} from "@/lib/photo-file";
 
 // 商品の写真の欄(SCR-038。FR-328、FR-330)。選んだ写真を、その場で1枚ずつ送り、送り終えた写真の場所をフォームに入れる。
 // 商品に付くのは、フォームを保存したときである。保存しなかった写真は、1日を過ぎると消える(OPS-043)。
@@ -93,9 +97,7 @@ export function PhotoField({
         const jpeg = await toPhotoJpeg(file);
         const upload = await createUpload();
         if (upload.status === "signed_out") {
-          found.push(
-            "ログインの期限が切れています。別のタブでログインしてから、写真を選び直してください。",
-          );
+          found.push(PHOTO_SIGNED_OUT_MESSAGE);
           break;
         }
         await sendPhoto(upload.uploadUrl, jpeg);
@@ -103,7 +105,7 @@ export function PhotoField({
         localUrls.current.push(url);
         onChange((current) => [...current, { path: upload.path, url }]);
       } catch (cause) {
-        found.push(problemMessage(file.name, cause));
+        found.push(photoProblemMessage(file.name, cause));
       }
     }
     setProblems(found);
@@ -150,7 +152,7 @@ export function PhotoField({
         <p id={`${ID}-hint`} className="text-note text-text-muted">
           {maxCount}
           枚まで。3枚以上あると、よく見てもらえます。1枚目が、一覧に出る写真になります。1枚
-          10MB まで。撮影した場所の情報は、送る前に取り除きます。
+          10MB まで。
         </p>
       </div>
 
@@ -351,15 +353,6 @@ function PhotoTile({
       </button>
     </li>
   );
-}
-
-function problemMessage(name: string, cause: unknown): string {
-  if (cause instanceof PhotoFileError) {
-    return cause.reason === "too_large"
-      ? `「${name}」は、10MB を超えています。小さい写真を選んでください。`
-      : `「${name}」は、写真として読み込めません。JPEG か PNG の写真を選んでください。`;
-  }
-  return `「${name}」を送れませんでした。電波のよい場所で、もう一度選んでください。`;
 }
 
 function CameraIcon() {

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { PHOTO_MAX_BYTES } from "@/lib/photo-limits";
+
 import { createProducer } from "../../../tests/support/producer-fixtures";
 import { createProduct } from "../../../tests/support/product-fixtures";
 import {
@@ -10,7 +12,7 @@ import {
   openTestDatabase,
   resetDatabase,
 } from "../../../tests/support/supabase";
-import { PHOTO_MAX_BYTES, PRODUCT_PHOTO_BUCKET } from "./photo-limits";
+import { PRODUCT_PHOTO_BUCKET } from "./photo-limits";
 import { deleteUnusedProductPhotos } from "./photos";
 
 // 商品の写真のファイル(Issue #413)を、ローカルの Supabase のファイルの保存で確かめる。

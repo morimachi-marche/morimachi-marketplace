@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // 入口は、入力を確かめ、モジュールを呼ぶだけである(SYS-050)。入力の確かめは、モジュールの単体テスト
-// (src/modules/producer/profile.test.ts)で、書き込みの関数がログインの状態と役割を確かめることは、pgTAP のテスト
+// (src/modules/producer/profile.test.ts、page.test.ts)で、書き込みの関数がログインの状態と役割を確かめることは、pgTAP のテスト
 // (supabase/tests/database/producer_profiles.test.sql)で確かめる。ここでは、モジュールと Next.js を置き換え、
 // 生産者の情報の画面(SCR-039)の入口の決まり(ログインしていないとき、入力の誤り、保存の結果ごとの行き先)を確かめる。
 
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   saveProducerLegalNotice: vi.fn(),
   saveProducerPage: vi.fn(),
   saveProducerShippingOrigin: vi.fn(),
+  saveProducerShop: vi.fn(),
   saveProducerYamatoCreditContract: vi.fn(),
 }));
 
@@ -26,14 +27,19 @@ vi.mock("@/modules/producer", async () => {
   const profile = await vi.importActual<
     typeof import("@/modules/producer/profile")
   >("@/modules/producer/profile");
+  const page = await vi.importActual<typeof import("@/modules/producer/page")>(
+    "@/modules/producer/page",
+  );
   return {
     validateLegalNotice: profile.validateLegalNotice,
-    validatePage: profile.validatePage,
+    validatePage: page.validatePage,
+    validateShop: page.validateShop,
     validateShippingOrigin: profile.validateShippingOrigin,
     validateYamatoCreditContract: profile.validateYamatoCreditContract,
     saveProducerLegalNotice: mocks.saveProducerLegalNotice,
     saveProducerPage: mocks.saveProducerPage,
     saveProducerShippingOrigin: mocks.saveProducerShippingOrigin,
+    saveProducerShop: mocks.saveProducerShop,
     saveProducerYamatoCreditContract: mocks.saveProducerYamatoCreditContract,
   };
 });
@@ -42,6 +48,7 @@ import {
   saveLegalNoticeAction,
   savePageAction,
   saveShippingOriginAction,
+  saveShopAction,
   saveYamatoCreditContractAction,
 } from "./actions";
 
@@ -126,28 +133,88 @@ describe("saveLegalNoticeAction", () => {
 });
 
 describe("savePageAction", () => {
+  const input = {
+    displayName: "見本農園",
+    offerings: "野菜",
+    introduction: "",
+    coverPhotoPath: "p/cover.jpg",
+    profilePhotoPath: "p/profile.jpg",
+  };
+
   it("確かめた値を保存し、結果を示すページへ移る", async () => {
     mocks.saveProducerPage.mockResolvedValue("saved");
-    await expect(
-      savePageAction(
-        idle,
-        form({ displayName: " 見本農園 ", introduction: "" }),
-      ),
-    ).rejects.toThrow("redirect:/producer/profile?result=page_saved");
+    await expect(savePageAction(idle, form(input))).rejects.toThrow(
+      "redirect:/producer/profile?result=page_saved",
+    );
     expect(mocks.saveProducerPage).toHaveBeenCalledWith("access-1", {
-      displayName: "見本農園",
+      ...input,
       introduction: null,
     });
   });
 
   it("長すぎる表示名は、保存せずに誤りを返す", async () => {
-    const input = { displayName: "あ".repeat(51), introduction: "" };
-    await expect(savePageAction(idle, form(input))).resolves.toEqual({
+    const tooLong = { ...input, displayName: "あ".repeat(51) };
+    await expect(savePageAction(idle, form(tooLong))).resolves.toEqual({
       status: "invalid",
       errors: { displayName: "too_long" },
-      input,
+      input: tooLong,
     });
     expect(mocks.saveProducerPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["cover_photo_missing", "coverPhotoPath"],
+    ["profile_photo_missing", "profilePhotoPath"],
+  ])(
+    "画像がなくなっていたとき(%s)は、その欄の誤りを返す",
+    async (result, field) => {
+      mocks.saveProducerPage.mockResolvedValue(result);
+      await expect(savePageAction(idle, form(input))).resolves.toEqual({
+        status: "invalid",
+        errors: { [field]: "photo_missing" },
+        input,
+      });
+    },
+  );
+});
+
+describe("saveShopAction", () => {
+  const input = {
+    shopAddress: "森町1-1",
+    businessHours: "",
+    closedDays: "",
+    instagram: "@mori",
+    line: "",
+    x: "",
+    facebook: "",
+    website: "",
+  };
+
+  it("リンクを URL に直して保存し、結果を示すページへ移る", async () => {
+    mocks.saveProducerShop.mockResolvedValue("saved");
+    await expect(saveShopAction(idle, form(input))).rejects.toThrow(
+      "redirect:/producer/profile?result=shop_saved",
+    );
+    expect(mocks.saveProducerShop).toHaveBeenCalledWith("access-1", {
+      shopAddress: "森町1-1",
+      businessHours: null,
+      closedDays: null,
+      instagram: "https://www.instagram.com/mori/",
+      line: null,
+      x: null,
+      facebook: null,
+      website: null,
+    });
+  });
+
+  it("https:// で始まらない URL は、保存せずに誤りを返す(FR-293)", async () => {
+    const bad = { ...input, website: "http://example.com/" };
+    await expect(saveShopAction(idle, form(bad))).resolves.toEqual({
+      status: "invalid",
+      errors: { website: "website_invalid" },
+      input: bad,
+    });
+    expect(mocks.saveProducerShop).not.toHaveBeenCalled();
   });
 });
 

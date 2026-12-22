@@ -6,6 +6,7 @@ import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
 import {
   createProducer,
   setStripeAccountState,
+  setProducerPage,
 } from "../support/producer-fixtures";
 import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase } from "../support/supabase";
@@ -105,7 +106,17 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(
     main.getByRole("link", { name: "商品を登録する" }),
   ).toHaveAttribute("href", "/producer/products/new");
-  // 一覧の上に、森びとのページの「シェアする」と「URL をコピー」を置く(FR-309)。
+  // 森びとのページが準備中の間は、シェアの代わりに、公開への案内を示す。
+  const guide = main.getByRole("region", {
+    name: "ページを公開すると、Instagram や LINE で知らせられます",
+  });
+  await expect(
+    guide.getByRole("link", { name: "森びとの情報を入れて、公開する" }),
+  ).toHaveAttribute("href", "/producer/profile");
+  await expect(guide.getByRole("button")).toHaveCount(0);
+  // ページが公開中のときは、「シェアする」と「URL をコピー」を置く(FR-309)。
+  await setProducerPage(producer.producerId, { displayName: "見本農園" });
+  await page.reload();
   const share = main.getByRole("region", {
     name: "あなたのページを、Instagram や LINE で知らせましょう",
   });

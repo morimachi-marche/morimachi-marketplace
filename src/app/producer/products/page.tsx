@@ -4,7 +4,11 @@ import { Suspense } from "react";
 
 import { requireEnv } from "@/lib/env";
 import { requireProducer } from "@/lib/current-producer";
-import { getProducerProfile } from "@/modules/producer";
+import {
+  getProducerPage,
+  getProducerProfile,
+  missingForPublicPage,
+} from "@/modules/producer";
 import {
   listOwnProducts,
   OWN_PRODUCTS_PAGE_SIZE,
@@ -52,13 +56,14 @@ async function ProductList({
   const { accessToken, producer } = await requireProducer(
     productListPath(page, view),
   );
-  const [{ products, counts }, profile] = await Promise.all([
+  const [{ products, counts }, profile, producerPage] = await Promise.all([
     listOwnProducts(
       { accessToken, producerId: producer.producerId },
       page,
       view,
     ),
     getProducerProfile(accessToken, producer.producerId),
+    getProducerPage(accessToken, producer.producerId),
   ]);
   const total = counts[view];
   const pageCount = Math.max(1, Math.ceil(total / OWN_PRODUCTS_PAGE_SIZE));
@@ -88,6 +93,11 @@ async function ProductList({
       siteUrl={siteUrl}
       producerId={producer.producerId}
       displayName={profile?.displayName ?? null}
+      pagePublished={
+        producerPage !== null &&
+        missingForPublicPage(profile?.displayName ?? null, producerPage)
+          .length === 0
+      }
       message={message}
       paymentsStopped={paymentsStopped}
     />

@@ -2,34 +2,44 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ShareButton } from "@/components/share-button";
 import { TextLink } from "@/components/text-link";
 import { requireEnv } from "@/lib/env";
-import { getPublicProducerProfile } from "@/modules/producer";
+import {
+  getPublicProducerPage,
+  getPublicProducerProfile,
+  producerPhotoUrl,
+} from "@/modules/producer";
 
 import { legalNoticePath, producerPagePath } from "./paths";
+import { ProducerPageView } from "./producer-page-view";
 
-// 生産者のページ(SCR-010)。だれでも開ける(FR-210)。生産者が登録した表示名と紹介文を示し(FR-014)、
-// 特定商取引法に基づく表記のページへのリンクを置く(FR-013)。表示名をまだ入れていない生産者のページも開ける
-// (Stripe のアカウントのウェブサイトの項目に、この URL を入れているため)。役割が外れた生産者と、記録にない生産者は、
-// 見つからないと示す(FR-163)。生産者の商品の一覧は、「商品の一覧と商品ページ」で足す。
+// 生産者のページ(SCR-010)。だれでも開ける(FR-210)。公開の条件(FR-294)がそろったページには、生産者が登録した項目を示す(FR-295)。
+// そろっていない間は、準備中であることと、特定商取引法に基づく表記へのリンク(FR-013)だけを示す。準備中のページも開けるのは、
+// Stripe のアカウントのウェブサイトの項目に、この URL を入れているためである。公開しているかは、データベースの行ごとの決まりが
+// 決める(読めないページは、準備中か、役割が外れている)。役割が外れた生産者と、記録にない生産者は、見つからないと示す(FR-163)。
+// 生産者の商品(FR-295、FR-299)は、「商品の一覧と商品ページ」で足す。
 // 画面では、生産者を「森びと」と書く(用語集)。
-// 表示名を入れた生産者のページには、「シェアする」を置き(FR-308)、SNS で共有したときの題名を設定する(FR-310)。
-// 準備中のページは、広めても中身がないため、「シェアする」を置かない。
+// 「シェアする」(FR-308)と、SNS で共有したときの題名と画像(FR-310)は、公開しているページにだけ付ける。
 export async function generateMetadata({
   params,
 }: PageProps<"/producers/[producerId]">): Promise<Metadata> {
   const { producerId } = await params;
-  const profile = await getPublicProducerProfile(producerId);
-  const title = profile?.displayName ?? "森びとのページ";
+  const published = await getPublished(producerId);
+  if (!published) {
+    return { title: "森びとのページ" };
+  }
+  const { displayName, page } = published;
   return {
-    title,
+    title: displayName,
     openGraph: {
       type: "website",
-      title,
+      title: displayName,
       url: new URL(producerPagePath(producerId), requireEnv("SITE_URL")),
-      ...(profile?.introduction
-        ? { description: shareDescription(profile.introduction) }
+      ...(page.introduction
+        ? { description: shareDescription(page.introduction) }
+        : {}),
+      ...(page.coverPhotoPath
+        ? { images: [producerPhotoUrl(page.coverPhotoPath)] }
         : {}),
     },
   };
@@ -39,12 +49,10 @@ export default function ProducerPage({
   params,
 }: PageProps<"/producers/[producerId]">) {
   return (
-    <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
-      {/* 生産者の情報は、求めのたびに読むため、Suspense の中で読む(Next.js の Cache Components) */}
-      <Suspense>
-        <Producer params={params} />
-      </Suspense>
-    </main>
+    // 生産者の情報は、求めのたびに読むため、Suspense の中で読む(Next.js の Cache Components)
+    <Suspense>
+      <Producer params={params} />
+    </Suspense>
   );
 }
 
@@ -52,39 +60,46 @@ async function Producer({
   params,
 }: Pick<PageProps<"/producers/[producerId]">, "params">) {
   const { producerId } = await params;
-  const profile = await getPublicProducerProfile(producerId);
-  if (!profile) {
+  const published = await getPublished(producerId);
+  if (published) {
+    return (
+      <ProducerPageView
+        displayName={published.displayName}
+        page={published.page}
+        pageUrl={new URL(
+          producerPagePath(producerId),
+          requireEnv("SITE_URL"),
+        ).toString()}
+        legalNoticePath={legalNoticePath(producerId)}
+      />
+    );
+  }
+  if (!(await getPublicProducerProfile(producerId))) {
     notFound();
   }
   return (
-    <>
-      <h1 className="font-heading text-title">
-        {profile.displayName ?? "準備中の森びと"}
-      </h1>
-      {profile.displayName === null && (
-        <p className="mt-6">この森びとのページは、準備中です。</p>
-      )}
-      {profile.introduction && (
-        <p className="mt-6 whitespace-pre-wrap">{profile.introduction}</p>
-      )}
-      {profile.displayName !== null && (
-        <div className="mt-6">
-          <ShareButton
-            url={new URL(
-              producerPagePath(profile.producerId),
-              requireEnv("SITE_URL"),
-            ).toString()}
-            text={`${profile.displayName} | 森町マルシェ`}
-          />
-        </div>
-      )}
+    <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
+      <h1 className="font-heading text-title">準備中の森びと</h1>
+      <p className="mt-6">この森びとのページは、準備中です。</p>
       <p className="mt-8">
-        <TextLink href={legalNoticePath(profile.producerId)}>
+        <TextLink href={legalNoticePath(producerId)}>
           特定商取引法に基づく表記
         </TextLink>
       </p>
-    </>
+    </main>
   );
+}
+
+// 公開しているページの表示名と中身を読む。公開していないときは null を返す。
+async function getPublished(producerId: string) {
+  const [profile, page] = await Promise.all([
+    getPublicProducerProfile(producerId),
+    getPublicProducerPage(producerId),
+  ]);
+  // 表示名は公開の条件に入っているため、ページが読めるときは必ずある。2つを読む間に空にされたときは、準備中とする。
+  return page && profile?.displayName
+    ? { displayName: profile.displayName, page }
+    : null;
 }
 
 // 共有したときの説明の文。紹介文の最初の100文字にする(長い文は、SNS の側で切られるため)。

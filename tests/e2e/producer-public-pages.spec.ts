@@ -9,7 +9,7 @@ import { createTestSupabase } from "../support/supabase";
 
 // 生産者のページ(SCR-010)と、特定商取引法に基づく表記のページ(SCR-011)を、ログインしていない人が開けること
 // (FR-210、FR-013)を、本番と同じビルドで確かめる(TST-003。Issue #332)。生産者と公開の情報は、データベースに直接作る(TST-023)。
-// 行ごとの決まり(役割が外れた生産者の行を読めないこと)は、pgTAP のテスト(supabase/tests/database/producer_profiles.test.sql)で確かめる。
+// 行ごとの決まり(役割が外れた生産者の行を読めないこと)は、pgTAP のテスト(supabase/tests/database/producer_profiles.test.sql、producer_pages.test.sql)で確かめる。
 
 test.use({ actionTimeout: 10_000 });
 
@@ -20,6 +20,9 @@ test("ログインしていない人が、生産者のページと表記のペ�
   await setProducerPage(producer.producerId, {
     displayName: "テスト農園",
     introduction: "山の上で育てています。\n毎朝、収穫しています。",
+    offerings: "朝どりの野菜",
+    shopAddress: "森町1-1",
+    instagramUrl: "https://www.instagram.com/test_farm/",
   });
   await setProducerLegalNotice(producer.producerId, {
     sellerName: "山田 太郎",
@@ -40,6 +43,17 @@ test("ログインしていない人が、生産者のページと表記のペ�
     main.getByRole("heading", { level: 1, name: "テスト農園" }),
   ).toBeVisible();
   await expect(main.getByText("毎朝、収穫しています。")).toBeVisible();
+  await expect(main.getByText("朝どりの野菜")).toBeVisible();
+
+  // 登録した店の情報とリンクだけを示し、登録していない項目は、名前も示さない(FR-292、FR-295)。
+  const shop = main.getByRole("region", { name: "店舗・施設の情報" });
+  await expect(shop.getByText("森町1-1")).toBeVisible();
+  await expect(shop.getByText("営業時間")).toHaveCount(0);
+  await expect(shop.getByRole("link")).toHaveText(["Instagram"]);
+  await expect(shop.getByRole("link", { name: "Instagram" })).toHaveAttribute(
+    "href",
+    "https://www.instagram.com/test_farm/",
+  );
 
   // SNS で共有したときの題名とページの URL を設定する(FR-310)。
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
@@ -49,6 +63,12 @@ test("ログインしていない人が、生産者のページと表記のペ�
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
     "content",
     new RegExp(`/producers/${producer.producerId}$`),
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    new RegExp(
+      `^http.*/producer-photos/${producer.producerId}/[0-9a-f-]{36}\\.jpg$`,
+    ),
   );
   // 「シェアする」で、共有の機能が使えないブラウザーでは、X、Facebook、LINE のリンクと URL のコピーを示す(FR-308)。
   await main.getByRole("button", { name: "シェアする" }).click();
@@ -109,7 +129,7 @@ test("ログインしていない人が、生産者のページと表記のペ�
   ).toBeVisible();
 });
 
-test("表示名と表記をまだ入れていない生産者のページは、準備中と示し、表記のページは、まだ登録していないと示す", async ({
+test("何も入れていない生産者のページは、準備中と示し、表記のページは、まだ登録していないと示す", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase());
@@ -133,6 +153,43 @@ test("表示名と表記をまだ入れていない生産者のページは、�
         exact: false,
       }),
   ).toBeVisible();
+});
+
+for (const [name, missing] of [
+  ["表示名", { displayName: null }],
+  ["紹介文", { displayName: "準備中農園", introduction: null }],
+  ["売っているもの", { displayName: "準備中農園", offerings: null }],
+  ["カバー画像", { displayName: "準備中農園", hasCoverPhoto: false }],
+] as const) {
+  test(`${name}がない生産者のページは、準備中であることと、表記へのリンクだけを示す(FR-294)`, async ({
+    page,
+  }) => {
+    const producer = await createProducer(createTestSupabase());
+    await setProducerPage(producer.producerId, {
+      shopAddress: "森町1-1",
+      ...missing,
+    });
+    await page.goto(`/producers/${producer.producerId}`);
+    const main = page.getByRole("main");
+    await expect(main).toHaveText(
+      "準備中の森びとこの森びとのページは、準備中です。特定商取引法に基づく表記",
+    );
+    // 共有したときの題名と画像も、準備中の間は付けない。
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+    await expect(page).not.toHaveTitle(/準備中農園/);
+  });
+}
+
+test("4つがそろっていても、役割が外れた生産者のページは、見つからないと示す(FR-163、FR-294)", async ({
+  page,
+}) => {
+  const removed = await createProducer(createTestSupabase(), { removed: true });
+  await setProducerPage(removed.producerId, { displayName: "外れた農園" });
+  await page.goto(`/producers/${removed.producerId}`);
+  await expect(
+    page.getByRole("heading", { name: "ページが見つかりません" }),
+  ).toBeVisible();
+  await expect(page.getByText("外れた農園")).toHaveCount(0);
 });
 
 test("役割が外れた生産者と、記録にない生産者のページは、見つからないと示す(FR-163)", async ({

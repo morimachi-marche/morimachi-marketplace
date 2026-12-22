@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const producerMocks = vi.hoisted(() => ({
   checkProducerStripeAccounts: vi.fn(),
+  deleteUnusedProducerPhotos: vi.fn(),
 }));
 const notificationMocks = vi.hoisted(() => ({
   sendNotification: vi.fn(),
@@ -41,6 +42,10 @@ beforeEach(() => {
     deleted: 0,
     failed: 0,
   });
+  producerMocks.deleteUnusedProducerPhotos.mockResolvedValue({
+    deleted: 0,
+    failed: 0,
+  });
   notificationMocks.sendNotification.mockResolvedValue("sent");
   vi.stubEnv("CRON_SECRET", secret);
 });
@@ -57,6 +62,7 @@ describe("1日1回の処理の入口", () => {
     expect((await GET(request("Bearer wrong-secret"))).status).toBe(401);
     expect(producerMocks.checkProducerStripeAccounts).not.toHaveBeenCalled();
     expect(productMocks.deleteUnusedProductPhotos).not.toHaveBeenCalled();
+    expect(producerMocks.deleteUnusedProducerPhotos).not.toHaveBeenCalled();
   });
 
   it("生産者の Stripe のアカウントを突き合わせ、記録した知らせを送る(OPS-041、IF-083)", async () => {
@@ -100,18 +106,22 @@ describe("1日1回の処理の入口", () => {
     expect(productMocks.deleteUnusedProductPhotos).toHaveBeenCalledTimes(1);
   });
 
-  it("使われていない商品の写真を消し、消せない写真があるときと、例外のときは、500 を返す(OPS-043)", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    expect((await GET(request(`Bearer ${secret}`))).status).toBe(200);
-    expect(productMocks.deleteUnusedProductPhotos).toHaveBeenCalledTimes(1);
-    productMocks.deleteUnusedProductPhotos.mockResolvedValueOnce({
-      deleted: 2,
-      failed: 1,
-    });
-    expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
-    productMocks.deleteUnusedProductPhotos.mockRejectedValueOnce(
-      new Error("接続できない"),
-    );
-    expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
-  });
+  it.each([
+    ["商品の写真", productMocks.deleteUnusedProductPhotos],
+    ["生産者のページの画像", producerMocks.deleteUnusedProducerPhotos],
+  ])(
+    "使われていない%sを消し、消せないものがあるときと、例外のときは、500 を返す(OPS-043)",
+    async (_, deleteUnused) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect((await GET(request(`Bearer ${secret}`))).status).toBe(200);
+      expect(deleteUnused).toHaveBeenCalledTimes(1);
+      deleteUnused.mockResolvedValueOnce({ deleted: 2, failed: 1 });
+      expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
+      deleteUnused.mockRejectedValueOnce(new Error("接続できない"));
+      expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
+      // 片方が失敗しても、もう片方は行う。
+      expect(productMocks.deleteUnusedProductPhotos).toHaveBeenCalledTimes(3);
+      expect(producerMocks.deleteUnusedProducerPhotos).toHaveBeenCalledTimes(3);
+    },
+  );
 });

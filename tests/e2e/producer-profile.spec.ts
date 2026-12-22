@@ -2,10 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { createMember } from "../support/account-fixtures";
 import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
-import { createProducer } from "../support/producer-fixtures";
+import { createPhotoWithLocation } from "../support/photo";
+import { createProducer, setProducerPage } from "../support/producer-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
-// 生産者の情報の画面(SCR-039)で、特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014)、発送元の都道府県(FR-028)、
+// 生産者の情報の画面(SCR-039)で、特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292〜FR-294、FR-332)、発送元の都道府県(FR-028)、
 // ヤマト運輸との掛売り契約の有無(FR-286)を登録し、更新する流れを、本番と同じビルドで、画面から確かめる(基本設計書の TST-003。
 // Issue #326、Issue #342)。
 // 生産者は、データベースに直接作る(TST-023)。書き込みの関数が、ほかの生産者の行を書かないことと、ログインの状態と役割を
@@ -21,7 +22,7 @@ function visibleMain(page: Page) {
   return page.getByRole("main");
 }
 
-test("生産者は、生産者の情報の画面で、表記、生産者のページの情報、発送元、掛売り契約の有無を登録し、更新できる(FR-012、FR-014、FR-028、FR-286)", async ({
+test("生産者は、生産者の情報の画面で、表記、発送元、掛売り契約の有無を登録し、更新できる(FR-012、FR-028、FR-286)", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
@@ -185,31 +186,6 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
     }),
   ).toHaveValue("テストビル 2階");
 
-  // 生産者のページの情報(FR-014)。
-  const producerPage = page.getByRole("region", { name: "森びとのページ" });
-  await producerPage
-    .getByRole("textbox", { name: "表示名(なければ空のまま)" })
-    .fill("見本農園");
-  await producerPage
-    .getByRole("textbox", { name: "紹介文(なければ空のまま)" })
-    .fill("野菜を育てています。\n漬物も出します。");
-  await producerPage
-    .getByRole("button", { name: "森びとのページの情報を保存する" })
-    .click();
-  await expect(page).toHaveURL(/\?result=page_saved$/);
-  await expect(
-    producerPage.getByRole("status").filter({
-      hasText: "森びとのページの情報を保存しました。",
-    }),
-  ).toBeInViewport({ ratio: 1 });
-  // ほかのフォームの結果は残さない。
-  await expect(
-    visibleMain(page).getByText("特定商取引法に基づく表記を保存しました。"),
-  ).toHaveCount(0);
-  await expect(
-    producerPage.getByRole("textbox", { name: "紹介文(なければ空のまま)" }),
-  ).toHaveValue("野菜を育てています。\n漬物も出します。");
-
   // 発送元の都道府県(FR-028)。選ばないと保存しない。
   const shippingOrigin = page.getByRole("region", { name: "発送元" });
   const originPrefecture = shippingOrigin.getByRole("combobox", {
@@ -224,6 +200,10 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
     .getByRole("button", { name: "発送元を保存する" })
     .click();
   await expect(page).toHaveURL(/\?result=shipping_origin_saved$/);
+  // ほかのフォームの結果は残さない。
+  await expect(
+    visibleMain(page).getByText("特定商取引法に基づく表記を保存しました。"),
+  ).toHaveCount(0);
   await expect(originPrefecture).toHaveValue("1");
 
   // 掛売り契約の有無(FR-286)。答えていないときは、どちらも選ばれていない。選ばないと保存しない。
@@ -260,7 +240,8 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
   await expect(noContract).not.toBeChecked();
 
   // 購入者が見るページ(生産者のページ、表記のページ)には、掛売り契約の有無を示さない(議事録_2026_1211)。
-  // ページが表示されたことを、保存した表示名と氏名で確かめてから、示していないことを確かめる。
+  // ページが表示されたことを、表示名と氏名で確かめてから、示していないことを確かめる。
+  await setProducerPage(producer.producerId, { displayName: "見本農園" });
   for (const [path, shown] of [
     [`/producers/${producer.producerId}`, "見本農園"],
     [`/producers/${producer.producerId}/legal-notice`, "山田 太郎"],
@@ -269,6 +250,157 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
     await expect(visibleMain(page).getByText(shown).first()).toBeVisible();
     await expect(visibleMain(page).getByText(/掛売り/)).toHaveCount(0);
   }
+});
+
+test("生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)", async ({
+  page,
+}) => {
+  const producer = await createProducer(createTestSupabase(), { password });
+  await logInAsMember(page, producer.email, password);
+  await expect(page).toHaveURL(/\/second-factor(\?|$)/);
+  await enrollFirstFactor(page, producer.email);
+  await page.goto("/producer/profile");
+
+  // 何も入れていない間は、準備中と示し、足りない項目を並べる。
+  const section = page.getByRole("region", { name: "森びとのページ" });
+  await expect(section.getByText("準備中", { exact: true })).toBeVisible();
+  const content = page.getByRole("region", { name: "ページに載せること" });
+  const save = content.getByRole("button", {
+    name: "ページに載せることを保存する",
+  });
+  const ownPage = section.getByRole("link", { name: "自分のページを見る" });
+  await expect(ownPage).toHaveCount(0);
+  await expect(section.getByRole("listitem")).toHaveText([
+    "表示名",
+    "売っているもの",
+    "カバー画像",
+    "紹介文",
+  ]);
+
+  // 写真でないファイルは加えず、理由を示す。
+  const cover = content.getByLabel("カバー画像", { exact: true });
+  await cover.setInputFiles({
+    name: "memo.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("memo"),
+  });
+  await expect(
+    content.getByText("「memo.txt」は、写真として読み込めません。", {
+      exact: false,
+    }),
+  ).toBeVisible();
+
+  // カバー画像だけがない状態で保存すると、足りない項目がカバー画像だけになる。
+  await content.getByRole("textbox", { name: "表示名" }).fill("見本農園");
+  await content.getByRole("textbox", { name: "売っているもの" }).fill("野菜");
+  await content
+    .getByRole("textbox", { name: "紹介文" })
+    .fill("野菜を育てています。\n漬物も出します。");
+  await save.click();
+  await expect(page).toHaveURL(/\?result=page_saved$/);
+  await expect(
+    content
+      .getByRole("status")
+      .filter({ hasText: "ページに載せることを保存しました。" }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(section.getByText("準備中", { exact: true })).toBeVisible();
+  await expect(section.getByRole("link", { name: "カバー画像" })).toBeVisible();
+  await expect(section.getByRole("link", { name: "表示名" })).toHaveCount(0);
+
+  // カバー画像とプロフィール画像を選ぶと、その場で送り、枠に示す。保存すると、公開される。
+  const photo = await createPhotoWithLocation(page, {
+    width: 800,
+    height: 600,
+    color: "#3f7a1d",
+  });
+  await cover.setInputFiles({
+    name: "cover.jpg",
+    mimeType: "image/jpeg",
+    buffer: photo,
+  });
+  await expect(
+    content.getByRole("img", { name: "登録するカバー画像" }),
+  ).toBeVisible();
+  await expect(
+    content.getByText("写真として読み込めません。", { exact: false }),
+  ).toHaveCount(0);
+  await content.getByLabel("プロフィール画像", { exact: true }).setInputFiles({
+    name: "profile.jpg",
+    mimeType: "image/jpeg",
+    buffer: photo,
+  });
+  await expect(
+    content.getByRole("img", { name: "登録するプロフィール画像" }),
+  ).toBeVisible();
+  // 保存の行き先は1回目と同じため、公開中の札で、保存が終わったことを確かめる。
+  await save.click();
+  await expect(section.getByText("公開中", { exact: true })).toBeVisible();
+  await expect(ownPage).toHaveAttribute(
+    "href",
+    `/producers/${producer.producerId}`,
+  );
+  await expect(content.getByRole("textbox", { name: "紹介文" })).toHaveValue(
+    "野菜を育てています。\n漬物も出します。",
+  );
+
+  // 店の情報と SNS。直せないリンクは保存せず、欄の下に直し方を示す(FR-293)。
+  const shop = page.getByRole("region", { name: "店の情報と SNS" });
+  const saveShop = shop.getByRole("button", {
+    name: "店の情報と SNS を保存する",
+  });
+  const website = shop.getByRole("textbox", { name: "ウェブサイト" });
+  await shop.getByRole("textbox", { name: "定休日" }).fill("水曜日");
+  await shop.getByRole("textbox", { name: "Instagram" }).fill("@mihon_farm");
+  await website.fill("http://example.com/");
+  await saveShop.click();
+  await expect(
+    shop.getByText("https:// で始まる URL を入れてください。"),
+  ).toBeVisible();
+  await website.fill("https://example.com/farm");
+  await saveShop.click();
+  await expect(page).toHaveURL(/\?result=shop_saved$/);
+  await expect(shop.getByRole("textbox", { name: "Instagram" })).toHaveValue(
+    "https://www.instagram.com/mihon_farm/",
+  );
+
+  // 購入者が見るページに、登録した項目が出る。画像は、Next.js の画像の変換を通して出す(OPS-002)。
+  await page.goto(`/producers/${producer.producerId}`);
+  const main = visibleMain(page);
+  await expect(
+    main.getByRole("heading", { level: 1, name: "見本農園" }),
+  ).toBeVisible();
+  for (const name of ["見本農園のカバー画像", "見本農園のプロフィール画像"]) {
+    await expect
+      .poll(() =>
+        main
+          .getByRole("img", { name })
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+  }
+  await expect(main.getByText("水曜日")).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "ウェブサイト" }),
+  ).toHaveAttribute("href", "https://example.com/farm");
+
+  // プロフィール画像は削除できる。紹介文を空にして保存すると、準備中に戻る(FR-290、FR-294)。
+  await page.goto("/producer/profile");
+  await content
+    .getByRole("button", { name: "プロフィール画像を削除する" })
+    .click();
+  await content.getByRole("textbox", { name: "紹介文" }).fill("");
+  await save.click();
+  await expect(section.getByText("準備中", { exact: true })).toBeVisible();
+  await expect(
+    content.getByRole("img", { name: "登録するカバー画像" }),
+  ).toBeVisible();
+  await expect(
+    content.getByRole("img", { name: "登録するプロフィール画像" }),
+  ).toHaveCount(0);
+  await page.goto(`/producers/${producer.producerId}`);
+  await expect(
+    visibleMain(page).getByText("この森びとのページは、準備中です。"),
+  ).toBeVisible();
 });
 
 test("ログインしていない人は、生産者の情報の画面を開くとログインのページに移り、生産者の役割がない会員は、ログインしても開けない(AUTH-007、AUTH-030)", async ({

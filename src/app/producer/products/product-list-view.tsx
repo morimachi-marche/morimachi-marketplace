@@ -18,6 +18,7 @@ import {
 
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
+import { PROFILE_PATH } from "../profile/state";
 import { DeleteDraftButton } from "./delete-draft-button";
 import {
   archiveProductAction,
@@ -58,6 +59,7 @@ export function ProductListView({
   siteUrl,
   producerId,
   displayName,
+  pagePublished,
   message,
   paymentsStopped,
 }: {
@@ -71,6 +73,8 @@ export function ProductListView({
   siteUrl: string;
   producerId: string;
   displayName: string | null;
+  // 森びとのページが公開中か(FR-294)。準備中のページは、広めても中身がないため、シェアの代わりに、公開への案内を示す。
+  pagePublished: boolean;
   // 操作のあとに示す文。
   message: string | null;
   // 受け付けが止まっていて、お客さんがどの商品も買えないか(FR-034)。
@@ -127,25 +131,43 @@ export function ProductListView({
           className="flex flex-col gap-3 rounded-card bg-brand-surface p-4"
         >
           <h2 id="producer-share-heading" className="font-bold">
-            あなたのページを、Instagram や LINE で知らせましょう
+            {pagePublished
+              ? "あなたのページを、Instagram や LINE で知らせましょう"
+              : "ページを公開すると、Instagram や LINE で知らせられます"}
           </h2>
-          <div className="grid grid-cols-2 gap-2">
-            <ShareButton
-              url={producerPageUrl}
-              text={
-                displayName ? `${displayName} | 森町マルシェ` : "森町マルシェ"
-              }
-              variant="primary"
-              fullWidth
-            />
-            <CopyUrlButton url={producerPageUrl} fullWidth />
-          </div>
-          <TextLink
-            href={producerPagePath(producerId)}
-            className="inline-flex min-h-11 items-center self-start"
-          >
-            自分のページを見る
-          </TextLink>
+          {pagePublished ? (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <ShareButton
+                  url={producerPageUrl}
+                  text={
+                    displayName
+                      ? `${displayName} | 森町マルシェ`
+                      : "森町マルシェ"
+                  }
+                  variant="primary"
+                  fullWidth
+                />
+                <CopyUrlButton url={producerPageUrl} fullWidth />
+              </div>
+              <TextLink
+                href={producerPagePath(producerId)}
+                className="inline-flex min-h-11 items-center self-start"
+              >
+                自分のページを見る
+              </TextLink>
+            </>
+          ) : (
+            <>
+              <p>あなたのページは、まだ準備中です。</p>
+              <TextLink
+                href={PROFILE_PATH}
+                className="inline-flex min-h-11 items-center self-start"
+              >
+                森びとの情報を入れて、公開する
+              </TextLink>
+            </>
+          )}
         </section>
       </div>
 
