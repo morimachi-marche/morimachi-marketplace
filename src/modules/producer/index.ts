@@ -22,6 +22,7 @@ import * as consent from "./consent";
 import * as invitations from "./invitations";
 import * as management from "./management";
 import * as page from "./page";
+import * as pageArticles from "./page-articles";
 import * as pagePhotos from "./page-photos";
 import * as profile from "./profile";
 import * as recipients from "./notification-recipients";
@@ -95,6 +96,22 @@ export {
   validatePage,
   validateShop,
 } from "./page";
+export type {
+  ArticleField,
+  ArticleInput,
+  ArticleInputError,
+  ArticleValue,
+  DeleteArticleResult,
+  MoveArticleResult,
+  PageArticle,
+  SaveArticleResult,
+} from "./page-articles";
+export {
+  ARTICLE_BODY_MAX_LENGTH,
+  ARTICLE_HEADING_MAX_LENGTH,
+  ARTICLE_MAX_COUNT,
+  validateArticle,
+} from "./page-articles";
 export type { PageLinkField } from "./page-links";
 export type {
   ProducerInvitationRecipient,
@@ -450,5 +467,76 @@ export function getProducerLegalNoticeDefaults(
   return profile.readLegalNoticeDefaults(
     { createStripeGateway: () => createStripeGateway() },
     stripeAccountId,
+  );
+}
+
+// 自分の紹介の記事を、ページに並べる順に読む(SCR-039 の記事の画面。FR-291)。その人のログインの状態で読み、生産者の id でも絞る。
+export function listOwnPageArticles(
+  owner: pageArticles.ArticleOwner,
+): Promise<pageArticles.PageArticle[]> {
+  return pageArticles.listOwnArticles({ createUserClient }, owner);
+}
+
+// 自分の紹介の記事を1件読む(記事を直す画面)。自分の記事にないときは null を返す。
+export function getOwnPageArticle(
+  owner: pageArticles.ArticleOwner,
+  articleId: string,
+): Promise<pageArticles.PageArticle | null> {
+  return pageArticles.getOwnArticle({ createUserClient }, owner, articleId);
+}
+
+// 公開している生産者のページの紹介の記事を、ログインしていない人の立場で読む(SCR-010。FR-295)。
+// 公開していないページの記事は、空で返る(FR-294)。
+export function listPublicPageArticles(
+  producerId: string,
+): Promise<pageArticles.PageArticle[]> {
+  return pageArticles.listPublicArticles({ createPublicClient }, producerId);
+}
+
+// 紹介の記事を登録する(FR-291)。入口は、validateArticle で確かめてから呼ぶ。
+export function createProducerPageArticle(
+  accessToken: string,
+  value: pageArticles.ArticleValue,
+): Promise<pageArticles.SaveArticleResult> {
+  return pageArticles.createArticle({ createUserClient }, accessToken, value);
+}
+
+// 紹介の記事を更新する(FR-291)。入口は、validateArticle で確かめてから呼ぶ。
+export function updateProducerPageArticle(
+  accessToken: string,
+  articleId: string,
+  value: pageArticles.ArticleValue,
+): Promise<pageArticles.SaveArticleResult> {
+  return pageArticles.updateArticle(
+    { createUserClient },
+    accessToken,
+    articleId,
+    value,
+  );
+}
+
+// 紹介の記事を削除する(FR-291)。
+export function deleteProducerPageArticle(
+  accessToken: string,
+  articleId: string,
+): Promise<pageArticles.DeleteArticleResult> {
+  return pageArticles.deleteArticle(
+    { createUserClient },
+    accessToken,
+    articleId,
+  );
+}
+
+// 紹介の記事を、並びの position 番目(1 から数える)に動かす(FR-291)。
+export function moveProducerPageArticle(
+  accessToken: string,
+  articleId: string,
+  position: number,
+): Promise<pageArticles.MoveArticleResult> {
+  return pageArticles.moveArticle(
+    { createUserClient },
+    accessToken,
+    articleId,
+    position,
   );
 }

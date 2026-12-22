@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { buttonClass } from "@/components/button";
 import { FormSection } from "@/components/form-section";
 import { requireProducer } from "@/lib/current-producer";
 import {
+  ARTICLE_MAX_COUNT,
   BUSINESS_HOURS_MAX_LENGTH,
   CLOSED_DAYS_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
@@ -11,6 +14,7 @@ import {
   getProducerPage,
   getProducerProfile,
   INTRODUCTION_MAX_LENGTH,
+  listOwnPageArticles,
   missingForPublicPage,
   OFFERINGS_MAX_LENGTH,
   producerPhotoUrl,
@@ -23,6 +27,7 @@ import {
 
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
+import { ARTICLES_PATH } from "./articles/state";
 import { PageForm, type PageFormLimits, ShopForm } from "./page-forms";
 import { PageStatus } from "./page-status";
 import {
@@ -53,7 +58,7 @@ const pageLimits: PageFormLimits = {
   closedDaysMaxLength: CLOSED_DAYS_MAX_LENGTH,
 };
 
-// 生産者の情報(SCR-039)。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292、FR-332)、発送元の都道府県(FR-028)、
+// 生産者の情報(SCR-039)。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292、FR-332)、紹介の記事の画面への入口(FR-291)、発送元の都道府県(FR-028)、
 // ヤマト運輸との掛売り契約の有無(FR-286)を登録し、更新する。表記の入力欄には、生産者が Stripe に登録した情報を、最初の値として入れる(FR-282)。ページの情報のほかは、だれでも読める公開の情報の表に置く。ページの情報は、公開の条件(FR-294)がそろうまで、本人と管理者だけが読める。掛売り契約の有無は、地域別の送料を求めるために使い、購入者が見るページ(生産者のページ(SCR-010)、表記のページ(SCR-011)、商品ページ)には示さない。
 export default function ProducerProfilePage({
   searchParams,
@@ -73,9 +78,10 @@ async function ProducerProfile({
   searchParams,
 }: Pick<PageProps<"/producer/profile">, "searchParams">) {
   const { accessToken, producer } = await requireProducer(PROFILE_PATH);
-  const [profile, page] = await Promise.all([
+  const [profile, page, articles] = await Promise.all([
     getProducerProfile(accessToken, producer.producerId),
     getProducerPage(accessToken, producer.producerId),
+    listOwnPageArticles({ accessToken, producerId: producer.producerId }),
   ]);
   if (!profile || !page) {
     // 行は、生産者の役割が付くときに作るため、役割が外れていない生産者では起きない。
@@ -194,6 +200,26 @@ async function ProducerProfile({
               savedMessage={savedMessage("shop_saved")}
               limits={pageLimits}
             />
+          </FormSection>
+          <FormSection
+            id="producer-articles"
+            title="こだわりの記事"
+            description={`売っているものへのこだわりや、店のことを、写真と文で伝えます。あなたのページに「こだわり」として出ます。${ARTICLE_MAX_COUNT}件まで登録できます。`}
+            headingLevel={3}
+          >
+            <p>
+              {articles.length === 0
+                ? "記事は、まだありません。"
+                : `${articles.length}件を登録しています。`}
+            </p>
+            <Link
+              href={ARTICLES_PATH}
+              className={buttonClass({ variant: "outline", fullWidth: true })}
+            >
+              {articles.length === 0
+                ? "記事を登録する"
+                : "記事を登録・編集する"}
+            </Link>
           </FormSection>
         </FormSection>
 

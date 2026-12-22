@@ -288,11 +288,11 @@
 | FR-288 | SYS-035、SCR-038 |  |  |  |
 | FR-289 | SYS-025、SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
 | FR-290 | SYS-025、SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
-| FR-291 | SYS-034、SCR-039 |  |  |  |
+| FR-291 | SYS-025、SYS-034、ENT-036、AUTH-039、OPS-043、SCR-010、SCR-039 |  |  | `tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」<br>`tests/e2e/producer-articles.spec.ts`「記事が10件あるときは、登録の入口を出さず、登録の画面を開いても一覧に戻す。ほかの生産者の記事は開けない(FR-291、AUTH-039)」 |
 | FR-292 | SYS-034、ENT-005、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」 |
 | FR-293 | SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
-| FR-294 | SYS-034、AUTH-039、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「${name}がない生産者のページは、準備中であることと、表記へのリンクだけを示す(FR-294)」 |
-| FR-295 | SYS-034、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」 |
+| FR-294 | SYS-034、AUTH-039、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「${name}がない生産者のページは、準備中であることと、表記へのリンクだけを示す(FR-294)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」 |
+| FR-295 | SYS-034、ENT-036、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」<br>`tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」 |
 | FR-296 | SYS-034 |  |  |  |
 | FR-297 | SYS-034、SYS-035 |  |  |  |
 | FR-298 | SYS-034、SYS-035 |  |  |  |
@@ -330,7 +330,7 @@
 | FR-330 | SYS-025、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-331 | SYS-035、ENT-009、OPS-043、SCR-037 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-332 | SYS-034、ENT-005、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
-| FR-333 | SYS-025、SYS-034、OPS-043、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
+| FR-333 | SYS-025、SYS-034、ENT-036、OPS-043、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |

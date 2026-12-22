@@ -147,6 +147,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"producer_page_articles": {
+                  Row: {
+                    "body": string,"created_at": string,"heading": string,"id": string,"photo_path": string,"producer_id": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"heading": string,"id"?: string,"photo_path": string,"producer_id": string,"sort_order": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"heading"?: string,"id"?: string,"photo_path"?: string,"producer_id"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "producer_page_articles_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"producer_pages": {
                   Row: {
                     "business_hours": string | null,"closed_days": string | null,"cover_photo_path": string | null,"facebook_url": string | null,"instagram_url": string | null,"introduction": string | null,"line_url": string | null,"offerings": string | null,"producer_id": string,"profile_photo_path": string | null,"shop_address": string | null,"updated_at": string,"website_url": string | null,"x_url": string | null
@@ -666,6 +686,12 @@ isOneToOne: true
 "producer_claim_stripe_account_checks":
 { Args: { "p_limit": number }; Returns: string[]
                            },
+"producer_create_page_article":
+{ Args: { "p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
+                           },
+"producer_delete_page_article":
+{ Args: { "p_article_id": string }; Returns: string
+                           },
 "producer_find_by_invitation_token":
 { Args: { "p_token_hash": string }; Returns: string
                            },
@@ -719,6 +745,9 @@ isOneToOne: true
 "producer_member_id":
 { Args: { "p_producer_id": string }; Returns: string
                            },
+"producer_move_page_article":
+{ Args: { "p_article_id": string,"p_position": number }; Returns: string
+                           },
 "producer_record_stripe_account":
 { Args: { "p_account_id": string,"p_producer_id": string }; Returns: string
                            },
@@ -751,6 +780,9 @@ isOneToOne: true
                            },
 "producer_sync_stripe_account":
 { Args: { "p_deadline"?: string,"p_expected_version": number,"p_notification_id": string,"p_payments_enabled": boolean,"p_payouts_enabled"?: boolean,"p_producer_id": string,"p_requirements_due": boolean }; Returns: string
+                           },
+"producer_update_page_article":
+{ Args: { "p_article_id": string,"p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
                            },
 "product_archive":
 { Args: { "p_product_id": string }; Returns: string
