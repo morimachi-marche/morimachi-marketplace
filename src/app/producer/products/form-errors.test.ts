@@ -60,6 +60,15 @@ describe("remainingErrorFields", () => {
     expect(names(["labeling"], sent, { ...sent, labeling: "" })).toEqual([]);
   });
 
+  it("改行のある欄は、送った値の改行が CRLF になっていても、変えていなければ返す", () => {
+    const sent = { ...empty, description: "▼ 量\r\n\r\n▼ こだわり" };
+    const current = { ...empty, description: "▼ 量\n\n▼ こだわり" };
+    expect(names(["description"], sent, current)).toEqual(["説明"]);
+    expect(
+      names(["description"], sent, { ...current, description: "▼ 量" }),
+    ).toEqual([]);
+  });
+
   it("写真を加えると、写真の欄を返さない", () => {
     expect(
       names(["photoPaths"], empty, { ...empty, photoPaths: ["a.jpg"] }),

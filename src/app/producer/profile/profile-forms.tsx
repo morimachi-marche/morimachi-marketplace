@@ -10,6 +10,7 @@ import { errorCountTitle, Notice } from "@/components/notice";
 import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { Textarea } from "@/components/textarea";
 import { PREFECTURES } from "@/lib/japanese-address";
+import { normalizeNewlines } from "@/lib/newlines";
 import { characterLength } from "@/lib/text-length";
 import type {
   LegalNoticeField,
@@ -510,7 +511,7 @@ function PrefectureSelect({
   );
 }
 
-// 送ったあとに値を変えていない欄の誤り。
+// 送ったあとに値を変えていない欄の誤り。送った値の改行は、ブラウザーが CRLF に変えているため、そろえてから比べる。
 function remainingErrors<Field extends string>(
   state: ProfileFormState<Field, Record<Field, string>>,
   values: Record<Field, string>,
@@ -518,7 +519,10 @@ function remainingErrors<Field extends string>(
   const remaining: Partial<Record<Field, ProfileInputError>> = {};
   if (state.status === "invalid") {
     for (const field of Object.keys(state.errors) as Field[]) {
-      if (state.input[field] === values[field]) {
+      if (
+        normalizeNewlines(state.input[field]) ===
+        normalizeNewlines(values[field])
+      ) {
         remaining[field] = state.errors[field];
       }
     }

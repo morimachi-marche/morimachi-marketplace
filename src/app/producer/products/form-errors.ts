@@ -1,3 +1,4 @@
+import { normalizeNewlines } from "@/lib/newlines";
 import type { ProductField, ProductInput } from "@/modules/product";
 
 // 商品の登録と更新の画面(SCR-038)の、欄の名前と、送ったあとにまだ直していない誤りを求める処理。
@@ -132,11 +133,15 @@ export function remainingErrorFields(
   });
 }
 
+// 送った値の改行は、ブラウザーが CRLF に変えているため、そろえてから比べる。
 function sameValue(
-  a: ProductInput[ProductField],
-  b: ProductInput[ProductField],
+  sent: ProductInput[ProductField],
+  current: ProductInput[ProductField],
 ): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (typeof sent === "string" && typeof current === "string") {
+    return normalizeNewlines(sent) === normalizeNewlines(current);
+  }
+  return JSON.stringify(sent) === JSON.stringify(current);
 }
 
 // 数の欄の値を、整数に直す。全角の数字とカンマを受け付ける(モジュールの確かめと同じ)。数でないときは null。

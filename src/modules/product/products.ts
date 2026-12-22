@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
+import { normalizeNewlines } from "@/lib/newlines";
 import { characterLength } from "@/lib/text-length";
 
 // 商品(ENT-009。Issue #398)。森びと(生産者)が商品を登録し、下書きを公開し(出品。TRN-046)、販売を止め(FR-033)、コピーする。
@@ -961,7 +962,8 @@ function text(
   field: ProductField,
   errors: Partial<Record<ProductField, ProductInputError>>,
 ): string | null {
-  const trimmed = value.replace(/^\s+|\s+$/g, "");
+  // 改行は LF にそろえ、画面の文字数と同じく、1文字と数える。
+  const trimmed = normalizeNewlines(value).replace(/^\s+|\s+$/g, "");
   if (trimmed === "") {
     return null;
   }

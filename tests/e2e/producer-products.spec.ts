@@ -385,6 +385,16 @@ for (const { device, viewport } of [
       "お客さんの都合の返品",
     ]);
 
+    // 改行のある説明が長すぎるときも、保存していないことを示す。
+    const description = main.getByRole("textbox", { name: "説明" });
+    await description.fill(`▼ 量\n\n${"あ".repeat(3000)}`);
+    await main.getByRole("button", { name: "下書きに保存する" }).click();
+    await expect(alert.getByRole("link")).toHaveText(["説明"]);
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(
+      main.getByText("長すぎます。短くしてください。"),
+    ).toBeVisible();
+
     // 公開中の商品の変更を保存する。
     await page.goto(`/producer/products/${productId}`);
     const name = main.getByRole("textbox", { name: "商品の名前" });
