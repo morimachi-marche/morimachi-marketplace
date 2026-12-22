@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PHOTO_MAX_BYTES, PRODUCT_PHOTO_BUCKET } from "./photo-limits";
+import { PHOTO_MAX_BYTES } from "@/lib/photo-limits";
+import {
+  UNUSED_PHOTOS_BATCH_SIZE,
+  UNUSED_PHOTOS_MAX_BATCHES,
+} from "@/lib/photo-storage";
+
+import { PRODUCT_PHOTO_BUCKET } from "./photo-limits";
 import {
   createProductPhotoUpload,
   deleteUnusedProductPhotos,
   productPhotoUrl,
-  UNUSED_PHOTOS_BATCH_SIZE,
-  UNUSED_PHOTOS_MAX_BATCHES,
 } from "./photos";
 
 // 商品の写真のファイル(Issue #413)。ファイルの保存を置き換えて、送る場所の決め方と、消す処理の進め方を確かめる。

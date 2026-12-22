@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
@@ -182,17 +184,39 @@ export async function setProducerLegalNotice(
   }
 }
 
-// 生産者のページの情報(表示名と紹介文)を入れる。画面を通さずに、公開のページの表示を確かめるためである。
+// 生産者のページの情報を入れる。画面を通さずに、公開のページの表示を確かめるためである。
+// 渡さない項目は、公開の条件(FR-294)がそろう値にする。カバー画像は、ファイルのない場所を入れる(画像そのものは、
+// tests/e2e/producer-profile.spec.ts で、画面から送って確かめる)。
 export async function setProducerPage(
   producerId: string,
-  page: { displayName: string; introduction: string },
+  page: {
+    displayName: string | null;
+    introduction?: string | null;
+    offerings?: string | null;
+    hasCoverPhoto?: boolean;
+    shopAddress?: string;
+    instagramUrl?: string;
+  },
 ): Promise<void> {
+  const {
+    introduction = "テストの紹介です。",
+    offerings = "テストの商品",
+    hasCoverPhoto = true,
+  } = page;
   const sql = openTestDatabase();
   try {
     await sql`
       update public.producer_profiles
-      set display_name = ${page.displayName},
-          introduction = ${page.introduction}
+      set display_name = ${page.displayName}
+      where producer_id = ${producerId}
+    `;
+    await sql`
+      update public.producer_pages
+      set introduction = ${introduction},
+          offerings = ${offerings},
+          cover_photo_path = ${hasCoverPhoto ? `${producerId}/${randomUUID()}.jpg` : null},
+          shop_address = ${page.shopAddress ?? null},
+          instagram_url = ${page.instagramUrl ?? null}
       where producer_id = ${producerId}
     `;
   } finally {

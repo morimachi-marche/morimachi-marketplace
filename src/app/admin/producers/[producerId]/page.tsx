@@ -9,8 +9,11 @@ import {
 import { formatAddress, PREFECTURES } from "@/lib/japanese-address";
 import {
   getProducerDetail,
+  getProducerPage,
   getProducerProfile,
+  missingForPublicPage,
   type ProducerDetail,
+  type ProducerPage,
   type ProducerProfile,
 } from "@/modules/producer";
 
@@ -73,9 +76,10 @@ async function Detail({
       </p>
     );
   }
-  const [removals, profile] = await Promise.all([
+  const [removals, profile, page] = await Promise.all([
     listProducerSecondFactorRemovals(accessToken, producer.id),
     getProducerProfile(accessToken, producer.id),
+    getProducerPage(accessToken, producer.id),
   ]);
   const { result } = await searchParams;
   const message =
@@ -94,7 +98,11 @@ async function Detail({
         </p>
       )}
       <RegistrationSection producer={producer} />
-      <PublicProfileSection profile={profile} />
+      <PublicProfileSection
+        removed={producer.removedAt !== null}
+        profile={profile}
+        page={page}
+      />
       <FeeRateSection producer={producer} />
       <SecondFactorSection producer={producer} removals={removals} />
     </>
@@ -170,9 +178,13 @@ function RegistrationSection({ producer }: { producer: ProducerDetail }) {
 // 生産者の公開の情報(FR-012、FR-014、FR-028)。管理者は、役割が外れた生産者のものも読める(FR-196)。
 // 公開の情報の行は、生産者の役割が付くときに作るため、行がない(null)ことは起きない。起きたときは、まだないと示す。
 function PublicProfileSection({
+  removed,
   profile,
+  page,
 }: {
+  removed: boolean;
   profile: ProducerProfile | null;
+  page: ProducerPage | null;
 }) {
   const notice = profile?.legalNotice ?? null;
   const notEntered = "まだ入れていない";
@@ -197,7 +209,18 @@ function PublicProfileSection({
     ["住所", notice ? formatAddress(notice) : notEntered],
     ["電話番号", notice?.phone ?? notEntered],
     ["表示名", profile?.displayName ?? notEntered],
-    ["紹介文", profile?.introduction ?? notEntered],
+    ["売っているもの", page?.offerings ?? notEntered],
+    ["紹介文", page?.introduction ?? notEntered],
+    [
+      "森びとのページ",
+      removed
+        ? "役割が外れたため、開けない"
+        : page &&
+            missingForPublicPage(profile?.displayName ?? null, page).length ===
+              0
+          ? "公開中"
+          : "準備中",
+    ],
     [
       "発送元の都道府県",
       profile?.shippingPrefectureCode

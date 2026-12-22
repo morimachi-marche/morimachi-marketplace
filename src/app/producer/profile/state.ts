@@ -3,23 +3,29 @@ import type {
   LegalNoticeInput,
   PageField,
   PageInput,
+  PageInputError,
+  PagePublishField,
   ProfileInputError,
   ShippingOriginField,
   ShippingOriginInput,
+  ShopField,
+  ShopInput,
   YamatoCreditContractField,
   YamatoCreditContractInput,
 } from "@/modules/producer";
 
-// 生産者の情報の画面(SCR-039)のフォームの状態。表記、生産者のページの情報、発送元の都道府県、掛売り契約の有無の4つのフォームで使う。
+// 生産者の情報の画面(SCR-039)のフォームの状態。5つのフォームで使う。
 //   idle: まだ送っていない。
 //   invalid: 入力に誤りがある。errors に、項目ごとの誤りが入る。
 // input は、入れられた値である。誤りを返したときも、入れた値を入力欄に戻すために返す。
 // 保存できたときは、同じページへ移り直して結果を示すため、状態は返さない。
+export type ProfileFormError = ProfileInputError | PageInputError;
+
 export type ProfileFormState<Field extends string, Input> =
   | { status: "idle" }
   | {
       status: "invalid";
-      errors: Partial<Record<Field, ProfileInputError>>;
+      errors: Partial<Record<Field, ProfileFormError>>;
       input: Input;
     };
 
@@ -28,6 +34,7 @@ export type LegalNoticeFormState = ProfileFormState<
   LegalNoticeInput
 >;
 export type PageFormState = ProfileFormState<PageField, PageInput>;
+export type ShopFormState = ProfileFormState<ShopField, ShopInput>;
 export type ShippingOriginFormState = ProfileFormState<
   ShippingOriginField,
   ShippingOriginInput
@@ -42,7 +49,8 @@ export const initialProfileFormState = { status: "idle" } as const;
 // 保存したあとに示す結果(?result=)。
 export const PROFILE_RESULTS = {
   legal_notice_saved: "特定商取引法に基づく表記を保存しました。",
-  page_saved: "森びとのページの情報を保存しました。",
+  page_saved: "ページに載せることを保存しました。",
+  shop_saved: "店の情報と SNS を保存しました。",
   shipping_origin_saved: "発送元の都道府県を保存しました。",
   yamato_credit_contract_saved:
     "ヤマト運輸との掛売り契約の有無を保存しました。",
@@ -52,8 +60,27 @@ export type ProfileResult = keyof typeof PROFILE_RESULTS;
 
 export const PROFILE_PATH = "/producer/profile";
 
-// 入力の誤りの文。4つのフォームで同じにする。
-export function profileErrorMessage(error: ProfileInputError): string {
+// ページに載せることの欄の名前。画面の並びの順に書く(誤りの帯に、この順で並べる)。
+export const PAGE_LABELS: Record<PageField, string> = {
+  displayName: "表示名",
+  offerings: "売っているもの",
+  coverPhotoPath: "カバー画像",
+  profilePhotoPath: "プロフィール画像(なければ空のまま)",
+  introduction: "紹介文",
+};
+
+export const PAGE_FORM_ID = "producer-page-content";
+
+// 公開に足りない項目を、欄へのリンクにする。
+export function missingFieldLinks(missing: PagePublishField[]) {
+  return missing.map((field) => ({
+    id: `${PAGE_FORM_ID}-${field}`,
+    label: PAGE_LABELS[field],
+  }));
+}
+
+// 入力の誤りの文。5つのフォームで同じにする。
+export function profileErrorMessage(error: ProfileFormError): string {
   switch (error) {
     case "required":
       return "入力してください。";
@@ -69,5 +96,17 @@ export function profileErrorMessage(error: ProfileInputError): string {
       return "都道府県を選んでください。";
     case "choice_required":
       return "どちらかを選んでください。";
+    case "photo_missing":
+      return "画像の保存の期限が過ぎました。もう一度、画像を選んでください。";
+    case "instagram_invalid":
+      return "Instagram のユーザーネームか、プロフィールの URL を入れてください。";
+    case "line_invalid":
+      return "LINE 公式アカウントの ID(@ で始まる)か、友だち追加の URL を入れてください。";
+    case "x_invalid":
+      return "X のユーザー名か、プロフィールの URL を入れてください。";
+    case "facebook_invalid":
+      return "Facebook のページの URL(https://www.facebook.com/ で始まる)を入れてください。";
+    case "website_invalid":
+      return "https:// で始まる URL を入れてください。";
   }
 }

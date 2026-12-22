@@ -21,6 +21,8 @@ import { createStripeGateway, type ProducerScreen } from "@/modules/stripe";
 import * as consent from "./consent";
 import * as invitations from "./invitations";
 import * as management from "./management";
+import * as page from "./page";
+import * as pagePhotos from "./page-photos";
 import * as profile from "./profile";
 import * as recipients from "./notification-recipients";
 import * as screen from "./screen";
@@ -52,9 +54,6 @@ export type {
   LegalNotice,
   LegalNoticeField,
   LegalNoticeInput,
-  PageField,
-  PageInput,
-  PageValue,
   ProducerProfile,
   ProfileInputError,
   SaveProfileResult,
@@ -66,16 +65,37 @@ export type {
 } from "./profile";
 export {
   DISPLAY_NAME_MAX_LENGTH,
-  INTRODUCTION_MAX_LENGTH,
   REPRESENTATIVE_NAME_MAX_LENGTH,
   SELLER_ADDRESS_LINE_MAX_LENGTH,
   SELLER_BUILDING_MAX_LENGTH,
   SELLER_NAME_MAX_LENGTH,
   validateLegalNotice,
-  validatePage,
   validateShippingOrigin,
   validateYamatoCreditContract,
 } from "./profile";
+export type {
+  PageField,
+  PageInput,
+  PageInputError,
+  PagePublishField,
+  PageValue,
+  ProducerPage,
+  SavePageResult,
+  ShopField,
+  ShopInput,
+  ShopValue,
+} from "./page";
+export {
+  BUSINESS_HOURS_MAX_LENGTH,
+  CLOSED_DAYS_MAX_LENGTH,
+  INTRODUCTION_MAX_LENGTH,
+  missingForPublicPage,
+  OFFERINGS_MAX_LENGTH,
+  SHOP_ADDRESS_MAX_LENGTH,
+  validatePage,
+  validateShop,
+} from "./page";
+export type { PageLinkField } from "./page-links";
 export type {
   ProducerInvitationRecipient,
   ProducerStripeNoticeRecipient,
@@ -320,7 +340,7 @@ export function createProducerScreenSession(
   );
 }
 
-// 生産者の公開の情報(生産者のページの情報、特定商取引法に基づく表記、発送元の都道府県)を、その人のログインの状態で読む
+// 生産者の公開の情報(表示名、特定商取引法に基づく表記、発送元の都道府県)を、その人のログインの状態で読む
 // (AUTH-040)。生産者の情報の画面(SCR-039)と、管理者の生産者の詳細(SCR-048)が呼ぶ。読めないときは null を返す。
 export function getProducerProfile(
   accessToken: string,
@@ -349,12 +369,53 @@ export function saveProducerLegalNotice(
   return profile.saveLegalNotice({ createUserClient }, accessToken, value);
 }
 
-// 生産者のページの情報を保存する(SCR-039。FR-014)。入口は、validatePage で確かめてから呼ぶ。
+// 生産者のページの情報を、その人のログインの状態で読む。生産者の情報の画面(SCR-039)と、管理者の生産者の詳細(SCR-048)が呼ぶ。
+export function getProducerPage(
+  accessToken: string,
+  producerId: string,
+): Promise<page.ProducerPage | null> {
+  return page.getProducerPage({ createUserClient }, accessToken, producerId);
+}
+
+// 公開している生産者のページの情報を、ログインしていない人の立場で読む(SCR-010)。公開していないページには null を返す(FR-294)。
+export function getPublicProducerPage(
+  producerId: string,
+): Promise<page.ProducerPage | null> {
+  return page.getPublicProducerPage({ createPublicClient }, producerId);
+}
+
+// ページに載せることを保存する(SCR-039。FR-014、FR-289、FR-290、FR-332)。入口は、validatePage で確かめてから呼ぶ。
 export function saveProducerPage(
   accessToken: string,
-  value: profile.PageValue,
-): Promise<profile.SaveProfileResult> {
-  return profile.savePage({ createUserClient }, accessToken, value);
+  value: page.PageValue,
+): Promise<page.SavePageResult> {
+  return page.savePage({ createUserClient }, accessToken, value);
+}
+
+// 店の情報と、SNS とウェブサイトのリンクを保存する(SCR-039。FR-292、FR-293)。入口は、validateShop で確かめてから呼ぶ。
+export function saveProducerShop(
+  accessToken: string,
+  value: page.ShopValue,
+): Promise<page.SavePageResult> {
+  return page.saveShop({ createUserClient }, accessToken, value);
+}
+
+// 生産者のページの画像を1枚送るための URL を出す(FR-289、FR-290、SYS-025)。その人のログインの状態で出すため、自分の画像だけを送れる。
+export function createProducerPhotoUpload(owner: {
+  accessToken: string;
+  producerId: string;
+}) {
+  return pagePhotos.createProducerPhotoUpload({ createUserClient }, owner);
+}
+
+// 生産者のページの画像の URL。だれでも見られる。
+export function producerPhotoUrl(path: string): string {
+  return pagePhotos.producerPhotoUrl(requireEnv("SUPABASE_URL"), path);
+}
+
+// どの生産者のページにも使われていない画像を消す(OPS-043)。1日1回の処理が呼ぶ。
+export function deleteUnusedProducerPhotos() {
+  return pagePhotos.deleteUnusedProducerPhotos({ db: createAdminClient() });
 }
 
 // 発送元の都道府県を保存する(SCR-039。FR-028)。入口は、validateShippingOrigin で確かめてから呼ぶ。

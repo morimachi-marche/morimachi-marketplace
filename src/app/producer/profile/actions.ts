@@ -9,12 +9,15 @@ import {
   saveProducerLegalNotice,
   saveProducerPage,
   saveProducerShippingOrigin,
+  saveProducerShop,
   saveProducerYamatoCreditContract,
-  type SaveProfileResult,
+  type SavePageResult,
   type ShippingOriginInput,
+  type ShopInput,
   validateLegalNotice,
   validatePage,
   validateShippingOrigin,
+  validateShop,
   validateYamatoCreditContract,
   type YamatoCreditContractInput,
 } from "@/modules/producer";
@@ -25,6 +28,7 @@ import {
   PROFILE_PATH,
   type ProfileResult,
   type ShippingOriginFormState,
+  type ShopFormState,
   type YamatoCreditContractFormState,
 } from "./state";
 
@@ -67,16 +71,48 @@ export async function savePageAction(
 ): Promise<PageFormState> {
   const input: PageInput = {
     displayName: text(formData.get("displayName")),
+    offerings: text(formData.get("offerings")),
     introduction: text(formData.get("introduction")),
+    coverPhotoPath: text(formData.get("coverPhotoPath")),
+    profilePhotoPath: text(formData.get("profilePhotoPath")),
   };
   const accessToken = await accessTokenOrReopen();
   const validation = validatePage(input);
   if (!validation.ok) {
     return { status: "invalid", errors: validation.errors, input };
   }
+  const result = await saveProducerPage(accessToken, validation.value);
+  // 選んだ画像が、送ってから時間がたって使えなくなったとき。どちらの画像かを示し、選び直してもらう。
+  if (result === "cover_photo_missing" || result === "profile_photo_missing") {
+    const field =
+      result === "cover_photo_missing" ? "coverPhotoPath" : "profilePhotoPath";
+    return { status: "invalid", errors: { [field]: "photo_missing" }, input };
+  }
+  return finish(result, "page_saved", input);
+}
+
+export async function saveShopAction(
+  _previous: ShopFormState,
+  formData: FormData,
+): Promise<ShopFormState> {
+  const input: ShopInput = {
+    shopAddress: text(formData.get("shopAddress")),
+    businessHours: text(formData.get("businessHours")),
+    closedDays: text(formData.get("closedDays")),
+    instagram: text(formData.get("instagram")),
+    line: text(formData.get("line")),
+    x: text(formData.get("x")),
+    facebook: text(formData.get("facebook")),
+    website: text(formData.get("website")),
+  };
+  const accessToken = await accessTokenOrReopen();
+  const validation = validateShop(input);
+  if (!validation.ok) {
+    return { status: "invalid", errors: validation.errors, input };
+  }
   return finish(
-    await saveProducerPage(accessToken, validation.value),
-    "page_saved",
+    await saveProducerShop(accessToken, validation.value),
+    "shop_saved",
     input,
   );
 }
@@ -131,7 +167,7 @@ async function accessTokenOrReopen(): Promise<string> {
 // invalid は、Next.js の確かめを通ったあとでは起きない(データベースの決まりと同じ確かめをしているため)。
 // 起きたときは、入力を消さずに、誤りとしてフォームに戻す(項目は分からないため、項目ごとの誤りは付けない)。
 function finish<Input>(
-  result: SaveProfileResult,
+  result: SavePageResult,
   saved: ProfileResult,
   input: Input,
 ): { status: "invalid"; errors: Record<never, never>; input: Input } {
@@ -141,6 +177,8 @@ function finish<Input>(
     case "not_producer":
       redirect(PROFILE_PATH);
     case "invalid":
+    case "cover_photo_missing":
+    case "profile_photo_missing":
       return { status: "invalid", errors: {}, input };
   }
 }

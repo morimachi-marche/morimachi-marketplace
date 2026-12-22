@@ -1,7 +1,10 @@
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { sendNotification } from "@/modules/notification";
 import { deleteUnusedProductPhotos } from "@/modules/product";
-import { checkProducerStripeAccounts } from "@/modules/producer";
+import {
+  checkProducerStripeAccounts,
+  deleteUnusedProducerPhotos,
+} from "@/modules/producer";
 
 // 1日1回の定期実行の処理の入口(基本設計書の OPS-030)。だれの求めかを確かめ、モジュールを呼ぶだけにする(SYS-050)。
 // 処理は、同じ回が2度呼ばれても、遅れて呼ばれても、同じ結果になるように作ってある(SYS-024、OPS-032)。
@@ -39,18 +42,21 @@ export async function GET(request: Request): Promise<Response> {
     ok = false;
   }
 
-  // どの商品にも使われていない写真を消す(OPS-043)。
-  try {
-    const result = await deleteUnusedProductPhotos();
-    if (result.failed > 0) {
+  // どの商品にも使われていない写真と、どの生産者のページにも使われていない画像を消す(OPS-043)。
+  // 1つが失敗しても、残りは行う。
+  for (const [name, deleteUnused] of [
+    ["使われていない商品の写真の削除", deleteUnusedProductPhotos],
+    ["使われていない生産者のページの画像の削除", deleteUnusedProducerPhotos],
+  ] as const) {
+    try {
+      const result = await deleteUnused();
+      if (result.failed > 0) {
+        ok = false;
+      }
+    } catch (error) {
+      console.error(`1日1回の処理に失敗した: ${name}`, error);
       ok = false;
     }
-  } catch (error) {
-    console.error(
-      "1日1回の処理に失敗した: 使われていない商品の写真の削除",
-      error,
-    );
-    ok = false;
   }
 
   return Response.json({ ok }, { status: ok ? 200 : 500 });

@@ -17,11 +17,9 @@ import {
   type PublicProducerProfileDeps,
   readLegalNoticeDefaults,
   saveLegalNotice,
-  savePage,
   saveShippingOrigin,
   saveYamatoCreditContract,
   validateLegalNotice,
-  validatePage,
   validateShippingOrigin,
   validateYamatoCreditContract,
 } from "./profile";
@@ -171,12 +169,6 @@ describe("validateLegalNotice", () => {
         ...validLegalNotice,
         building: "𠮷".repeat(100),
       }).ok,
-    ).toBe(true);
-    expect(
-      validatePage({ displayName: "𠮷".repeat(50), introduction: "" }).ok,
-    ).toBe(true);
-    expect(
-      validatePage({ displayName: "", introduction: "𠮷".repeat(2000) }).ok,
     ).toBe(true);
   });
 
@@ -359,55 +351,6 @@ describe("readLegalNoticeDefaults", () => {
   });
 });
 
-describe("validatePage", () => {
-  it("送るときに CRLF になった改行を、LF にそろえて1文字と数える", () => {
-    const line = "あ".repeat(999);
-    expect(
-      validatePage({ displayName: "", introduction: `${line}\r\n${line}い` }),
-    ).toEqual({
-      ok: true,
-      value: { displayName: null, introduction: `${line}\n${line}い` },
-    });
-    expect(
-      validatePage({ displayName: "", introduction: `${line}\r\n${line}いう` }),
-    ).toEqual({ ok: false, errors: { introduction: "too_long" } });
-  });
-
-  it("前後の空白を外し、紹介文の中の改行は残す", () => {
-    expect(
-      validatePage({
-        displayName: " 見本農園 ",
-        introduction: "\n 野菜を育てています。\n卵も出します。\n",
-      }),
-    ).toEqual({
-      ok: true,
-      value: {
-        displayName: "見本農園",
-        introduction: "野菜を育てています。\n卵も出します。",
-      },
-    });
-  });
-
-  it("空の項目は、空(null)にする", () => {
-    expect(validatePage({ displayName: " ", introduction: "" })).toEqual({
-      ok: true,
-      value: { displayName: null, introduction: null },
-    });
-  });
-
-  it("長すぎる表示名と紹介文は断る", () => {
-    expect(
-      validatePage({
-        displayName: "あ".repeat(51),
-        introduction: "あ".repeat(2001),
-      }),
-    ).toEqual({
-      ok: false,
-      errors: { displayName: "too_long", introduction: "too_long" },
-    });
-  });
-});
-
 describe("validateShippingOrigin", () => {
   it("都道府県の番号を受け付ける", () => {
     expect(validateShippingOrigin({ prefectureCode: "47" })).toEqual({
@@ -477,7 +420,6 @@ describe("getProducerProfile", () => {
   const row = {
     producer_id: PRODUCER_ID,
     display_name: "見本農園",
-    introduction: null,
     seller_type: "corporation",
     seller_name: "株式会社 見本",
     representative_name: "山田 花子",
@@ -497,7 +439,6 @@ describe("getProducerProfile", () => {
     ).toEqual({
       producerId: PRODUCER_ID,
       displayName: "見本農園",
-      introduction: null,
       legalNotice: {
         sellerType: "corporation",
         sellerName: "株式会社 見本",
@@ -559,7 +500,6 @@ describe("getPublicProducerProfile", () => {
   const row = {
     producer_id: PRODUCER_ID,
     display_name: "見本農園",
-    introduction: "紹介",
     seller_type: "individual",
     seller_name: "山田 太郎",
     representative_name: null,
@@ -664,27 +604,6 @@ describe("公開の情報の保存", () => {
     );
   });
 
-  it("生産者のページの情報は、空の項目を渡さない(データベースで空にする)", async () => {
-    const fake = fakeUserClient({ data: "saved", error: null });
-    await savePage(fake.deps, ACCESS_TOKEN, {
-      displayName: null,
-      introduction: null,
-    });
-    expect(fake.rpc).toHaveBeenCalledWith("producer_save_page", {});
-  });
-
-  it("生産者のページの情報は、入れた項目を渡す", async () => {
-    const fake = fakeUserClient({ data: "saved", error: null });
-    await savePage(fake.deps, ACCESS_TOKEN, {
-      displayName: "見本農園",
-      introduction: "紹介",
-    });
-    expect(fake.rpc).toHaveBeenCalledWith("producer_save_page", {
-      p_display_name: "見本農園",
-      p_introduction: "紹介",
-    });
-  });
-
   it("発送元の都道府県は、番号を渡す", async () => {
     const fake = fakeUserClient({ data: "saved", error: null });
     await saveShippingOrigin(fake.deps, ACCESS_TOKEN, 13);
@@ -725,7 +644,7 @@ describe("公開の情報の保存", () => {
     ).rejects.toThrow("公開の情報の保存の結果が正しくありません");
   });
 
-  it("呼び出しの誤りは、4つの保存のどれでも、そのまま投げる", async () => {
+  it("呼び出しの誤りは、3つの保存のどれでも、そのまま投げる", async () => {
     const error = new Error("db");
     const fake = fakeUserClient({ data: null, error });
     await expect(
@@ -738,12 +657,6 @@ describe("公開の情報の保存", () => {
         addressLine: "千代田区千代田1-1",
         building: null,
         phone: "0311112222",
-      }),
-    ).rejects.toBe(error);
-    await expect(
-      savePage(fake.deps, ACCESS_TOKEN, {
-        displayName: "x",
-        introduction: null,
       }),
     ).rejects.toBe(error);
     await expect(saveShippingOrigin(fake.deps, ACCESS_TOKEN, 13)).rejects.toBe(

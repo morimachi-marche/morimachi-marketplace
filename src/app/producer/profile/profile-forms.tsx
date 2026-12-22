@@ -2,40 +2,33 @@
 
 import { useActionState, useState } from "react";
 
-import { buttonClass } from "@/components/button";
 import { RadioGroup } from "@/components/choice";
 import { submitWithoutReset } from "@/components/form-submit";
 import { Field, fieldDescribedBy, INPUT_CLASS } from "@/components/field";
-import { errorCountTitle, Notice } from "@/components/notice";
-import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
-import { Textarea } from "@/components/textarea";
+import { Notice } from "@/components/notice";
 import { PREFECTURES } from "@/lib/japanese-address";
-import { normalizeNewlines } from "@/lib/newlines";
-import { characterLength } from "@/lib/text-length";
 import type {
   LegalNoticeField,
   LegalNoticeInput,
-  PageField,
-  PageInput,
-  ProfileInputError,
   ShippingOriginInput,
   YamatoCreditContractInput,
 } from "@/modules/producer";
 
 import {
   saveLegalNoticeAction,
-  savePageAction,
   saveShippingOriginAction,
   saveYamatoCreditContractAction,
 } from "./actions";
 import {
-  initialProfileFormState,
-  profileErrorMessage,
-  type ProfileFormState,
-} from "./state";
+  FormResult,
+  remainingErrors,
+  SubmitButton,
+  TextField,
+} from "./form-parts";
+import { initialProfileFormState, profileErrorMessage } from "./state";
 
-// 生産者の情報の画面(SCR-039)の4つのフォーム。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014)、
-// 発送元の都道府県(FR-028)、ヤマト運輸との掛売り契約の有無(FR-286)を、別々に保存する。
+// 生産者の情報の画面(SCR-039)のうち、特定商取引法に基づく表記(FR-012)、発送元の都道府県(FR-028)、
+// ヤマト運輸との掛売り契約の有無(FR-286)のフォーム。別々に保存する。生産者のページのフォームは page-forms.tsx にある。
 // 入力は、状態(useState)で持つ。誤りを返したときに、入れた値を消さないためである。
 // 長さの上限は、サーバーのページから受け取る(モジュールは、サーバーだけが読み込むため)。
 // 保存の結果(savedMessage)と誤りの帯は、保存したフォームのボタンのすぐ上に示す。誤りの帯には、直す欄の名前を並べ、
@@ -47,12 +40,7 @@ export type ProfileFormLimits = {
   representativeNameMaxLength: number;
   addressLineMaxLength: number;
   buildingMaxLength: number;
-  displayNameMaxLength: number;
-  introductionMaxLength: number;
 };
-
-// 誤りを返したが、項目ごとの誤りがないとき(データベースの決まりで断られたとき)の文。
-const FORM_ERROR = "保存できませんでした。入力を確かめてください。";
 
 const SELLER_TYPE_OPTIONS = [
   { value: "individual", label: "個人" },
@@ -74,11 +62,6 @@ const LEGAL_NOTICE_LABELS: Record<LegalNoticeField, string> = {
   addressLine: "市区町村と番地",
   building: "建物名、部屋番号など(なければ空のまま)",
   phone: "電話番号",
-};
-
-const PAGE_LABELS: Record<PageField, string> = {
-  displayName: "表示名(なければ空のまま)",
-  introduction: "紹介文(なければ空のまま)",
 };
 
 // prefilled は、入力欄の最初の値が、生産者が Stripe に登録した情報から作ったものかである(FR-282)。
@@ -238,86 +221,6 @@ export function LegalNoticeForm({
   );
 }
 
-export function PageForm({
-  initial,
-  limits,
-  savedMessage,
-}: {
-  initial: PageInput;
-  savedMessage: string | null;
-  limits: ProfileFormLimits;
-}) {
-  const [state, formAction, pending] = useActionState(
-    savePageAction,
-    initialProfileFormState,
-  );
-  const [values, setValues] = useState<PageInput>(
-    state.status === "invalid" ? state.input : initial,
-  );
-  const [opened] = useState(values);
-  const errors = remainingErrors(state, values);
-  const prefix = "producer-page";
-
-  return (
-    <form action={formAction} className="space-y-6" noValidate>
-      <TextField
-        id={`${prefix}-displayName`}
-        name="displayName"
-        label={PAGE_LABELS.displayName}
-        autoComplete="off"
-        maxLength={limits.displayNameMaxLength}
-        optional
-        value={values.displayName}
-        error={errors.displayName}
-        onChange={(value) =>
-          setValues((current) => ({ ...current, displayName: value }))
-        }
-      />
-      <Field
-        id={`${prefix}-introduction`}
-        label={PAGE_LABELS.introduction}
-        count={{
-          length: characterLength(values.introduction),
-          max: limits.introductionMaxLength,
-        }}
-        error={
-          errors.introduction
-            ? profileErrorMessage(errors.introduction)
-            : undefined
-        }
-      >
-        <Textarea
-          id={`${prefix}-introduction`}
-          name="introduction"
-          rows={6}
-          maxLength={limits.introductionMaxLength}
-          value={values.introduction}
-          onChange={(event) =>
-            setValues((current) => ({
-              ...current,
-              introduction: event.target.value,
-            }))
-          }
-          aria-invalid={errors.introduction !== undefined}
-          aria-describedby={fieldDescribedBy(`${prefix}-introduction`, {
-            count: true,
-            error: errors.introduction,
-          })}
-        />
-      </Field>
-      <FormResult
-        pending={pending}
-        state={state}
-        errors={errors}
-        labels={PAGE_LABELS}
-        idPrefix={prefix}
-        savedMessage={values !== opened ? null : savedMessage}
-      />
-      <SubmitButton pending={pending} label="森びとのページの情報を保存する" />
-    </form>
-  );
-}
-
 export function ShippingOriginForm({
   initial,
   savedMessage,
@@ -421,61 +324,6 @@ export function YamatoCreditContractForm({
   );
 }
 
-function TextField({
-  id,
-  name,
-  label,
-  hint,
-  autoComplete,
-  inputMode,
-  maxLength,
-  optional = false,
-  widthClass,
-  value,
-  error,
-  onChange,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  hint?: string;
-  autoComplete: string;
-  inputMode?: "numeric" | "tel";
-  maxLength?: number;
-  optional?: boolean;
-  // 短い値の欄を、中身の長さに合わせて狭くするクラス(globals.css の「フォームの幅」)
-  widthClass?: string;
-  value: string;
-  error: ProfileInputError | undefined;
-  onChange: (value: string) => void;
-}) {
-  const errorText = error ? profileErrorMessage(error) : undefined;
-  return (
-    <Field
-      id={id}
-      label={label}
-      required={!optional}
-      hint={hint}
-      error={errorText}
-    >
-      <input
-        id={id}
-        name={name}
-        type="text"
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        maxLength={maxLength}
-        required={!optional}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error !== undefined}
-        aria-describedby={fieldDescribedBy(id, { hint, error: errorText })}
-        className={`${INPUT_CLASS} ${widthClass ?? ""}`}
-      />
-    </Field>
-  );
-}
-
 function PrefectureSelect({
   id,
   autoComplete,
@@ -508,87 +356,5 @@ function PrefectureSelect({
         </option>
       ))}
     </select>
-  );
-}
-
-// 送ったあとに値を変えていない欄の誤り。送った値の改行は、ブラウザーが CRLF に変えているため、そろえてから比べる。
-function remainingErrors<Field extends string>(
-  state: ProfileFormState<Field, Record<Field, string>>,
-  values: Record<Field, string>,
-): Partial<Record<Field, ProfileInputError>> {
-  const remaining: Partial<Record<Field, ProfileInputError>> = {};
-  if (state.status === "invalid") {
-    for (const field of Object.keys(state.errors) as Field[]) {
-      if (
-        normalizeNewlines(state.input[field]) ===
-        normalizeNewlines(values[field])
-      ) {
-        remaining[field] = state.errors[field];
-      }
-    }
-  }
-  return remaining;
-}
-
-// 送信のボタンのすぐ上に示す結果。誤りがあるときは、直す欄の数と名前を示し、直す欄がなくなったら消す。
-// 欄ごとの誤りがないのに断られたとき(データベースの決まりで断られたとき)は、確かめるよう示す。
-function FormResult<Field extends string>({
-  pending,
-  state,
-  errors,
-  labels,
-  idPrefix,
-  savedMessage,
-}: {
-  pending: boolean;
-  state: ProfileFormState<Field, Record<Field, string>>;
-  errors: Partial<Record<Field, ProfileInputError>>;
-  labels: Record<Field, string>;
-  idPrefix: string;
-  savedMessage: string | null;
-}) {
-  const fields = (Object.keys(labels) as Field[]).filter(
-    (field) => errors[field],
-  );
-  return (
-    <SubmitResult pending={pending}>
-      {state.status === "idle" ? (
-        savedMessage ? (
-          <Notice kind="info">{savedMessage}</Notice>
-        ) : null
-      ) : fields.length > 0 ? (
-        <Notice
-          kind="error"
-          title={errorCountTitle(fields.length, {
-            allMissing: fields.every(
-              (field) =>
-                errors[field] === "required" ||
-                errors[field] === "choice_required",
-            ),
-          })}
-        >
-          <ErrorFieldLinks
-            fields={fields.map((field) => ({
-              id: `${idPrefix}-${field}`,
-              label: labels[field],
-            }))}
-          />
-        </Notice>
-      ) : Object.keys(state.errors).length === 0 ? (
-        <Notice kind="error">{FORM_ERROR}</Notice>
-      ) : null}
-    </SubmitResult>
-  );
-}
-
-function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className={buttonClass({ fullWidth: true })}
-    >
-      {pending ? "保存しています" : label}
-    </button>
   );
 }

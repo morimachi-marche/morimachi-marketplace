@@ -12,7 +12,7 @@ import type { NextConfig } from "next";
 const isDevelopment = process.env.NODE_ENV === "development";
 const isOnVercel = Boolean(process.env.VERCEL);
 
-// 商品の写真は、ブラウザーから Supabase のファイルの保存に直接送る(基本設計書の SYS-025)。送り先を、その Supabase だけに限る。
+// 商品の写真と森びとのページの画像は、ブラウザーから Supabase のファイルの保存に直接送る(基本設計書の SYS-025)。送り先を、その Supabase だけに限る。
 // 値は、ビルドのときの SUPABASE_URL から読む(秘密の値ではない)。値のないビルドでは、写真を送れず、示せない。
 const supabaseUrl = process.env.SUPABASE_URL
   ? new URL(process.env.SUPABASE_URL)
@@ -46,10 +46,14 @@ const nextConfig: NextConfig = {
   // (基本設計書の OPS-001)。Next.js の公式の文書のとおり、2つを一緒に設定する
   cacheComponents: true,
   partialPrefetching: true,
-  // 商品の写真は、画面の幅に合う大きさと、軽い形式に変えて出す。変換する元は、商品の写真の置き場所に限る(基本設計書の OPS-002)。
+  // 商品の写真と森びとのページの画像は、画面の幅に合う大きさと、軽い形式に変えて出す。
+  // 変換する元は、その2つの置き場所に限る(基本設計書の OPS-002)。
   images: {
     remotePatterns: supabaseUrl
-      ? [new URL("/storage/v1/object/public/product-photos/**", supabaseUrl)]
+      ? ["product-photos", "producer-photos"].map(
+          (bucket) =>
+            new URL(`/storage/v1/object/public/${bucket}/**`, supabaseUrl),
+        )
       : [],
     // 変換する元が手元の番地のときは、Next.js が既定で断る。ローカルの Supabase を使うビルドだけで許す。
     dangerouslyAllowLocalIP: isLocalSupabase,

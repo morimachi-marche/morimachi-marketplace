@@ -58,7 +58,7 @@ select ok(
 )
 from unnest(array[
   'public.producer_save_legal_notice(text, text, text, smallint, text, text, text, text)',
-  'public.producer_save_page(text, text)',
+  'public.producer_save_page(text, text, text, text, text)',
   'public.producer_save_shipping_origin(smallint)',
   'public.producer_save_yamato_credit_contract(boolean)'
 ]::regprocedure[]) f;
@@ -136,7 +136,7 @@ select results_eq(
 );
 select is(
   (select count(*)::integer from public.producer_profiles
-   where display_name is null and introduction is null and seller_type is null and seller_name is null
+   where display_name is null and seller_type is null and seller_name is null
      and representative_name is null and postal_code is null and prefecture_code is null and address_line is null
      and building is null and phone is null
      and shipping_prefecture_code is null),
@@ -410,25 +410,25 @@ select row_eq(
   '保存しなかったときは、前の表記のまま変えない'
 );
 
--- 生産者のページの情報(FR-014)。
-select is(public.producer_save_page('見本農園', '野菜を育てています。'), 'saved', '生産者のページの情報を保存できる');
-select row_eq(
-  $$select display_name, introduction from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'$$,
-  row('見本農園'::text, '野菜を育てています。'::text),
-  '生産者のページの情報が保存される'
+-- 表示名(FR-014)。ページの中身と一緒に保存する(ページの中身は producer_pages.test.sql で確かめる)。
+select is(public.producer_save_page('見本農園'), 'saved', '表示名を保存できる');
+select is(
+  (select display_name from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'),
+  '見本農園',
+  '表示名が保存される'
 );
 select ok(
   (select display_name from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000002')
     is distinct from '見本農園',
-  'ほかの生産者のページの情報は変わらない'
+  'ほかの生産者の表示名は変わらない'
 );
-select is(public.producer_save_page(repeat('あ', 51), null), 'invalid', '長すぎる表示名は、保存しない');
-select is(public.producer_save_page(' 見本', null), 'invalid', '前後に空白のある表示名は、保存しない');
-select is(public.producer_save_page(), 'saved', '生産者のページの情報は、空にできる');
-select row_eq(
-  $$select display_name, introduction from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'$$,
-  row(null::text, null::text),
-  '生産者のページの情報が空になる'
+select is(public.producer_save_page(repeat('あ', 51)), 'invalid', '長すぎる表示名は、保存しない');
+select is(public.producer_save_page(' 見本'), 'invalid', '前後に空白のある表示名は、保存しない');
+select is(public.producer_save_page(), 'saved', '表示名は、空にできる');
+select is(
+  (select display_name from public.producer_profiles where producer_id = '30000000-0000-0000-0000-000000000001'),
+  null,
+  '表示名が空になる'
 );
 
 -- 発送元の都道府県(FR-028)。

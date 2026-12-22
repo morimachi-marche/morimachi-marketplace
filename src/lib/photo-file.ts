@@ -1,12 +1,18 @@
-import {
-  PHOTO_MAX_BYTES,
-  PHOTO_MAX_EDGE,
-} from "@/modules/product/photo-limits";
+import { PHOTO_MAX_BYTES, PHOTO_MAX_EDGE } from "@/lib/photo-limits";
 
-// 商品の写真のファイルを、ブラウザーで JPEG に直して送る(FR-330、SYS-025)。
+// 森びとが選んだ写真(商品の写真、森びとのページの画像)を、ブラウザーで JPEG に直して送る(FR-330、SYS-025)。
 // 直すのは、スマートフォンの写真に入っている、撮影した場所などの情報を取り除くためである。写真は公開の場所に置くため、
 // そのまま送ると、自宅で作業する森びとの住所が分かることがある。絵だけを描き直すと、これらの情報は写らない。
 // 大きさも小さくなり、電波の弱い場所でも送りやすくなる。
+
+// 写真を1枚送るための URL を求めた結果。サーバーの入口(Server Actions)が返す。
+//   signed_out: ログインしていない、または森びとでない。画面で、ログインし直すことを案内する。
+export type PhotoUploadResult =
+  | { status: "ready"; path: string; uploadUrl: string }
+  | { status: "signed_out" };
+
+export const PHOTO_SIGNED_OUT_MESSAGE =
+  "ログインの期限が切れています。別のタブでログインしてから、写真を選び直してください。";
 
 export class PhotoFileError extends Error {
   constructor(readonly reason: "too_large" | "unreadable") {
@@ -70,4 +76,14 @@ export async function sendPhoto(uploadUrl: string, photo: Blob): Promise<void> {
   if (!response.ok) {
     throw new Error(`写真を送れませんでした: ${response.status}`);
   }
+}
+
+// 写真を加えられなかった理由を、画面に示す文にする。
+export function photoProblemMessage(name: string, cause: unknown): string {
+  if (cause instanceof PhotoFileError) {
+    return cause.reason === "too_large"
+      ? `「${name}」は、10MB を超えています。小さい写真を選んでください。`
+      : `「${name}」は、写真として読み込めません。JPEG か PNG の写真を選んでください。`;
+  }
+  return `「${name}」を送れませんでした。電波のよい場所で、もう一度選んでください。`;
 }

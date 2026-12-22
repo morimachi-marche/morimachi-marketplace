@@ -4,20 +4,29 @@ import { Suspense } from "react";
 import { FormSection } from "@/components/form-section";
 import { requireProducer } from "@/lib/current-producer";
 import {
+  BUSINESS_HOURS_MAX_LENGTH,
+  CLOSED_DAYS_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   getProducerLegalNoticeDefaults,
+  getProducerPage,
   getProducerProfile,
   INTRODUCTION_MAX_LENGTH,
+  missingForPublicPage,
+  OFFERINGS_MAX_LENGTH,
+  producerPhotoUrl,
   REPRESENTATIVE_NAME_MAX_LENGTH,
   SELLER_ADDRESS_LINE_MAX_LENGTH,
   SELLER_BUILDING_MAX_LENGTH,
   SELLER_NAME_MAX_LENGTH,
+  SHOP_ADDRESS_MAX_LENGTH,
 } from "@/modules/producer";
 
+import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
+import { PageForm, type PageFormLimits, ShopForm } from "./page-forms";
+import { PageStatus } from "./page-status";
 import {
   LegalNoticeForm,
-  PageForm,
   type ProfileFormLimits,
   ShippingOriginForm,
   YamatoCreditContractForm,
@@ -33,12 +42,19 @@ const limits: ProfileFormLimits = {
   representativeNameMaxLength: REPRESENTATIVE_NAME_MAX_LENGTH,
   addressLineMaxLength: SELLER_ADDRESS_LINE_MAX_LENGTH,
   buildingMaxLength: SELLER_BUILDING_MAX_LENGTH,
-  displayNameMaxLength: DISPLAY_NAME_MAX_LENGTH,
-  introductionMaxLength: INTRODUCTION_MAX_LENGTH,
 };
 
-// 生産者の情報(SCR-039)。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014)、発送元の都道府県(FR-028)、
-// ヤマト運輸との掛売り契約の有無(FR-286)を登録し、更新する。表記の入力欄には、生産者が Stripe に登録した情報を、最初の値として入れる(FR-282)。どれも、だれでも読める公開の情報の表に置く。掛売り契約の有無は、地域別の送料を求めるために使い、購入者が見るページ(生産者のページ(SCR-010)、表記のページ(SCR-011)、商品ページ)には示さない。
+const pageLimits: PageFormLimits = {
+  displayNameMaxLength: DISPLAY_NAME_MAX_LENGTH,
+  offeringsMaxLength: OFFERINGS_MAX_LENGTH,
+  introductionMaxLength: INTRODUCTION_MAX_LENGTH,
+  shopAddressMaxLength: SHOP_ADDRESS_MAX_LENGTH,
+  businessHoursMaxLength: BUSINESS_HOURS_MAX_LENGTH,
+  closedDaysMaxLength: CLOSED_DAYS_MAX_LENGTH,
+};
+
+// 生産者の情報(SCR-039)。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292、FR-332)、発送元の都道府県(FR-028)、
+// ヤマト運輸との掛売り契約の有無(FR-286)を登録し、更新する。表記の入力欄には、生産者が Stripe に登録した情報を、最初の値として入れる(FR-282)。ページの情報のほかは、だれでも読める公開の情報の表に置く。ページの情報は、公開の条件(FR-294)がそろうまで、本人と管理者だけが読める。掛売り契約の有無は、地域別の送料を求めるために使い、購入者が見るページ(生産者のページ(SCR-010)、表記のページ(SCR-011)、商品ページ)には示さない。
 export default function ProducerProfilePage({
   searchParams,
 }: PageProps<"/producer/profile">) {
@@ -57,8 +73,11 @@ async function ProducerProfile({
   searchParams,
 }: Pick<PageProps<"/producer/profile">, "searchParams">) {
   const { accessToken, producer } = await requireProducer(PROFILE_PATH);
-  const profile = await getProducerProfile(accessToken, producer.producerId);
-  if (!profile) {
+  const [profile, page] = await Promise.all([
+    getProducerProfile(accessToken, producer.producerId),
+    getProducerPage(accessToken, producer.producerId),
+  ]);
+  if (!profile || !page) {
     // 行は、生産者の役割が付くときに作るため、役割が外れていない生産者では起きない。
     throw new Error("生産者の公開の情報の行がありません");
   }
@@ -88,7 +107,24 @@ async function ProducerProfile({
     Object.values(legalNoticeInitial).some((value) => value !== "");
   const pageInitial = {
     displayName: profile.displayName ?? "",
-    introduction: profile.introduction ?? "",
+    offerings: page.offerings ?? "",
+    introduction: page.introduction ?? "",
+  };
+  const photo = (path: string | null) =>
+    path === null ? null : { path, url: producerPhotoUrl(path) };
+  const pagePhotos = {
+    cover: photo(page.coverPhotoPath),
+    profile: photo(page.profilePhotoPath),
+  };
+  const shopInitial = {
+    shopAddress: page.shopAddress ?? "",
+    businessHours: page.businessHours ?? "",
+    closedDays: page.closedDays ?? "",
+    instagram: page.links.instagram ?? "",
+    line: page.links.line ?? "",
+    x: page.links.x ?? "",
+    facebook: page.links.facebook ?? "",
+    website: page.links.website ?? "",
   };
   const yamatoCreditContractInitial = {
     hasContract:
@@ -127,14 +163,38 @@ async function ProducerProfile({
         <FormSection
           id="producer-page"
           title="森びとのページ"
-          description="森びとのページで公開されます。"
+          description="お客さんが見る、あなたのページです。"
         >
-          <PageForm
-            key={JSON.stringify(pageInitial)}
-            initial={pageInitial}
-            savedMessage={savedMessage("page_saved")}
-            limits={limits}
+          <PageStatus
+            missing={missingForPublicPage(profile.displayName, page)}
+            pagePath={producerPagePath(producer.producerId)}
           />
+          <FormSection
+            id="producer-page-content"
+            title="ページに載せること"
+            headingLevel={3}
+          >
+            <PageForm
+              key={JSON.stringify([pageInitial, pagePhotos])}
+              initial={pageInitial}
+              initialPhotos={pagePhotos}
+              savedMessage={savedMessage("page_saved")}
+              limits={pageLimits}
+            />
+          </FormSection>
+          <FormSection
+            id="producer-shop"
+            title="店の情報と SNS"
+            description="どれも、なければ空のままにします。入れた項目だけが、ページに出ます。"
+            headingLevel={3}
+          >
+            <ShopForm
+              key={JSON.stringify(shopInitial)}
+              initial={shopInitial}
+              savedMessage={savedMessage("shop_saved")}
+              limits={pageLimits}
+            />
+          </FormSection>
         </FormSection>
 
         <FormSection
