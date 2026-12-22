@@ -7,6 +7,7 @@ import { requireEnv } from "@/lib/env";
 import {
   getPublicProducerPage,
   getPublicProducerProfile,
+  listPublicPageArticles,
   producerPhotoUrl,
 } from "@/modules/producer";
 
@@ -14,7 +15,7 @@ import { legalNoticePath, producerPagePath } from "./paths";
 import { ProducerPageView } from "./producer-page-view";
 
 // 生産者のページ(SCR-010)。だれでも開ける(FR-210)。公開の条件(FR-294)がそろったページには、生産者が登録した項目を示す(FR-295)。
-// そろっていない間は、準備中であることと、特定商取引法に基づく表記へのリンク(FR-013)だけを示す。準備中のページも開けるのは、
+// 紹介の記事(FR-291)は、「こだわり」として示す。そろっていない間は、準備中であることと、特定商取引法に基づく表記へのリンク(FR-013)だけを示す。準備中のページも開けるのは、
 // Stripe のアカウントのウェブサイトの項目に、この URL を入れているためである。公開しているかは、データベースの行ごとの決まりが
 // 決める(読めないページは、準備中か、役割が外れている)。役割が外れた生産者と、記録にない生産者は、見つからないと示す(FR-163)。
 // 生産者の商品(FR-295、FR-299)は、「商品の一覧と商品ページ」で足す。
@@ -60,12 +61,17 @@ async function Producer({
   params,
 }: Pick<PageProps<"/producers/[producerId]">, "params">) {
   const { producerId } = await params;
-  const published = await getPublished(producerId);
+  // 記事は、公開しているページのものだけが読める(行ごとの決まり)。準備中のページでは、空で返る。
+  const [published, articles] = await Promise.all([
+    getPublished(producerId),
+    listPublicPageArticles(producerId),
+  ]);
   if (published) {
     return (
       <ProducerPageView
         displayName={published.displayName}
         page={published.page}
+        articles={articles}
         pageUrl={new URL(
           producerPagePath(producerId),
           requireEnv("SITE_URL"),

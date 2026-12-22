@@ -4,10 +4,13 @@ import type { ReactNode } from "react";
 import { ShareButton } from "@/components/share-button";
 import { TextLink } from "@/components/text-link";
 import {
+  type PageArticle,
   type PageLinkField,
   type ProducerPage,
   producerPhotoUrl,
 } from "@/modules/producer";
+
+import { ArticlesSection } from "./articles-section";
 
 // 公開している生産者のページ(SCR-010)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
 // (作業環境で、データベースなしに画面を確かめるため)。配置は、見た目の案(Issue #371)の「森びとのページ」のとおり。
@@ -15,11 +18,14 @@ import {
 export function ProducerPageView({
   displayName,
   page,
+  articles,
   pageUrl,
   legalNoticePath,
 }: {
   displayName: string;
   page: ProducerPage;
+  // 紹介の記事(FR-291)。ページに並べる順。
+  articles: PageArticle[];
   pageUrl: string;
   legalNoticePath: string;
 }) {
@@ -85,6 +91,16 @@ export function ProducerPageView({
           </div>
         </div>
       </div>
+      {articles.length > 0 ? (
+        <ArticlesSection
+          articles={articles.map((article) => ({
+            id: article.id,
+            heading: article.heading,
+            body: article.body,
+            photoUrl: producerPhotoUrl(article.photoPath),
+          }))}
+        />
+      ) : null}
       <ShopSection page={page} />
       <p className="mx-auto w-full max-w-content px-4 pt-6 tablet:px-6 pc:px-8">
         <TextLink

@@ -223,3 +223,27 @@ export async function setProducerPage(
     await sql.end();
   }
 }
+
+// 生産者のページの紹介の記事を、渡した順に入れる(FR-291)。画面を通さずに、一覧と、公開のページの表示を確かめるためである。
+// 画像は、ファイルのない場所を入れる(画像そのものは、tests/e2e/producer-articles.spec.ts で、画面から送って確かめる)。
+// 入れた記事の id を、渡した順に返す。
+export async function addProducerPageArticles(
+  producerId: string,
+  articles: { heading: string; body: string }[],
+): Promise<string[]> {
+  const sql = openTestDatabase();
+  try {
+    const ids: string[] = [];
+    for (const [index, article] of articles.entries()) {
+      const [row] = await sql<{ id: string }[]>`
+        insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body)
+        values (${producerId}, ${index + 1}, ${`${producerId}/${randomUUID()}.jpg`}, ${article.heading}, ${article.body})
+        returning id
+      `;
+      ids.push(row.id);
+    }
+    return ids;
+  } finally {
+    await sql.end();
+  }
+}
