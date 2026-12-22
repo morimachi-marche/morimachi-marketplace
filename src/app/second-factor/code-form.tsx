@@ -31,7 +31,6 @@ export function SecondFactorCodeForm({ next }: { next: string }) {
   return (
     <form action={formAction} className="mt-6 space-y-6" noValidate>
       <ScriptedMarker />
-      {message && <Notice kind="error">{message}</Notice>}
 
       <input type="hidden" name="next" value={next} />
 
@@ -50,6 +49,8 @@ export function SecondFactorCodeForm({ next }: { next: string }) {
           className={`${INPUT_CLASS} tracking-widest`}
         />
       </Field>
+
+      {message && <Notice kind="error">{message}</Notice>}
 
       <button
         type="submit"

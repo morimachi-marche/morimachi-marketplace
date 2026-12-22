@@ -18,6 +18,7 @@ import {
   INPUT_CLASS,
 } from "@/components/field";
 import { errorCountTitle, Notice } from "@/components/notice";
+import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 
 // 招待への同意のフォーム(SCR-032。FR-002、FR-003、FR-212、FR-255)。リンクの値を hidden に入れ、入口を呼ぶ(AUTH-017)。
 // hasMember は、ページを開いたときに、招待されたメールアドレスの会員がいたかである。いないときだけ、パスワードを決める欄と、
@@ -49,15 +50,28 @@ export function ConsentForm({
     returnedInput?.agreedToBuyerTerms ?? false,
   );
 
+  // パスワードは、送った値を入口が返さないため、結果が返ったあとに変えたかどうかを持つ。
+  const [passwordEditedAfter, setPasswordEditedAfter] = useState<
+    typeof state | null
+  >(null);
+
   if (state.status !== "idle" && state.status !== "invalid") {
     return <InvitationMessage status={state.status} />;
   }
 
   const errors = state.status === "invalid" ? state.errors : [];
-  const passwordErrors = errors.filter(
-    (error) => error === "password_too_short" || error === "password_too_long",
-  );
-  const termsError = errors.includes("terms_not_agreed");
+  // 送ったあとに値を変えた欄は、赤い文字も、帯の項目の名前も、送り直す前に消す。
+  const passwordErrors =
+    passwordEditedAfter === state
+      ? []
+      : errors.filter(
+          (error) =>
+            error === "password_too_short" || error === "password_too_long",
+        );
+  const buyerTermsMissing = !hasMember && !agreedToBuyerTerms;
+  const termsError =
+    errors.includes("terms_not_agreed") &&
+    (buyerTermsMissing || !agreedToProducerTerms);
   // 空のまま送られたパスワードは、「入力してください」と示す(議事録_2026_1219)
   const passwordMissing = passwordErrors.length > 0 && password === "";
   const passwordHint = `${passwordMinLength}文字以上にしてください。`;
@@ -67,9 +81,21 @@ export function ConsentForm({
         ? "パスワードを入力してください。"
         : passwordErrors.map((error) => errorMessage(error)).join("")
       : undefined;
-  const errorCount = [passwordErrors.length > 0, termsError].filter(
-    Boolean,
-  ).length;
+  const errorFields = [
+    ...(passwordErrors.length > 0
+      ? [{ id: "producer-consent-password", label: "パスワード" }]
+      : []),
+    ...(termsError
+      ? [
+          {
+            id: buyerTermsMissing
+              ? "producer-consent-agreedToBuyerTerms"
+              : "producer-consent-agreedToProducerTerms",
+            label: "規約への同意",
+          },
+        ]
+      : []),
+  ];
 
   return (
     <form
@@ -78,14 +104,6 @@ export function ConsentForm({
       className="mt-6 space-y-6"
       noValidate
     >
-      {errorCount > 0 && (
-        <Notice
-          kind="error"
-          title={errorCountTitle(errorCount, {
-            allMissing: passwordErrors.length === 0 || passwordMissing,
-          })}
-        />
-      )}
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="newMember" value={String(!hasMember)} />
 
@@ -119,7 +137,10 @@ export function ConsentForm({
             autoComplete="new-password"
             required
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setPasswordEditedAfter(state);
+            }}
             aria-invalid={passwordErrors.length > 0}
             aria-describedby={fieldDescribedBy("producer-consent-password", {
               hint: passwordHint,
@@ -194,6 +215,18 @@ export function ConsentForm({
         )}
       </div>
 
+      <SubmitResult pending={pending}>
+        {errorFields.length > 0 && (
+          <Notice
+            kind="error"
+            title={errorCountTitle(errorFields.length, {
+              allMissing: passwordErrors.length === 0 || passwordMissing,
+            })}
+          >
+            <ErrorFieldLinks fields={errorFields} />
+          </Notice>
+        )}
+      </SubmitResult>
       <button
         type="submit"
         disabled={pending}

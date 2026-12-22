@@ -44,6 +44,7 @@ async function NewProduct() {
           initial={newProductInput}
           initialPhotos={[]}
           initialTarget={null}
+          savedMessage={null}
           published={false}
           applicationFeePercent={applicationFeePercent}
           limits={productFormLimits}

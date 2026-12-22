@@ -32,7 +32,6 @@ export function AdminLoginForm() {
   return (
     <form action={formAction} className="mt-6 space-y-6" noValidate>
       <ScriptedMarker />
-      {message && <Notice kind="error">{message}</Notice>}
 
       <Field id="admin-login-email" label="メールアドレス" required>
         <input
@@ -57,6 +56,8 @@ export function AdminLoginForm() {
           className={INPUT_CLASS}
         />
       </Field>
+
+      {message && <Notice kind="error">{message}</Notice>}
 
       <button
         type="submit"

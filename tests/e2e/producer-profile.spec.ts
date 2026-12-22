@@ -60,6 +60,25 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
     legalNotice.getByText("個人か法人かを選んでください。"),
   ).toBeVisible();
 
+  // 帯の項目の名前を押すと、その欄に移る。値を入れると、送り直す前に、赤い文字も帯の名前も消える。
+  const legalNoticeAlert = legalNotice.getByRole("alert");
+  await expect(legalNoticeAlert.getByRole("link")).toHaveText([
+    "個人か法人か",
+    "氏名(名称)",
+    "郵便番号",
+    "都道府県",
+    "市区町村と番地",
+    "電話番号",
+  ]);
+  await legalNoticeAlert.getByRole("link", { name: "電話番号" }).click();
+  const phone = legalNotice.getByRole("textbox", { name: "電話番号" });
+  await expect(phone).toBeFocused();
+  await phone.fill("03-1111-2222");
+  await expect(legalNotice.getByText("入力してください。")).toHaveCount(4);
+  await expect(
+    legalNoticeAlert.getByRole("link", { name: "電話番号" }),
+  ).toHaveCount(0);
+
   // 法人を選ぶと、代表者または責任者の氏名の欄が出て、空のままでは保存しない。住所は、分けて入れる。
   await legalNotice.getByRole("radio", { name: "法人" }).check();
   await legalNotice
@@ -116,11 +135,12 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
   await expect(page).toHaveURL(
     /\/producer\/profile\?result=legal_notice_saved$/,
   );
+  // 保存の結果は、保存したフォームの中の、ボタンのすぐ上に示す。
   await expect(
-    visibleMain(page).getByRole("status").filter({
+    legalNotice.getByRole("status").filter({
       hasText: "特定商取引法に基づく表記を保存しました。",
     }),
-  ).toBeVisible();
+  ).toBeInViewport({ ratio: 1 });
   // 保存した値が、入力欄に入っている。郵便番号と電話番号は、ハイフンを外した形で保存する。
   await expect(legalNotice.getByRole("radio", { name: "法人" })).toBeChecked();
   await expect(postalCode).toHaveValue("1000001");
@@ -178,10 +198,14 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
     .click();
   await expect(page).toHaveURL(/\?result=page_saved$/);
   await expect(
-    visibleMain(page).getByRole("status").filter({
+    producerPage.getByRole("status").filter({
       hasText: "森びとのページの情報を保存しました。",
     }),
-  ).toBeVisible();
+  ).toBeInViewport({ ratio: 1 });
+  // ほかのフォームの結果は残さない。
+  await expect(
+    visibleMain(page).getByText("特定商取引法に基づく表記を保存しました。"),
+  ).toHaveCount(0);
   await expect(
     producerPage.getByRole("textbox", { name: "紹介文(なければ空のまま)" }),
   ).toHaveValue("野菜を育てています。\n漬物も出します。");
@@ -223,10 +247,8 @@ test("生産者は、生産者の情報の画面で、表記、生産者のペ�
   await saveContract.click();
   await expect(page).toHaveURL(/\?result=yamato_credit_contract_saved$/);
   await expect(
-    visibleMain(page).getByText(
-      "ヤマト運輸との掛売り契約の有無を保存しました。",
-    ),
-  ).toBeVisible();
+    creditContract.getByText("ヤマト運輸との掛売り契約の有無を保存しました。"),
+  ).toBeInViewport({ ratio: 1 });
   await expect(noContract).toBeChecked();
   // 変えられる。表記と同じく、結果のないページを開き直してから保存し、読み込み直して、保存された値を確かめる。
   await page.goto("/producer/profile");

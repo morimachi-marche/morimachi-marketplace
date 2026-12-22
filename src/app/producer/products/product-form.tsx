@@ -15,6 +15,11 @@ import {
 } from "@/components/field";
 import { FormSection } from "@/components/form-section";
 import { errorCountTitle, Notice } from "@/components/notice";
+import {
+  type ErrorField,
+  ErrorFieldLinks,
+  SubmitResult,
+} from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
 import { Textarea } from "@/components/textarea";
 import { characterLength } from "@/lib/text-length";
@@ -27,6 +32,11 @@ import type {
 import { estimatePayout } from "@/modules/product/payout";
 
 import { saveProductAction } from "./actions";
+import {
+  parseInteger,
+  productFieldLabel,
+  remainingErrorFields,
+} from "./form-errors";
 import { createPhotoUploadAction } from "./photo-actions";
 import { type FormPhoto, PhotoField } from "./photo-field";
 import {
@@ -117,6 +127,7 @@ export function ProductForm({
   initial,
   initialPhotos,
   initialTarget,
+  savedMessage,
   published,
   applicationFeePercent,
   limits,
@@ -126,6 +137,8 @@ export function ProductForm({
   initialPhotos: FormPhoto[];
   // 直す商品と、画面を開いたときの版の番号。新しい商品では null。
   initialTarget: ProductFormTarget;
+  // 保存したあとに開き直したときの、結果の文。送信のボタンのすぐ上に示す。
+  savedMessage: string | null;
   // 公開中の商品。下書きに戻せず、受け渡しの方法を変えられない(FR-312)。
   published: boolean;
   applicationFeePercent: number;
@@ -146,9 +159,27 @@ export function ProductForm({
   const [uploading, setUploading] = useState(false);
   const busy = pending || uploading;
   const target = state.status === "idle" ? initialTarget : state.target;
+  const [opened] = useState({ values, photos });
   const update = (key: Exclude<ProductField, "photoPaths">, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
-  const error = fieldErrors(state);
+  const label = (field: ProductField) => productFieldLabel(field, values);
+
+  // 送ったあとに値を変えた欄は、赤い文字も、帯の項目の名前も、送り直す前に消す。
+  const remaining =
+    state.status === "idle"
+      ? []
+      : remainingErrorFields(stateErrorFields(state), state.input, {
+          ...values,
+          photoPaths: photos.map((photo) => photo.path),
+        });
+  const error = (field: ProductField) =>
+    remaining.some((item) => item.field === field)
+      ? fieldErrorMessage(state, field)
+      : undefined;
+  const licenseError = isLicenseMissing(state) && !licenseConfirmed;
+  // 保存の結果は、そのあとに値を変えたら消す。ボタンのすぐ上に残すと、変えた値も保存したように見えるため。
+  const edited =
+    values !== opened.values || photos !== opened.photos || licenseConfirmed;
 
   // 数え方が空のときは、保存で「個」になるため、画面でも「個」と示す。
   const unit = values.unitLabel.trim() || limits.defaultUnitLabel;
@@ -172,8 +203,6 @@ export function ProductForm({
           <input type="hidden" name="version" value={target.version} />
         </>
       ) : null}
-      <FormNotice state={state} published={published} target={target} />
-
       <FormSection id="product-photo" number={1} title="写真">
         <PhotoField
           photos={photos}
@@ -189,7 +218,7 @@ export function ProductForm({
         <TextField
           id="product-name"
           name="name"
-          label="商品の名前"
+          label={label("name")}
           required
           maxLength={limits.nameMaxLength}
           value={values.name}
@@ -199,7 +228,7 @@ export function ProductForm({
         <TextAreaField
           id="product-description"
           name="description"
-          label="説明"
+          label={label("description")}
           required
           hint="書くことの見出し(▼ どんな商品か など)を、初めから入れてあります。要らない見出しは、消してかまいません。"
           rows={8}
@@ -211,7 +240,7 @@ export function ProductForm({
         <TextField
           id="product-price"
           name="price"
-          label="価格(税込)"
+          label={label("price")}
           required
           hint="消費税を含めた、お客さんが払う額です。50円から入れられます。"
           inputMode="numeric"
@@ -229,7 +258,7 @@ export function ProductForm({
         <RadioGroup
           id="product-taxRate"
           name="taxRate"
-          legend="消費税の税率"
+          legend={label("taxRate")}
           options={TAX_RATE_OPTIONS}
           value={values.taxRate}
           onChange={(value) => update("taxRate", value)}
@@ -239,7 +268,7 @@ export function ProductForm({
         <TextField
           id="product-unitLabel"
           name="unitLabel"
-          label="数え方"
+          label={label("unitLabel")}
           hint="在庫の数と、買える数の単位です。「パック」「本」「袋」などに変えられます。"
           maxLength={limits.unitLabelMaxLength}
           widthClass="tablet:max-w-field-postal"
@@ -250,7 +279,7 @@ export function ProductForm({
         <TextField
           id="product-stock"
           name="stock"
-          label="在庫の数"
+          label={label("stock")}
           required
           hint="売れると、自動で減ります。0になると「在庫切れ」と出ます。"
           inputMode="numeric"
@@ -274,7 +303,7 @@ export function ProductForm({
         <RadioGroup
           id="product-fulfillmentMethod"
           name={published ? "fulfillmentMethodShown" : "fulfillmentMethod"}
-          legend="受け渡しの方法"
+          legend={label("fulfillmentMethod")}
           options={FULFILLMENT_OPTIONS}
           value={values.fulfillmentMethod}
           onChange={(value) => update("fulfillmentMethod", value)}
@@ -293,7 +322,7 @@ export function ProductForm({
             <RadioGroup
               id="product-shippingFeeType"
               name="shippingFeeType"
-              legend="送料"
+              legend={label("shippingFeeType")}
               options={SHIPPING_FEE_OPTIONS}
               value={values.shippingFeeType}
               onChange={(value) => update("shippingFeeType", value)}
@@ -304,7 +333,7 @@ export function ProductForm({
               <TextField
                 id="product-flatShippingFee"
                 name="flatShippingFee"
-                label="送料の額(税込)"
+                label={label("flatShippingFee")}
                 required
                 inputMode="numeric"
                 prefix="¥"
@@ -318,7 +347,7 @@ export function ProductForm({
               <>
                 <Field
                   id="product-regionalSize"
-                  label="荷物のサイズ"
+                  label={label("regionalSize")}
                   required
                   hint={`ふつうの宅急便は200サイズまで、クール宅急便は${limits.coolSizeMax}サイズまでです。`}
                   error={error("regionalSize")}
@@ -380,7 +409,7 @@ export function ProductForm({
         <TextField
           id="product-maxQuantity"
           name="maxQuantity"
-          label="1回の注文で買える数"
+          label={label("maxQuantity")}
           required
           hint={
             isShipping
@@ -400,7 +429,7 @@ export function ProductForm({
             <TextField
               id="product-deliveryDays"
               name="deliveryDays"
-              label="発送までの日数"
+              label={label("deliveryDays")}
               required
               hint={`1日から${limits.deliveryDaysMax}日までです。`}
               inputMode="numeric"
@@ -414,7 +443,7 @@ export function ProductForm({
             <RadioGroup
               id="product-acceptsDeliveryDate"
               name="acceptsDeliveryDate"
-              legend="日時の指定"
+              legend={label("acceptsDeliveryDate")}
               options={DELIVERY_DATE_OPTIONS}
               value={values.acceptsDeliveryDate === "on" ? "on" : "off"}
               onChange={(value) =>
@@ -433,7 +462,7 @@ export function ProductForm({
           <TextAreaField
             id="product-pickupPlace"
             name="pickupPlace"
-            label="受け取る場所"
+            label={label("pickupPlace")}
             required
             hint="お客さんが受け取りに行く場所です。店の名前と住所、目印などを書きます。"
             rows={3}
@@ -449,7 +478,7 @@ export function ProductForm({
             <TextField
               id="product-preparationDays"
               name="preparationDays"
-              label={isPickup ? "受け取れる日" : "届く日を選べる日"}
+              label={label("preparationDays")}
               required
               hint={
                 isPickup
@@ -467,7 +496,7 @@ export function ProductForm({
             {isPickup && preparationDays === 0 ? (
               <Field
                 id="product-sameDayOrderDeadline"
-                label="当日受け取りの締め切り時刻"
+                label={label("sameDayOrderDeadline")}
                 required
                 hint="この時刻までの注文は、その日に受け取れます。過ぎた注文は、翌日からの受け取りになります。"
                 error={error("sameDayOrderDeadline")}
@@ -500,7 +529,7 @@ export function ProductForm({
           <TextField
             id="product-cancellationFeePercent"
             name="cancellationFeePercent"
-            label="キャンセル料"
+            label={label("cancellationFeePercent")}
             required
             hint="受け取る日の前日までのキャンセルは、無料です。当日のキャンセルと、受け取りに来なかったときに、価格のこの率までのキャンセル料をいただけます。率は、お客さんが買う前に示します。"
             inputMode="numeric"
@@ -516,7 +545,7 @@ export function ProductForm({
         <RadioGroup
           id="product-acceptsBuyerReturns"
           name="acceptsBuyerReturns"
-          legend="お客さんの都合の返品"
+          legend={label("acceptsBuyerReturns")}
           options={RETURNS_OPTIONS}
           value={values.acceptsBuyerReturns}
           onChange={(value) => update("acceptsBuyerReturns", value)}
@@ -534,7 +563,7 @@ export function ProductForm({
         <TextAreaField
           id="product-orderQuestion"
           name="orderQuestion"
-          label="注文のときの質問"
+          label={label("orderQuestion")}
           hint="詰め合わせの中身など、注文のときに聞きたいことがあれば書きます。例: 「おにぎりの種類と数を書いてください(うめ、鮭、シーチキン)」"
           rows={3}
           maxLength={limits.orderQuestionMaxLength}
@@ -558,7 +587,7 @@ export function ProductForm({
         <TextAreaField
           id="product-labelingText"
           name="labeling"
-          label="商品の表示"
+          label={label("labeling")}
           hint="原材料、内容量、賞味期限、保存方法など、法律で表示が必要なものを書きます。"
           rows={4}
           maxLength={limits.labelingMaxLength}
@@ -569,6 +598,39 @@ export function ProductForm({
       </FormSection>
 
       <FormSection id="product-confirm" number={6} title="確認">
+        {published ? null : (
+          <div className="flex flex-col gap-1.5 rounded-input border border-border-strong px-4 py-3">
+            <Checkbox
+              name="licenseConfirmed"
+              label="この商品を作って売るために必要な許可や届け出は、すべて済ませていて、期限も切れていません"
+              checked={licenseConfirmed}
+              onChange={(event) => setLicenseConfirmed(event.target.checked)}
+              error={licenseError}
+              aria-describedby={
+                licenseError ? "product-license-error" : undefined
+              }
+            />
+            {licenseError ? (
+              <FieldError id="product-license-error">
+                公開するには、確かめてチェックを入れてください。
+              </FieldError>
+            ) : (
+              <p className="text-note text-text-muted">
+                公開するたびに確かめます。下書きの保存には要りません。
+              </p>
+            )}
+          </div>
+        )}
+        <SubmitResult pending={pending}>
+          <FormNotice
+            state={state}
+            remaining={remaining}
+            licenseError={licenseError}
+            published={published}
+            target={target}
+            savedMessage={edited ? null : savedMessage}
+          />
+        </SubmitResult>
         {published ? (
           <button
             type="submit"
@@ -581,27 +643,6 @@ export function ProductForm({
           </button>
         ) : (
           <>
-            <div className="flex flex-col gap-1.5 rounded-input border border-border-strong px-4 py-3">
-              <Checkbox
-                name="licenseConfirmed"
-                label="この商品を作って売るために必要な許可や届け出は、すべて済ませていて、期限も切れていません"
-                checked={licenseConfirmed}
-                onChange={(event) => setLicenseConfirmed(event.target.checked)}
-                error={licenseError(state)}
-                aria-describedby={
-                  licenseError(state) ? "product-license-error" : undefined
-                }
-              />
-              {licenseError(state) ? (
-                <FieldError id="product-license-error">
-                  公開するには、確かめてチェックを入れてください。
-                </FieldError>
-              ) : (
-                <p className="text-note text-text-muted">
-                  公開するたびに確かめます。下書きの保存には要りません。
-                </p>
-              )}
-            </div>
             <button
               type="submit"
               name="intent"
@@ -711,30 +752,39 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-// フォームの上の帯。保存しなかったとき、下書きには保存したが公開できなかったときに、理由と直す場所を示す。
+// 送信のボタンのすぐ上に示す帯。保存した結果と、保存しなかったとき、下書きには保存したが公開できなかったときの、
+// 理由と直す欄を示す。直す欄(remaining)がなくなったら、帯も消す。
 function FormNotice({
   state,
+  remaining,
+  licenseError,
   published,
   target,
+  savedMessage,
 }: {
   state: ProductFormState;
+  remaining: (ErrorField & { field: ProductField })[];
+  licenseError: boolean;
   published: boolean;
   target: ProductFormTarget;
+  savedMessage: string | null;
 }) {
   switch (state.status) {
     case "idle":
-      return null;
-    case "invalid": {
-      const kinds = Object.values(state.errors);
-      return (
+      return savedMessage ? <Notice kind="info">{savedMessage}</Notice> : null;
+    case "invalid":
+      return remaining.length > 0 ? (
         <Notice
           kind="error"
-          title={errorCountTitle(kinds.length, {
-            allMissing: kinds.every((kind) => kind === "required"),
+          title={errorCountTitle(remaining.length, {
+            allMissing: remaining.every(
+              ({ field }) => state.errors[field] === "required",
+            ),
           })}
-        />
-      );
-    }
+        >
+          <ErrorFieldLinks fields={remaining} />
+        </Notice>
+      ) : null;
     case "save_failed":
       switch (state.failure) {
         case "conflict":
@@ -767,23 +817,32 @@ function FormNotice({
             </Notice>
           );
         case "invalid":
-          return published && state.missing.length > 0 ? (
+          if (!published || state.missing.length === 0) {
+            return <Notice kind="error">{FORM_ERROR}</Notice>;
+          }
+          return remaining.length > 0 ? (
             <Notice
               kind="error"
-              title={`公開中の商品は、必須の項目を空にできません。入力していない項目が${state.missing.length}つあります。`}
-            />
-          ) : (
-            <Notice kind="error">{FORM_ERROR}</Notice>
-          );
+              title={`公開中の商品は、必須の項目を空にできません。入力していない項目が${remaining.length}つあります。`}
+            >
+              <ErrorFieldLinks fields={remaining} />
+            </Notice>
+          ) : null;
       }
       return null;
     case "not_published":
+      if (
+        (state.publish === "incomplete" && remaining.length === 0) ||
+        (state.publish === "license_not_confirmed" && !licenseError)
+      ) {
+        return null;
+      }
       return (
         <Notice
           kind="error"
           title="下書きに保存しました。まだ公開していません。"
         >
-          {publishMessage(state.publish, state.missing.length)}
+          {publishMessage(state.publish, remaining)}
         </Notice>
       );
   }
@@ -791,7 +850,7 @@ function FormNotice({
 
 function publishMessage(
   result: Extract<ProductFormState, { status: "not_published" }>["publish"],
-  missingCount: number,
+  remaining: ErrorField[],
 ): ReactNode {
   switch (result) {
     case "license_not_confirmed":
@@ -813,7 +872,15 @@ function publishMessage(
         </>
       );
     case "incomplete":
-      return `公開するには、入力していない項目が${missingCount}つあります。赤い文字の欄を入れてください。`;
+      return (
+        <>
+          <p>
+            公開するには、入力していない項目が{remaining.length}
+            つあります。赤い文字の欄を入れてください。
+          </p>
+          <ErrorFieldLinks fields={remaining} />
+        </>
+      );
     case "cannot_publish":
       return "今は、商品を公開できません。森町マルシェにお問い合わせください。";
     case "not_draft":
@@ -824,30 +891,32 @@ function publishMessage(
   }
 }
 
-function licenseError(state: ProductFormState): boolean {
+function isLicenseMissing(state: ProductFormState): boolean {
   return (
     state.status === "not_published" &&
     state.publish === "license_not_confirmed"
   );
 }
 
-// 欄ごとの誤りの文。入力の誤りを先に示し、なければ、公開(または公開中の商品の保存)に足りない項目を示す。
-function fieldErrors(
+// 誤りのある欄。入力の誤りか、公開(または公開中の商品の保存)に足りない項目である。
+function stateErrorFields(
+  state: Exclude<ProductFormState, { status: "idle" }>,
+): ProductField[] {
+  return state.status === "invalid"
+    ? (Object.keys(state.errors) as ProductField[])
+    : state.missing;
+}
+
+// 誤りのある欄の下に示す文。
+function fieldErrorMessage(
   state: ProductFormState,
-): (field: ProductField) => string | undefined {
-  return (field) => {
-    if (state.status === "invalid") {
-      const error: ProductInputError | undefined = state.errors[field];
-      return error ? productErrorMessage(field, error) : undefined;
-    }
-    if (
-      (state.status === "not_published" || state.status === "save_failed") &&
-      state.missing.includes(field)
-    ) {
-      return missingMessage(field);
-    }
-    return undefined;
-  };
+  field: ProductField,
+): string | undefined {
+  if (state.status === "invalid") {
+    const error: ProductInputError | undefined = state.errors[field];
+    return error ? productErrorMessage(field, error) : undefined;
+  }
+  return missingMessage(field);
 }
 
 function TextField({
@@ -963,15 +1032,6 @@ function TextAreaField({
       />
     </Field>
   );
-}
-
-// 数の欄の値を、整数に直す。全角の数字とカンマを受け付ける(モジュールの確かめと同じ)。数でないときは null。
-function parseInteger(value: string): number | null {
-  const normalized = value
-    .trim()
-    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[,，]/g, "");
-  return /^[0-9]+$/.test(normalized) ? Number(normalized) : null;
 }
 
 function yen(value: number): string {

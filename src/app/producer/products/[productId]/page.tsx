@@ -67,6 +67,7 @@ async function EditProduct({
     typeof result === "string" && Object.hasOwn(PRODUCT_RESULTS, result)
       ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
       : null;
+  const copied = result === "copied";
   if (product.status === "archived") {
     return (
       <>
@@ -117,7 +118,8 @@ async function EditProduct({
         {published ? "公開中の商品を直す" : "下書きの商品を直す"}
       </h1>
       <ProducerNav current={null} />
-      {message ? (
+      {/* コピーした結果は、一覧から移ってきて最初に読むため、ページの上に示す。保存した結果は、送信のボタンのすぐ上に示す */}
+      {copied ? (
         <Notice kind="info" className="mt-6">
           {message}
         </Notice>
@@ -132,6 +134,7 @@ async function EditProduct({
             productId: product.productId,
             version: product.version,
           }}
+          savedMessage={copied ? null : message}
           published={published}
           applicationFeePercent={applicationFeePercent}
           limits={productFormLimits}

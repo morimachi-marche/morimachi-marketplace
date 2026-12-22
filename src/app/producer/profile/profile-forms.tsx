@@ -7,8 +7,10 @@ import { RadioGroup } from "@/components/choice";
 import { submitWithoutReset } from "@/components/form-submit";
 import { Field, fieldDescribedBy, INPUT_CLASS } from "@/components/field";
 import { errorCountTitle, Notice } from "@/components/notice";
+import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { Textarea } from "@/components/textarea";
 import { PREFECTURES } from "@/lib/japanese-address";
+import { normalizeNewlines } from "@/lib/newlines";
 import { characterLength } from "@/lib/text-length";
 import type {
   LegalNoticeField,
@@ -26,13 +28,19 @@ import {
   saveShippingOriginAction,
   saveYamatoCreditContractAction,
 } from "./actions";
-import { initialProfileFormState, profileErrorMessage } from "./state";
+import {
+  initialProfileFormState,
+  profileErrorMessage,
+  type ProfileFormState,
+} from "./state";
 
 // 生産者の情報の画面(SCR-039)の4つのフォーム。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014)、
 // 発送元の都道府県(FR-028)、ヤマト運輸との掛売り契約の有無(FR-286)を、別々に保存する。
 // 入力は、状態(useState)で持つ。誤りを返したときに、入れた値を消さないためである。
 // 長さの上限は、サーバーのページから受け取る(モジュールは、サーバーだけが読み込むため)。
-// 誤りを返したときは、フォームの上に、直す項目の数を誤りの帯で示し、欄の下に直し方を示す(議事録_2026_1219)。
+// 保存の結果(savedMessage)と誤りの帯は、保存したフォームのボタンのすぐ上に示す。誤りの帯には、直す欄の名前を並べ、
+// 欄の下に直し方を示す。送ったあとに値を変えた欄は、赤い文字も、帯の欄の名前も、送り直す前に消す(議事録_2026_1222)。
+// 保存の結果は、そのあとに値を変えたら消す。ボタンのすぐ上に残すと、変えた値も保存したように見えるためである。
 
 export type ProfileFormLimits = {
   sellerNameMaxLength: number;
@@ -56,15 +64,34 @@ const CONTRACT_OPTIONS = [
   { value: "no", label: "結んでいない" },
 ] as const;
 
+// 欄の名前。画面の並びの順に書く(誤りの帯に、この順で並べる)。
+const LEGAL_NOTICE_LABELS: Record<LegalNoticeField, string> = {
+  sellerType: "個人か法人か",
+  sellerName: "氏名(名称)",
+  representativeName: "代表者または通信販売の業務の責任者の氏名",
+  postalCode: "郵便番号",
+  prefectureCode: "都道府県",
+  addressLine: "市区町村と番地",
+  building: "建物名、部屋番号など(なければ空のまま)",
+  phone: "電話番号",
+};
+
+const PAGE_LABELS: Record<PageField, string> = {
+  displayName: "表示名(なければ空のまま)",
+  introduction: "紹介文(なければ空のまま)",
+};
+
 // prefilled は、入力欄の最初の値が、生産者が Stripe に登録した情報から作ったものかである(FR-282)。
 // そのときは、まだ保存も公開もしていないことを示す。
 export function LegalNoticeForm({
   initial,
   prefilled,
   limits,
+  savedMessage,
 }: {
   initial: LegalNoticeInput;
   prefilled: boolean;
+  savedMessage: string | null;
   limits: ProfileFormLimits;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -74,7 +101,12 @@ export function LegalNoticeForm({
   const [values, setValues] = useState<LegalNoticeInput>(
     state.status === "invalid" ? state.input : initial,
   );
-  const errors = state.status === "invalid" ? state.errors : {};
+  const [opened] = useState(values);
+  const errors = remainingErrors(state, values);
+  if (values.sellerType !== "corporation") {
+    // 個人では、代表者の氏名の欄を出さないため、誤りも示さない。
+    delete errors.representativeName;
+  }
   const update = (key: LegalNoticeField, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   const prefix = "legal-notice";
@@ -89,7 +121,6 @@ export function LegalNoticeForm({
       className="space-y-6"
       noValidate
     >
-      <FormErrors invalid={state.status === "invalid"} errors={errors} />
       {prefilled && (
         <Notice kind="info" role="note">
           Stripe
@@ -99,7 +130,7 @@ export function LegalNoticeForm({
       <RadioGroup
         id={`${prefix}-sellerType`}
         name="sellerType"
-        legend="個人か法人か"
+        legend={LEGAL_NOTICE_LABELS.sellerType}
         options={SELLER_TYPE_OPTIONS}
         value={values.sellerType}
         onChange={(value) => update("sellerType", value)}
@@ -114,7 +145,7 @@ export function LegalNoticeForm({
       <TextField
         id={`${prefix}-sellerName`}
         name="sellerName"
-        label="氏名(名称)"
+        label={LEGAL_NOTICE_LABELS.sellerName}
         hint="省略せずに入れてください。屋号やサイトの名前だけでは足りません。"
         autoComplete="organization"
         maxLength={limits.sellerNameMaxLength}
@@ -126,7 +157,7 @@ export function LegalNoticeForm({
         <TextField
           id={`${prefix}-representativeName`}
           name="representativeName"
-          label="代表者または通信販売の業務の責任者の氏名"
+          label={LEGAL_NOTICE_LABELS.representativeName}
           autoComplete="name"
           maxLength={limits.representativeNameMaxLength}
           value={values.representativeName}
@@ -137,7 +168,7 @@ export function LegalNoticeForm({
       <TextField
         id={`${prefix}-postalCode`}
         name="postalCode"
-        label="郵便番号"
+        label={LEGAL_NOTICE_LABELS.postalCode}
         hint="7桁の数字。ハイフンは、あってもなくてもかまいません。"
         autoComplete="postal-code"
         inputMode="numeric"
@@ -148,7 +179,7 @@ export function LegalNoticeForm({
       />
       <Field
         id={`${prefix}-prefectureCode`}
-        label="都道府県"
+        label={LEGAL_NOTICE_LABELS.prefectureCode}
         required
         error={prefectureError}
       >
@@ -163,7 +194,7 @@ export function LegalNoticeForm({
       <TextField
         id={`${prefix}-addressLine`}
         name="addressLine"
-        label="市区町村と番地"
+        label={LEGAL_NOTICE_LABELS.addressLine}
         hint="番地まで省略せずに入れてください。"
         autoComplete="address-line1"
         maxLength={limits.addressLineMaxLength}
@@ -174,7 +205,7 @@ export function LegalNoticeForm({
       <TextField
         id={`${prefix}-building`}
         name="building"
-        label="建物名、部屋番号など(なければ空のまま)"
+        label={LEGAL_NOTICE_LABELS.building}
         autoComplete="address-line2"
         maxLength={limits.buildingMaxLength}
         optional
@@ -185,7 +216,7 @@ export function LegalNoticeForm({
       <TextField
         id={`${prefix}-phone`}
         name="phone"
-        label="電話番号"
+        label={LEGAL_NOTICE_LABELS.phone}
         hint="ハイフンは、あってもなくてもかまいません。"
         autoComplete="tel-national"
         inputMode="tel"
@@ -193,6 +224,14 @@ export function LegalNoticeForm({
         value={values.phone}
         error={errors.phone}
         onChange={(value) => update("phone", value)}
+      />
+      <FormResult
+        pending={pending}
+        state={state}
+        errors={errors}
+        labels={LEGAL_NOTICE_LABELS}
+        idPrefix={prefix}
+        savedMessage={values !== opened ? null : savedMessage}
       />
       <SubmitButton pending={pending} label="表記を保存する" />
     </form>
@@ -202,8 +241,10 @@ export function LegalNoticeForm({
 export function PageForm({
   initial,
   limits,
+  savedMessage,
 }: {
   initial: PageInput;
+  savedMessage: string | null;
   limits: ProfileFormLimits;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -213,17 +254,16 @@ export function PageForm({
   const [values, setValues] = useState<PageInput>(
     state.status === "invalid" ? state.input : initial,
   );
-  const errors: Partial<Record<PageField, ProfileInputError>> =
-    state.status === "invalid" ? state.errors : {};
+  const [opened] = useState(values);
+  const errors = remainingErrors(state, values);
   const prefix = "producer-page";
 
   return (
     <form action={formAction} className="space-y-6" noValidate>
-      <FormErrors invalid={state.status === "invalid"} errors={errors} />
       <TextField
         id={`${prefix}-displayName`}
         name="displayName"
-        label="表示名(なければ空のまま)"
+        label={PAGE_LABELS.displayName}
         autoComplete="off"
         maxLength={limits.displayNameMaxLength}
         optional
@@ -235,7 +275,7 @@ export function PageForm({
       />
       <Field
         id={`${prefix}-introduction`}
-        label="紹介文(なければ空のまま)"
+        label={PAGE_LABELS.introduction}
         count={{
           length: characterLength(values.introduction),
           max: limits.introductionMaxLength,
@@ -265,6 +305,14 @@ export function PageForm({
           })}
         />
       </Field>
+      <FormResult
+        pending={pending}
+        state={state}
+        errors={errors}
+        labels={PAGE_LABELS}
+        idPrefix={prefix}
+        savedMessage={values !== opened ? null : savedMessage}
+      />
       <SubmitButton pending={pending} label="森びとのページの情報を保存する" />
     </form>
   );
@@ -272,8 +320,10 @@ export function PageForm({
 
 export function ShippingOriginForm({
   initial,
+  savedMessage,
 }: {
   initial: ShippingOriginInput;
+  savedMessage: string | null;
 }) {
   const [state, formAction, pending] = useActionState(
     saveShippingOriginAction,
@@ -284,7 +334,8 @@ export function ShippingOriginForm({
       ? state.input.prefectureCode
       : initial.prefectureCode,
   );
-  const errors = state.status === "invalid" ? state.errors : {};
+  const [opened] = useState(value);
+  const errors = remainingErrors(state, { prefectureCode: value });
   const error = errors.prefectureCode
     ? profileErrorMessage(errors.prefectureCode)
     : undefined;
@@ -297,7 +348,6 @@ export function ShippingOriginForm({
       className="space-y-6"
       noValidate
     >
-      <FormErrors invalid={state.status === "invalid"} errors={errors} />
       <Field id={id} label="発送元の都道府県" required error={error}>
         <PrefectureSelect
           id={id}
@@ -306,6 +356,14 @@ export function ShippingOriginForm({
           onChange={setValue}
         />
       </Field>
+      <FormResult
+        pending={pending}
+        state={state}
+        errors={errors}
+        labels={{ prefectureCode: "発送元の都道府県" }}
+        idPrefix="shipping-origin"
+        savedMessage={value !== opened ? null : savedMessage}
+      />
       <SubmitButton pending={pending} label="発送元を保存する" />
     </form>
   );
@@ -314,8 +372,10 @@ export function ShippingOriginForm({
 // initial.hasContract は、答えていない生産者では空で、どちらの選択肢も選ばれていない状態で示す。
 export function YamatoCreditContractForm({
   initial,
+  savedMessage,
 }: {
   initial: YamatoCreditContractInput;
+  savedMessage: string | null;
 }) {
   const [state, formAction, pending] = useActionState(
     saveYamatoCreditContractAction,
@@ -324,7 +384,8 @@ export function YamatoCreditContractForm({
   const [value, setValue] = useState(
     state.status === "invalid" ? state.input.hasContract : initial.hasContract,
   );
-  const errors = state.status === "invalid" ? state.errors : {};
+  const [opened] = useState(value);
+  const errors = remainingErrors(state, { hasContract: value });
 
   return (
     <form
@@ -333,7 +394,6 @@ export function YamatoCreditContractForm({
       className="space-y-6"
       noValidate
     >
-      <FormErrors invalid={state.status === "invalid"} errors={errors} />
       <RadioGroup
         id="yamato-credit-contract-hasContract"
         name="hasContract"
@@ -347,6 +407,14 @@ export function YamatoCreditContractForm({
             ? profileErrorMessage(errors.hasContract)
             : undefined
         }
+      />
+      <FormResult
+        pending={pending}
+        state={state}
+        errors={errors}
+        labels={{ hasContract: "掛売り契約の有無" }}
+        idPrefix="yamato-credit-contract"
+        savedMessage={value !== opened ? null : savedMessage}
       />
       <SubmitButton pending={pending} label="掛売り契約の有無を保存する" />
     </form>
@@ -443,29 +511,73 @@ function PrefectureSelect({
   );
 }
 
-// フォームの上の誤りの帯。項目ごとの誤りがあるときは、直す項目の数を示す。
-// 項目ごとの誤りがないのに断られたとき(データベースの決まりで断られたとき)は、確かめるよう示す。
-function FormErrors({
-  invalid,
-  errors,
-}: {
-  invalid: boolean;
-  errors: Partial<Record<string, ProfileInputError>>;
-}) {
-  if (!invalid) return null;
-  const kinds = Object.values(errors);
-  if (kinds.length === 0) {
-    return <Notice kind="error">{FORM_ERROR}</Notice>;
+// 送ったあとに値を変えていない欄の誤り。送った値の改行は、ブラウザーが CRLF に変えているため、そろえてから比べる。
+function remainingErrors<Field extends string>(
+  state: ProfileFormState<Field, Record<Field, string>>,
+  values: Record<Field, string>,
+): Partial<Record<Field, ProfileInputError>> {
+  const remaining: Partial<Record<Field, ProfileInputError>> = {};
+  if (state.status === "invalid") {
+    for (const field of Object.keys(state.errors) as Field[]) {
+      if (
+        normalizeNewlines(state.input[field]) ===
+        normalizeNewlines(values[field])
+      ) {
+        remaining[field] = state.errors[field];
+      }
+    }
   }
+  return remaining;
+}
+
+// 送信のボタンのすぐ上に示す結果。誤りがあるときは、直す欄の数と名前を示し、直す欄がなくなったら消す。
+// 欄ごとの誤りがないのに断られたとき(データベースの決まりで断られたとき)は、確かめるよう示す。
+function FormResult<Field extends string>({
+  pending,
+  state,
+  errors,
+  labels,
+  idPrefix,
+  savedMessage,
+}: {
+  pending: boolean;
+  state: ProfileFormState<Field, Record<Field, string>>;
+  errors: Partial<Record<Field, ProfileInputError>>;
+  labels: Record<Field, string>;
+  idPrefix: string;
+  savedMessage: string | null;
+}) {
+  const fields = (Object.keys(labels) as Field[]).filter(
+    (field) => errors[field],
+  );
   return (
-    <Notice
-      kind="error"
-      title={errorCountTitle(kinds.length, {
-        allMissing: kinds.every(
-          (error) => error === "required" || error === "choice_required",
-        ),
-      })}
-    />
+    <SubmitResult pending={pending}>
+      {state.status === "idle" ? (
+        savedMessage ? (
+          <Notice kind="info">{savedMessage}</Notice>
+        ) : null
+      ) : fields.length > 0 ? (
+        <Notice
+          kind="error"
+          title={errorCountTitle(fields.length, {
+            allMissing: fields.every(
+              (field) =>
+                errors[field] === "required" ||
+                errors[field] === "choice_required",
+            ),
+          })}
+        >
+          <ErrorFieldLinks
+            fields={fields.map((field) => ({
+              id: `${idPrefix}-${field}`,
+              label: labels[field],
+            }))}
+          />
+        </Notice>
+      ) : Object.keys(state.errors).length === 0 ? (
+        <Notice kind="error">{FORM_ERROR}</Notice>
+      ) : null}
+    </SubmitResult>
   );
 }
 

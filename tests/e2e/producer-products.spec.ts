@@ -8,6 +8,7 @@ import {
   createProducer,
   setProducerLegalNotice,
 } from "../support/producer-fixtures";
+import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
 // 商品の登録と更新の画面(SCR-038)で、商品を登録し、下書きに保存し、公開する流れと、公開に足りない項目の表示を、
@@ -305,6 +306,115 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   // URL が変わった直後は、まだフォームが出ていないことがあるため、写真が出るまで待つ。
   await expect.poll(() => photoPaths(visibleMain(page))).toEqual(saved);
 });
+
+// 長い画面のため、押したあとに結果が画面の外に出ると、反応がないように見える(Issue #417)。
+for (const { device, viewport } of [
+  { device: "スマートフォン", viewport: { width: 390, height: 844 } },
+  { device: "パソコン", viewport: { width: 1280, height: 720 } },
+]) {
+  test(`${device}の幅で、送信のボタンを押した直後に、保存の結果と直す欄の名前が画面の中に見える`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const producer = await createProducer(createTestSupabase(), { password });
+    await setProducerLegalNotice(producer.producerId, {
+      sellerName: "テスト 農園",
+      postalCode: "4370215",
+      prefectureCode: 22,
+      addressLine: "周智郡森町森1-1",
+      phone: "0538111111",
+      shippingPrefectureCode: 22,
+    });
+    const productId = await createProduct(producer.producerId, {
+      name: "売っている おにぎり",
+      status: "published",
+      stock: 12,
+    });
+    await logInAsMember(page, producer.email, password);
+    await expect(page).toHaveURL(/\/second-factor(\?|$)/);
+    await enrollFirstFactor(page, producer.email);
+
+    // 下書きに保存する。
+    await page.goto("/producer/products/new");
+    const main = visibleMain(page);
+    await main.getByRole("button", { name: "下書きに保存する" }).click();
+    await expect(page).toHaveURL(/\?result=draft_saved$/);
+    await expect(
+      main.getByText("下書きに保存しました。お客さんには、まだ見えません。"),
+    ).toBeInViewport({ ratio: 1 });
+
+    // 公開に足りない項目があるとき。帯に項目の名前を並べ、押すと、その欄に移る。
+    const publish = main.getByRole("button", { name: "この内容で公開する" });
+    await main.getByRole("checkbox", { name: /^この商品を作って売る/ }).check();
+    await publish.click();
+    const alert = main.getByRole("alert");
+    await expect(alert).toContainText("まだ公開していません。");
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(publish).toBeInViewport({ ratio: 1 });
+    await expect(alert.getByRole("link")).toHaveText([
+      "商品の写真",
+      "商品の名前",
+      "価格(税込)",
+      "消費税の税率",
+      "在庫の数",
+      "受け渡しの方法",
+      "お客さんの都合の返品",
+    ]);
+    await alert.getByRole("link", { name: "消費税の税率" }).click();
+    const taxRate = main.getByRole("group", { name: "消費税の税率" });
+    await expect(taxRate.getByRole("radio").first()).toBeFocused();
+    await expect(taxRate.getByRole("radio").first()).toBeInViewport();
+    await alert.getByRole("link", { name: "価格(税込)" }).click();
+    const price = main.getByRole("textbox", { name: "価格(税込)" });
+    await expect(price).toBeFocused();
+    await expect(price).toBeInViewport({ ratio: 1 });
+
+    // 値を入れた欄と選んだ欄は、送り直す前に、赤い文字も帯の名前も消える。
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await price.fill("1000");
+    await expect(price).toHaveAttribute("aria-invalid", "false");
+    await main.getByRole("radio", { name: "8%" }).check();
+    await expect(
+      taxRate.getByText("公開するには、選んでください。"),
+    ).toHaveCount(0);
+    await expect(alert.getByRole("link")).toHaveText([
+      "商品の写真",
+      "商品の名前",
+      "在庫の数",
+      "受け渡しの方法",
+      "お客さんの都合の返品",
+    ]);
+
+    // 改行のある説明が長すぎるときも、保存していないことを示す。
+    const description = main.getByRole("textbox", { name: "説明" });
+    await description.fill(`▼ 量\n\n${"あ".repeat(3000)}`);
+    await main.getByRole("button", { name: "下書きに保存する" }).click();
+    await expect(alert.getByRole("link")).toHaveText(["説明"]);
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(
+      main.getByText("長すぎます。短くしてください。"),
+    ).toBeVisible();
+
+    // 公開中の商品の変更を保存する。
+    await page.goto(`/producer/products/${productId}`);
+    const name = main.getByRole("textbox", { name: "商品の名前" });
+    const save = main.getByRole("button", { name: "変更を保存する" });
+    await name.fill("");
+    await save.click();
+    await expect(alert.getByRole("link")).toHaveText(["商品の名前"]);
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await name.fill("売っている 大きなおにぎり");
+    await expect(alert).toHaveCount(0);
+    await save.click();
+    await expect(page).toHaveURL(/\?result=saved$/);
+    const saved = main.getByText("変更を保存しました。");
+    await expect(saved).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    // 値を変えたら、まだ保存していないため、結果の文を消す。
+    await name.fill("売っている 小さなおにぎり");
+    await expect(saved).toHaveCount(0);
+  });
+}
 
 // フォームに入っている写真の場所を、並び順のまま返す。
 function photoPaths(form: Locator): Promise<string[]> {

@@ -18,6 +18,7 @@ import {
   INPUT_CLASS,
 } from "@/components/field";
 import { errorCountTitle, Notice } from "@/components/notice";
+import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 
 // 会員の登録の申し込みのフォーム(SCR-022)。
 // 受け付けたときは、申し込まれたメールアドレスによらず、同じ表示にする(FR-142)。
@@ -45,6 +46,10 @@ export function SignupForm({
   const [agreedToTerms, setAgreedToTerms] = useState(
     returnedInput?.agreedToTerms ?? false,
   );
+  // パスワードは、送った値を入口が返さないため、結果が返ったあとに変えたかどうかを持つ。
+  const [passwordEditedAfter, setPasswordEditedAfter] = useState<
+    typeof state | null
+  >(null);
 
   if (state.status === "accepted") {
     return (
@@ -61,11 +66,17 @@ export function SignupForm({
   }
 
   const errors = state.status === "invalid" ? state.errors : [];
-  const emailError = errors.includes("email_invalid");
-  const passwordErrors = errors.filter(
-    (error) => error === "password_too_short" || error === "password_too_long",
-  );
-  const termsError = errors.includes("terms_not_agreed");
+  // 送ったあとに値を変えた欄は、赤い文字も、帯の項目の名前も、送り直す前に消す。
+  const emailError =
+    errors.includes("email_invalid") && email === returnedInput?.email;
+  const passwordErrors =
+    passwordEditedAfter === state
+      ? []
+      : errors.filter(
+          (error) =>
+            error === "password_too_short" || error === "password_too_long",
+        );
+  const termsError = errors.includes("terms_not_agreed") && !agreedToTerms;
 
   // 空のまま送られた欄は、形の誤りではなく「入力してください」と示す(議事録_2026_1219)。
   // 送られた値は、入口が返す(パスワードは返さないため、空かどうかは、手元の値で見る)。
@@ -83,9 +94,15 @@ export function SignupForm({
         : passwordErrors.map((error) => errorMessage(error)).join("")
       : undefined;
   const passwordHint = `${passwordMinLength}文字以上にしてください。`;
-  const errorCount = [emailError, passwordErrors.length > 0, termsError].filter(
-    Boolean,
-  ).length;
+  const errorFields = [
+    ...(emailError ? [{ id: "signup-email", label: "メールアドレス" }] : []),
+    ...(passwordErrors.length > 0
+      ? [{ id: "signup-password", label: "パスワード" }]
+      : []),
+    ...(termsError
+      ? [{ id: "signup-agreedToTerms", label: "規約への同意" }]
+      : []),
+  ];
   const allMissing =
     (!emailError || emailMissing) &&
     (passwordErrors.length === 0 || passwordMissing);
@@ -97,18 +114,6 @@ export function SignupForm({
       className="mt-6 space-y-6"
       noValidate
     >
-      {state.status === "rejected" && (
-        <Notice kind="error">
-          送信を受け付けられませんでした。時間をおいて、もう一度お試しください。
-        </Notice>
-      )}
-      {errorCount > 0 && (
-        <Notice
-          kind="error"
-          title={errorCountTitle(errorCount, { allMissing })}
-        />
-      )}
-
       <Field
         id="signup-email"
         label="メールアドレス"
@@ -145,7 +150,10 @@ export function SignupForm({
           autoComplete="new-password"
           required
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setPasswordEditedAfter(state);
+          }}
           aria-invalid={passwordErrors.length > 0}
           aria-describedby={fieldDescribedBy("signup-password", {
             hint: passwordHint,
@@ -192,6 +200,21 @@ export function SignupForm({
         )}
       </div>
 
+      <SubmitResult pending={pending}>
+        {state.status === "rejected" && (
+          <Notice kind="error">
+            送信を受け付けられませんでした。時間をおいて、もう一度お試しください。
+          </Notice>
+        )}
+        {errorFields.length > 0 && (
+          <Notice
+            kind="error"
+            title={errorCountTitle(errorFields.length, { allMissing })}
+          >
+            <ErrorFieldLinks fields={errorFields} />
+          </Notice>
+        )}
+      </SubmitResult>
       <button
         type="submit"
         disabled={pending}

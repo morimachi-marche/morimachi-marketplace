@@ -352,6 +352,20 @@ describe("validateProductInput", () => {
     });
   });
 
+  it("送るときに CRLF になった改行を、LF にそろえて1文字と数える", () => {
+    const line = "あ".repeat(99);
+    const input = (orderQuestion: string) =>
+      validateProductInput({ ...EMPTY_INPUT, orderQuestion });
+    expect(input(`${line}\r\n${line}い`)).toMatchObject({
+      ok: true,
+      value: { orderQuestion: `${line}\n${line}い` },
+    });
+    expect(input(`${line}\r\n${line}いう`)).toEqual({
+      ok: false,
+      errors: { orderQuestion: "too_long" },
+    });
+  });
+
   it.each<[Partial<ProductInput>, keyof ProductInput, string]>([
     [{ name: "あ".repeat(41) }, "name", "too_long"],
     [{ description: "あ".repeat(3001) }, "description", "too_long"],

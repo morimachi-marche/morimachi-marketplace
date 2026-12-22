@@ -56,18 +56,6 @@ export function PasswordResetRequestForm({ loginPath }: { loginPath: string }) {
 
   return (
     <form action={formAction} className="mt-6 space-y-6" noValidate>
-      {emailError && (
-        <Notice
-          kind="error"
-          title={errorCountTitle(1, { allMissing: email.trim() === "" })}
-        />
-      )}
-      {state.status === "rejected" && (
-        <Notice kind="error">
-          送信を受け付けられませんでした。時間をおいて、もう一度お試しください。
-        </Notice>
-      )}
-
       <p>
         登録したメールアドレスを入れてください。パスワードを再設定するリンクを、メールで送ります。
       </p>
@@ -94,6 +82,18 @@ export function PasswordResetRequestForm({ loginPath }: { loginPath: string }) {
           className={INPUT_CLASS}
         />
       </Field>
+
+      {emailError && (
+        <Notice
+          kind="error"
+          title={errorCountTitle(1, { allMissing: email.trim() === "" })}
+        />
+      )}
+      {state.status === "rejected" && (
+        <Notice kind="error">
+          送信を受け付けられませんでした。時間をおいて、もう一度お試しください。
+        </Notice>
+      )}
 
       <button
         type="submit"

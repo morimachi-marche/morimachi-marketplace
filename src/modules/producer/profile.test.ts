@@ -360,6 +360,19 @@ describe("readLegalNoticeDefaults", () => {
 });
 
 describe("validatePage", () => {
+  it("送るときに CRLF になった改行を、LF にそろえて1文字と数える", () => {
+    const line = "あ".repeat(999);
+    expect(
+      validatePage({ displayName: "", introduction: `${line}\r\n${line}い` }),
+    ).toEqual({
+      ok: true,
+      value: { displayName: null, introduction: `${line}\n${line}い` },
+    });
+    expect(
+      validatePage({ displayName: "", introduction: `${line}\r\n${line}いう` }),
+    ).toEqual({ ok: false, errors: { introduction: "too_long" } });
+  });
+
   it("前後の空白を外し、紹介文の中の改行は残す", () => {
     expect(
       validatePage({

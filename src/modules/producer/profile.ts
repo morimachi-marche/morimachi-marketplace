@@ -8,6 +8,7 @@ import {
   PREFECTURES,
 } from "@/lib/japanese-address";
 import type { Database } from "@/lib/supabase/database.types";
+import { normalizeNewlines } from "@/lib/newlines";
 import { characterLength } from "@/lib/text-length";
 import type { ProducerIdentity, StripeGateway } from "@/modules/stripe";
 
@@ -364,7 +365,11 @@ export function validatePage(
     errors.displayName = "too_long";
   }
   // 紹介文は、改行を残す。前後の空白と改行だけを外す(データベースの決まりの btrim は、空白だけを外すため、改行も外して合わせる)。
-  const introduction = input.introduction.replace(/^\s+|\s+$/g, "");
+  // 改行は LF にそろえ、画面の文字数と同じく、1文字と数える。
+  const introduction = normalizeNewlines(input.introduction).replace(
+    /^\s+|\s+$/g,
+    "",
+  );
   if (characterLength(introduction) > INTRODUCTION_MAX_LENGTH) {
     errors.introduction = "too_long";
   }
