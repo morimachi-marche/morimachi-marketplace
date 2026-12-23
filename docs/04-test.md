@@ -26,7 +26,7 @@
 | FR-018 | SYS-034、TRN-037、TRN-043、TRN-044、AUTH-039、SCR-048 |  |  |  |
 | FR-019 | SYS-034、TRN-038、SCR-048 |  |  |  |
 | FR-020 | SYS-005、SYS-025、SYS-035、ENT-009、SCR-037、SCR-038 |  |  |  |
-| FR-021 | SYS-035、SCR-009、SCR-018 |  |  |  |
+| FR-021 | SYS-035、SCR-009、SCR-018 |  |  | `tests/e2e/public-products.spec.ts`「ログインしていない人が、商品の一覧から商品ページを開き、価格、送料、引渡時期、表記へのリンクを見られる(FR-021、FR-031、FR-281、FR-287)」 |
 | FR-022 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-023 | SYS-035、SCR-009 |  |  |  |
 | FR-024 | SYS-035、ENT-009、SCR-038 |  |  |  |
@@ -36,10 +36,10 @@
 | FR-028 | SYS-035、ENT-005、SCR-039 | `supabase/tests/database/producer_profiles.test.sql`「発送元の都道府県を保存できる」<br>`supabase/tests/database/producer_profiles.test.sql`「発送元の都道府県は、空にできない」<br>`supabase/tests/database/producer_profiles.test.sql`「都道府県の番号でない値は、保存しない(0)」<br>`supabase/tests/database/producer_profiles.test.sql`「都道府県の番号でない値は、保存しない(48)」<br>`src/modules/producer/profile.test.ts`「都道府県の番号を受け付ける」<br>`src/modules/producer/profile.test.ts`「空のときは断る」<br>`src/app/producer/profile/actions.test.ts`「都道府県の番号を保存し、結果を示すページへ移る」 |  | `tests/e2e/producer-profile.spec.ts`「生産者は、生産者の情報の画面で、表記、発送元、掛売り契約の有無を登録し、更新できる(FR-012、FR-028、FR-286)」 |
 | FR-029 | SYS-035、SYS-048、ENT-010、ENT-011、ENT-035、AUTH-039、AUTH-041、SCR-050 | `src/modules/product/shipping-rate-csv.test.ts`「最初の運賃の CSV を読むと、発送元の地域、サイズ、送り先の地域ごとの運賃になる(FR-029)」<br>`src/modules/product/shipping-rate-csv.test.ts`「運賃が欠けた行は、取り込まない(行の番号を示す)」<br>`src/modules/product/shipping-rate-table.test.ts`「この画面の管理者のログインの状態とともに、運賃1,152件、同一都道府県内運賃88件、クール宅急便の料金4件を渡す(FR-029)」<br>`src/modules/product/shipping-rate-table.test.ts`「運賃は、CSV の発送元、送り先、サイズのとおりの組で渡す(発送元と送り先を取り違えない)」<br>`src/modules/product/initial-shipping-rates.test.ts`「最初の運賃表のマイグレーションの行は、リポジトリの CSV と同じである」<br>`src/app/admin/shipping-rates/actions.test.ts`「ファイルを文字に直して確かめ、中身と、取り込むときに送り直す CSV を返す(FR-029)」<br>`supabase/tests/database/shipping_rate_table.test.sql`「スタッフは、運賃表を取り込める(FR-029)」<br>`supabase/tests/database/shipping_rate_table.test.sql`「運賃が1件欠けているときは、取り込まない」<br>`supabase/tests/database/shipping_rate_table.test.sql`「会員の画面からは、取り込めない」<br>`supabase/tests/database/shipping_rate_table.test.sql`「2段階目を終えた生産者は、取り込めない(管理者でないため)」 |  | `tests/e2e/producer-detail.serial.spec.ts`「スタッフは、運賃表を CSV でダウンロードし、直した CSV の中身を確かめてから取り込める(FR-029)」 |
 | FR-030 | SYS-035、ENT-010、ENT-011、ENT-035、SCR-011、SCR-012 | `src/modules/product/shipping-rate-rows.test.ts`「発送元の地域の行は、その地域から送り先の地域への額を、サイズの順に並べる(発送元と送り先を取り違えない)」<br>`src/modules/product/shipping-rate-table.test.ts`「運賃は、発送元、送り先、サイズの組のとおりの位置に読む(発送元と送り先を取り違えない)」<br>`supabase/tests/database/shipping_rate_table.test.sql`「運賃は、発送元と送り先を取り違えずに返す(中部発、関東あてだけを変えたとき)」<br>`src/modules/product/shipping-rate-rows.test.ts`「中部発は、最初に同一都道府県内運賃の行を置き、続いて送り先の12地域の行を、サイズの順の額で並べる(FR-030)」<br>`src/modules/product/shipping-rate-rows.test.ts`「同一都道府県内運賃がない沖縄発は、送り先の12地域の行だけを置く」 |  | `tests/e2e/shipping-rates.spec.ts`「ログインしていない人が、運賃表のページを開き、確かめた日、発送元の地域ごとの運賃、クール宅急便の料金を見られる(FR-030)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」 |
-| FR-031 | SYS-035、SCR-008、SCR-009 |  |  |  |
+| FR-031 | SYS-035、SCR-008、SCR-009、SCR-061 |  |  | `tests/e2e/public-products.spec.ts`「ログインしていない人が、商品の一覧から商品ページを開き、価格、送料、引渡時期、表記へのリンクを見られる(FR-021、FR-031、FR-281、FR-287)」 |
 | FR-032 | SYS-035、SCR-009 |  |  |  |
 | FR-033 | SYS-035、TRN-047、ENT-009、SCR-037、SCR-038 |  |  |  |
-| FR-034 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-009 |  |  |  |
+| FR-034 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-008、SCR-009、SCR-010 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」 |
 | FR-035 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-018 |  |  |  |
 | FR-036 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
 | FR-037 | SYS-035、ENT-009、SCR-038 |  |  |  |
@@ -161,7 +161,7 @@
 | FR-160 | SYS-034、TRN-041、ENT-005 |  |  |  |
 | FR-161 | SYS-033、TRN-041、TRN-045、ENT-001、AUTH-012、AUTH-031 | `src/modules/account/login.test.ts`「退会した会員は、パスワードの間違いと同じ結果になる(FR-161)」<br>`src/modules/account/withdrawal.test.ts`「退会すると、この画面とほかの画面のログインの状態が終わり、ログインできない(FR-161、AUTH-031)」<br>`src/modules/account/withdrawal.test.ts`「アカウントを消せなかったときも退会は終わり、アカウントが消えるまで、同じメールアドレスの申し込みを受け付けない(AUTH-038)」 | `tests/integration/member-withdrawal.test.ts`「退会したあと、同じメールアドレスで申し込むと、登録の確認のメールが届き、リンクで新しい会員になる。前の会員の行は、退会したまま残る(FR-161、FR-162)」 | `tests/e2e/member-withdrawal.spec.ts`「パスワードを入れ直して退会すると、完了のページが出て、そのあとはログインできない(FR-157、FR-161、AUTH-045)」 |
 | FR-162 | SYS-033、AUTH-034、IF-084 | `src/modules/account/registration.test.ts`「退会した会員のメールアドレスでは、新しい申し込みとして扱う(FR-162)」<br>`src/modules/account/withdrawal.test.ts`「パスワードを入れ直すと退会でき、送り先とアカウントが消え、同じメールアドレスで新しく申し込める(FR-157、FR-162、NFR-008、AUTH-034)」 | `tests/integration/member-withdrawal.test.ts`「退会したあと、同じメールアドレスで申し込むと、登録の確認のメールが届き、リンクで新しい会員になる。前の会員の行は、退会したまま残る(FR-161、FR-162)」 |  |
-| FR-163 | SYS-035、TRN-045、AUTH-039、SCR-008、SCR-009、SCR-010 | `supabase/tests/database/producer_profiles.test.sql`「ログインしていない人は、役割が外れていない生産者の行だけを読める(FR-163)」<br>`supabase/tests/database/producer_profiles.test.sql`「役割が外れた生産者は、自分の行も読めない(TRN-045)」<br>`src/modules/producer/profile.test.ts`「ログインしていない人は、役割が外れていない生産者の行を読め、役割が外れた生産者の行は読めない(FR-163)」 |  | `tests/e2e/producer-public-pages.spec.ts`「役割が外れた生産者と、記録にない生産者のページは、見つからないと示す(FR-163)」 |
+| FR-163 | SYS-035、TRN-045、AUTH-039、SCR-008、SCR-009、SCR-010 | `supabase/tests/database/producer_profiles.test.sql`「ログインしていない人は、役割が外れていない生産者の行だけを読める(FR-163)」<br>`supabase/tests/database/producer_profiles.test.sql`「役割が外れた生産者は、自分の行も読めない(TRN-045)」<br>`src/modules/producer/profile.test.ts`「ログインしていない人は、役割が外れていない生産者の行を読め、役割が外れた生産者の行は読めない(FR-163)」 |  | `tests/e2e/producer-public-pages.spec.ts`「役割が外れた生産者と、記録にない生産者のページは、見つからないと示す(FR-163)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」 |
 | FR-164 | SYS-034、SCR-011、SCR-020 |  |  |  |
 | FR-165 | SYS-036、TRN-045 |  |  |  |
 | FR-166 | SYS-034、TRN-041、AUTH-039、SCR-011、SCR-020 |  |  |  |
@@ -278,13 +278,13 @@
 | FR-278 | SYS-036、ENT-014、SCR-005、SCR-020 |  |  |  |
 | FR-279 | SYS-034、ENT-033、SCR-048 | `supabase/tests/database/producer_fee_rate.test.sql`「変えると、操作したオーナー、日時、変える前と変えたあとの率が記録される(FR-279)」<br>`supabase/tests/database/producer_fee_rate.test.sql`「率を変えた記録を、新しい順に、操作したオーナーのメールアドレスとともに読める(FR-279)」<br>`src/modules/producer/management.test.ts`「登録の情報と、率を変えた記録を返す(FR-196、FR-279)」 |  | `tests/e2e/producer-detail.serial.spec.ts`「オーナーは、生産者の一覧から詳細を開き、率を変え、変えた記録を見られる(FR-015、FR-196、FR-279)」 |
 | FR-280 | SYS-035、ENT-009、SCR-038 |  |  |  |
-| FR-281 | SYS-035、SCR-009、SCR-018 |  |  |  |
+| FR-281 | SYS-035、SCR-009、SCR-018 |  |  | `tests/e2e/public-products.spec.ts`「ログインしていない人が、商品の一覧から商品ページを開き、価格、送料、引渡時期、表記へのリンクを見られる(FR-021、FR-031、FR-281、FR-287)」 |
 | FR-282 | SYS-034、SYS-046、IF-110、SCR-039 | `src/modules/producer/profile.test.ts`「Stripe に登録した個人の情報を、入力欄の形に直す(FR-282)」<br>`src/modules/producer/profile.test.ts`「作った値は、そのまま確かめを通る」<br>`src/modules/producer/profile.test.ts`「法人は、名称と代表者の氏名を入れる」<br>`src/modules/producer/profile.test.ts`「Stripe にない項目と、直せない値は、空にする」<br>`src/modules/producer/profile.test.ts`「Stripe に何も登録していないときは、すべて空にする」<br>`src/modules/producer/profile.test.ts`「生産者の Stripe のアカウントから読んだ情報で、最初の値を作る」<br>`src/modules/producer/profile.test.ts`「Stripe のアカウントがまだない生産者は、Stripe を呼ばず、空の値を返す」<br>`src/modules/producer/profile.test.ts`「Stripe から読めなかったときは、誤りを投げず、空の値を返す(画面は開ける)」<br>`src/modules/producer/profile.test.ts`「Stripe の窓口を作れないとき(鍵の置き間違い)も、空の値を返す」<br>`src/modules/stripe/producer-identity.test.ts`「個人のアカウントから、氏名、事業の住所、事業の電話番号だけを返す」<br>`src/modules/stripe/producer-identity.test.ts`「法人のアカウントからは、名称と、代表者の氏名を返す」<br>`src/modules/stripe/producer-identity.test.ts`「個人のアカウントは、identity だけを指定して読み、代表者は読まない」 |  | `tests/e2e/producer-screen.spec.ts`「Stripe の登録を終えた生産者には、Stripe に登録した情報を、表記の入力欄の最初の値として示し、保存するまで公開しない(FR-282、IF-110)」 |
 | FR-283 | SYS-019、SYS-035、ENT-009、TRN-063、SCR-009、SCR-018 |  |  |  |
 | FR-284 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-285 | SYS-035、ENT-005、ENT-010、ENT-011、ENT-035、SCR-009、SCR-018 |  |  |  |
 | FR-286 | SYS-034、ENT-005、SCR-039 |  |  |  |
-| FR-287 | SYS-035、SCR-009、SCR-012 |  |  |  |
+| FR-287 | SYS-035、SCR-008、SCR-009、SCR-012 |  |  | `tests/e2e/public-products.spec.ts`「ログインしていない人が、商品の一覧から商品ページを開き、価格、送料、引渡時期、表記へのリンクを見られる(FR-021、FR-031、FR-281、FR-287)」 |
 | FR-288 | SYS-035、SCR-038 |  |  |  |
 | FR-289 | SYS-025、SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
 | FR-290 | SYS-025、SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
@@ -292,11 +292,11 @@
 | FR-292 | SYS-034、ENT-005、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」 |
 | FR-293 | SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」 |
 | FR-294 | SYS-034、AUTH-039、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「${name}がない生産者のページは、準備中であることと、表記へのリンクだけを示す(FR-294)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」 |
-| FR-295 | SYS-034、ENT-036、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」<br>`tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」 |
+| FR-295 | SYS-034、ENT-036、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」<br>`tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」<br>`tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-296 | SYS-034 |  |  |  |
 | FR-297 | SYS-034、SYS-035 |  |  |  |
 | FR-298 | SYS-034、SYS-035 |  |  |  |
-| FR-299 | SYS-034、SYS-035、SCR-010 |  |  |  |
+| FR-299 | SYS-034、SYS-035、SCR-010 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-300 | SYS-034、SYS-048、TRN-065、ENT-037、AUTH-039、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」<br>`tests/e2e/producer-page-hide.spec.ts`「役割が外れた生産者と、記録にない生産者では、非公開にする入口もボタンも出ない(FR-300)」 |
 | FR-301 | SYS-025、SYS-034、TRN-065、AUTH-039、OPS-051、SCR-010 | `src/modules/producer/page-photos.serial.test.ts`「非公開のページの、非公開にする前に置いた画像を、新しい名前に置き換え、ログインしていない人が前の URL で読めないようにする(FR-301)」<br>`src/modules/producer/page-hide.test.ts`「非公開にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ」<br>`src/modules/producer/page-photos.test.ts`「新しい名前にコピーし、場所を書き換えてから、前のファイルを消す(この順で行う)」 |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
 | FR-302 | SYS-034、SYS-040、TRN-065、IF-111、SCR-039 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
@@ -308,23 +308,23 @@
 | FR-308 | SCR-009、SCR-010、SCR-059 |  |  |  |
 | FR-309 | SCR-037、SCR-038、SCR-059 |  |  |  |
 | FR-310 | SCR-009、SCR-010 |  |  |  |
-| FR-311 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
+| FR-311 | SYS-035、ENT-009、TRN-046、SCR-009、SCR-010、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-312 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
 | FR-313 | SYS-035、ENT-009、SCR-037 |  |  |  |
 | FR-314 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
-| FR-315 | SYS-035、ENT-009、SCR-038 |  |  |  |
+| FR-315 | SYS-035、ENT-009、SCR-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「店で受け取る商品の商品ページは、送料の代わりに、受け取る場所とキャンセル料を示す(FR-315、FR-318)」 |
 | FR-316 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-317 | SYS-035、ENT-009、SCR-038 |  |  |  |
-| FR-318 | SYS-035、ENT-009、SCR-038 |  |  |  |
+| FR-318 | SYS-035、ENT-009、SCR-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「店で受け取る商品の商品ページは、送料の代わりに、受け取る場所とキャンセル料を示す(FR-315、FR-318)」 |
 | FR-319 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-320 | SYS-035、SCR-038 |  |  |  |
 | FR-321 | SYS-035、SCR-038 |  |  |  |
 | FR-322 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-323 | SYS-035、TRN-064、ENT-009、SCR-037 |  |  |  |
 | FR-324 | SYS-035、TRN-064、ENT-009、SCR-037、SCR-038 |  |  |  |
-| FR-325 | SYS-035、TRN-064、ENT-009、SCR-037 |  |  |  |
+| FR-325 | SYS-035、TRN-064、ENT-009、SCR-009、SCR-010、SCR-037 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-326 | SYS-035、TRN-047、TRN-064、ENT-009、SCR-037 |  |  |  |
-| FR-327 | SYS-035、TRN-047、ENT-009、SCR-009 |  |  |  |
+| FR-327 | SYS-035、TRN-047、ENT-009、SCR-009 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」 |
 | FR-328 | SYS-005、SYS-025、SYS-035、ENT-009、SCR-037、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-329 | SYS-035、TRN-046、ENT-009、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-330 | SYS-025、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |

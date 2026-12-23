@@ -19,17 +19,23 @@ export async function createProduct(
     publishedAt?: Date;
     // 販売を止めた商品に添える、森びとの一言(FR-326)。
     salesStopNote?: string;
+    // 受け渡しの方法と送料の決め方。渡さないときは、送料無料の発送する商品。
+    // flat: 全国一律 800円。regional: 地域別(60サイズ、通常の宅急便)。pickup: 店で受け取る(キャンセル料 20%)。
+    delivery?: "free" | "flat" | "regional" | "pickup";
     // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
     photoPaths?: string[];
   },
 ): Promise<string> {
   const published = options.status !== "draft";
+  const delivery = options.delivery ?? "free";
+  const pickup = delivery === "pickup";
   const sql = openTestDatabase();
   try {
     const [product] = await sql<{ id: string }[]>`
       insert into public.products (
         producer_id, status, name, description, price, stock, unit_label, tax_rate, max_quantity,
-        fulfillment_method, shipping_fee_type, delivery_days, accepts_buyer_returns,
+        fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, delivery_days,
+        accepts_delivery_date, preparation_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns,
         license_confirmed_at, published_at, sales_stopped, sales_stop_note, created_at, photo_paths
       )
       values (
@@ -42,9 +48,16 @@ export async function createProduct(
         ${options.unitLabel ?? "個"},
         ${published ? "reduced" : null},
         ${published ? 5 : null},
-        ${published ? "shipping" : null},
-        ${published ? "free" : null},
-        ${published ? 3 : null},
+        ${published ? (pickup ? "pickup" : "shipping") : null},
+        ${published && !pickup ? delivery : null},
+        ${published && delivery === "flat" ? 800 : null},
+        ${published && delivery === "regional" ? 60 : null},
+        ${published && delivery === "regional" ? false : null},
+        ${published && !pickup ? 3 : null},
+        ${published && pickup},
+        ${published && pickup ? 1 : null},
+        ${published && pickup ? "森町森1-1 テストの店" : null},
+        ${published && pickup ? 20 : null},
         ${published ? false : null},
         ${published ? new Date() : null},
         ${published ? (options.publishedAt ?? new Date()) : null},
