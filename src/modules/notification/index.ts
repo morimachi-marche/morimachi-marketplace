@@ -11,6 +11,7 @@ import {
 import { getAdminRecipient } from "@/modules/admin";
 import {
   getProducerInvitationRecipient,
+  getProducerPageHideNoticeRecipient,
   getProducerStripeNoticeRecipient,
 } from "@/modules/producer";
 
@@ -38,6 +39,7 @@ function createDeps(): send.NotificationDeps {
       getSecondFactorEnrollmentRecipient,
       getProducerInvitationRecipient,
       getProducerStripeNoticeRecipient,
+      getProducerPageHideNoticeRecipient,
     },
     recipientPolicy: {
       appEnv: process.env.APP_ENV,

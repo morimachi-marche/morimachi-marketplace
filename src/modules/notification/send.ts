@@ -4,9 +4,12 @@ import type { NotificationRecord, NotificationStore } from "./store";
 import {
   alreadyRegisteredMail,
   type Mail,
+  type PageMissingField,
   memberRegistrationRefusedMail,
   passwordResetMail,
   producerInvitationMail,
+  producerPageHiddenMail,
+  producerPageUnhiddenMail,
   producerStripeRequirementsMail,
   registrationConfirmationMail,
   secondFactorAllRemovedMail,
@@ -48,6 +51,13 @@ export type RecipientReader = {
     requirementsDue: boolean;
     deadline: string | null;
     payoutsEnabled: boolean;
+  } | null>;
+  // 中身は、非公開の記録(ENT-037)に残した、理由と、解いたときに足りなかった公開の項目である(IF-105)。
+  getProducerPageHideNoticeRecipient(notificationId: string): Promise<{
+    to: string;
+    action: "hidden" | "unhidden";
+    reason: string;
+    missingFields: PageMissingField[];
   } | null>;
 };
 
@@ -275,6 +285,28 @@ async function compose(
           new URL("/producer", deps.siteUrl).toString(),
         )
       );
+    }
+    case "producer_page_hidden":
+    case "producer_page_unhidden": {
+      // 宛先は生産者である(表の決まり sent_notifications_kind_recipient_check)。中身は、通知の id で読む。
+      requireRecipient(notification.recipient_producer_id, notification);
+      const recipient =
+        await deps.recipients.getProducerPageHideNoticeRecipient(
+          notification.id,
+        );
+      if (!recipient) {
+        return recipient;
+      }
+      // 生産者の情報の画面(SCR-039)。ログインしていないときは、ログインのページを経て、ここに戻る。
+      const profileUrl = new URL("/producer/profile", deps.siteUrl).toString();
+      return notification.kind === "producer_page_hidden"
+        ? producerPageHiddenMail(recipient.to, recipient.reason, profileUrl)
+        : producerPageUnhiddenMail(
+            recipient.to,
+            recipient.reason,
+            recipient.missingFields,
+            profileUrl,
+          );
     }
   }
 }

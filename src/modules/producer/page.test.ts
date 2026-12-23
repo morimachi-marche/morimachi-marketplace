@@ -5,6 +5,7 @@ import {
   getPublicProducerPage,
   missingForPublicPage,
   type PageInput,
+  producerPageState,
   savePage,
   saveShop,
   type ShopInput,
@@ -206,6 +207,36 @@ function fakeClient(result: Result) {
   return { deps, create, from, query, rpc };
 }
 
+describe("producerPageState", () => {
+  const ready = {
+    introduction: "紹介",
+    offerings: "野菜",
+    coverPhotoPath: "a/cover.jpg",
+    hiddenAt: null,
+  };
+
+  it("4つがそろい、非公開でなければ、公開している(FR-294)", () => {
+    expect(producerPageState("見本農園", ready)).toBe("public");
+  });
+
+  it("足りない項目があれば、準備中である(FR-294)", () => {
+    expect(producerPageState(null, ready)).toBe("preparing");
+    expect(producerPageState("見本農園", { ...ready, offerings: null })).toBe(
+      "preparing",
+    );
+  });
+
+  it("管理者が非公開にしたページは、4つがそろっていても、そろっていなくても、非公開である(FR-301)", () => {
+    const hiddenAt = "2026-12-23T03:00:00+00:00";
+    expect(producerPageState("見本農園", { ...ready, hiddenAt })).toBe(
+      "hidden",
+    );
+    expect(
+      producerPageState(null, { ...ready, introduction: null, hiddenAt }),
+    ).toBe("hidden");
+  });
+});
+
 describe("ページの情報の読み取り", () => {
   const row = {
     introduction: "紹介",
@@ -220,6 +251,7 @@ describe("ページの情報の読み取り", () => {
     x_url: null,
     facebook_url: null,
     website_url: null,
+    hidden_at: null,
   };
   const page = {
     introduction: "紹介",
@@ -236,7 +268,18 @@ describe("ページの情報の読み取り", () => {
       facebook: null,
       website: null,
     },
+    hiddenAt: null,
   };
+
+  it("管理者が非公開にした日時を、そのまま返す(FR-300)", async () => {
+    const fake = fakeClient({
+      data: { ...row, hidden_at: "2026-12-23T03:00:00+00:00" },
+      error: null,
+    });
+    expect(await getProducerPage(fake.deps, ACCESS_TOKEN, PRODUCER_ID)).toEqual(
+      { ...page, hiddenAt: "2026-12-23T03:00:00+00:00" },
+    );
+  });
 
   it("その人のアクセストークンで、その生産者の行を読む", async () => {
     const fake = fakeClient({ data: row, error: null });

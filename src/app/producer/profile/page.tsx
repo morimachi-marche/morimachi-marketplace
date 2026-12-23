@@ -15,7 +15,9 @@ import {
   getProducerProfile,
   INTRODUCTION_MAX_LENGTH,
   listOwnPageArticles,
+  getOwnProducerPageHideReason,
   missingForPublicPage,
+  producerPageState,
   OFFERINGS_MAX_LENGTH,
   producerPhotoUrl,
   REPRESENTATIVE_NAME_MAX_LENGTH,
@@ -29,7 +31,7 @@ import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
 import { ARTICLES_PATH } from "./articles/state";
 import { PageForm, type PageFormLimits, ShopForm } from "./page-forms";
-import { PageStatus } from "./page-status";
+import { PageHiddenNotice, PageStatus } from "./page-status";
 import {
   LegalNoticeForm,
   type ProfileFormLimits,
@@ -78,15 +80,20 @@ async function ProducerProfile({
   searchParams,
 }: Pick<PageProps<"/producer/profile">, "searchParams">) {
   const { accessToken, producer } = await requireProducer(PROFILE_PATH);
+  const owner = { accessToken, producerId: producer.producerId };
   const [profile, page, articles] = await Promise.all([
     getProducerProfile(accessToken, producer.producerId),
     getProducerPage(accessToken, producer.producerId),
-    listOwnPageArticles({ accessToken, producerId: producer.producerId }),
+    listOwnPageArticles(owner),
   ]);
   if (!profile || !page) {
     // 行は、生産者の役割が付くときに作るため、役割が外れていない生産者では起きない。
     throw new Error("生産者の公開の情報の行がありません");
   }
+  // 管理者が非公開にしているときだけ、理由を読む(FR-302)。
+  const pageState = producerPageState(profile.displayName, page);
+  const hideReason =
+    pageState === "hidden" ? await getOwnProducerPageHideReason(owner) : null;
   const { result } = await searchParams;
   // 保存の結果は、保存したフォームのボタンのすぐ上に示す。
   const savedMessage = (saved: ProfileResult) =>
@@ -151,6 +158,7 @@ async function ProducerProfile({
     <>
       <h1 className="font-heading text-title">森びとの情報</h1>
       <ProducerNav current={PROFILE_PATH} />
+      {pageState === "hidden" ? <PageHiddenNotice reason={hideReason} /> : null}
       <div className="mt-8 flex flex-col gap-10">
         <FormSection
           id="legal-notice"
@@ -172,6 +180,7 @@ async function ProducerProfile({
           description="お客さんが見る、あなたのページです。"
         >
           <PageStatus
+            state={pageState}
             missing={missingForPublicPage(profile.displayName, page)}
             pagePath={producerPagePath(producer.producerId)}
           />

@@ -21,6 +21,7 @@ export function ProducerPageView({
   articles,
   pageUrl,
   legalNoticePath,
+  showShare = true,
 }: {
   displayName: string;
   page: ProducerPage;
@@ -28,6 +29,8 @@ export function ProducerPageView({
   articles: PageArticle[];
   pageUrl: string;
   legalNoticePath: string;
+  // 管理者が内容を確かめるための表示(非公開や準備中のページを含む)では、「シェアする」を出さない。
+  showShare?: boolean;
 }) {
   return (
     <main className="flex-1 pb-12">
@@ -72,9 +75,14 @@ export function ProducerPageView({
             ) : null}
           </div>
           {/* スマートフォンの幅では、紹介文の下に置く(下の2つ目) */}
-          <div className="hidden pc:block pc:pb-3">
-            <ShareButton url={pageUrl} text={`${displayName} | 森町マルシェ`} />
-          </div>
+          {showShare ? (
+            <div className="hidden pc:block pc:pb-3">
+              <ShareButton
+                url={pageUrl}
+                text={`${displayName} | 森町マルシェ`}
+              />
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-col gap-4 px-4 pt-4 tablet:px-6 pc:px-0 pc:pt-6">
           {page.introduction ? (
@@ -82,13 +90,15 @@ export function ProducerPageView({
               {page.introduction}
             </p>
           ) : null}
-          <div className="pc:hidden">
-            <ShareButton
-              url={pageUrl}
-              text={`${displayName} | 森町マルシェ`}
-              fullWidth
-            />
-          </div>
+          {showShare ? (
+            <div className="pc:hidden">
+              <ShareButton
+                url={pageUrl}
+                text={`${displayName} | 森町マルシェ`}
+                fullWidth
+              />
+            </div>
+          ) : null}
         </div>
       </div>
       {articles.length > 0 ? (

@@ -239,3 +239,73 @@ export function producerStripeRequirementsMail(
     ].join("\n"),
   };
 }
+
+// 生産者のページの公開の条件(FR-294)の項目。名前は、生産者の情報の画面(SCR-039)の欄の名前と同じにする。
+export type PageMissingField =
+  "displayName" | "offerings" | "coverPhotoPath" | "introduction";
+
+const pageMissingFieldLabels: Record<PageMissingField, string> = {
+  displayName: "表示名",
+  offerings: "売っているもの",
+  coverPhotoPath: "カバー画像",
+  introduction: "紹介文",
+};
+
+// 生産者のページを非公開にした通知(IF-111。FR-302)。理由は、管理者が入れた文のまま入れる。
+export function producerPageHiddenMail(
+  to: string,
+  reason: string,
+  profileUrl: string,
+): Mail {
+  return {
+    to,
+    subject: `【${siteName}】あなたのページを非公開にしました`,
+    text: [
+      `${siteName}が、あなたの森びとのページを非公開にしました。今は、お客さんには「準備中」と表示されます。`,
+      "商品と注文は、変わりません。",
+      "",
+      "理由:",
+      reason,
+      "",
+      "ページの内容は、非公開の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
+      "",
+      profileUrl,
+      "",
+      `内容を修正すると、${siteName}が確認して、非公開を解きます。`,
+    ].join("\n"),
+  };
+}
+
+// 生産者のページの非公開を解いた通知(IF-111。FR-306)。公開の条件がそろっていないときは、まだ準備中であることと、
+// 足りない項目を入れる。公開に戻ったと受け取られないようにするためである。
+export function producerPageUnhiddenMail(
+  to: string,
+  reason: string,
+  missingFields: PageMissingField[],
+  profileUrl: string,
+): Mail {
+  const state =
+    missingFields.length === 0
+      ? ["あなたのページは、公開に戻りました。お客さんに見えています。"]
+      : [
+          "ただし、あなたのページは、まだ準備中です。お客さんには見えていません。",
+          `次の項目を入れて保存すると、公開されます: ${missingFields
+            .map((field) => pageMissingFieldLabels[field])
+            .join("、")}`,
+        ];
+  return {
+    to,
+    subject: `【${siteName}】あなたのページの非公開を解きました`,
+    text: [
+      `${siteName}が、あなたの森びとのページの非公開を解きました。`,
+      ...state,
+      "",
+      "理由:",
+      reason,
+      "",
+      "ページの内容は、次のページで確かめられます。ログインしていないときは、ログインを求められます。",
+      "",
+      profileUrl,
+    ].join("\n"),
+  };
+}

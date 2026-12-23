@@ -23,6 +23,7 @@ import * as invitations from "./invitations";
 import * as management from "./management";
 import * as page from "./page";
 import * as pageArticles from "./page-articles";
+import * as pageHide from "./page-hide";
 import * as pagePhotos from "./page-photos";
 import * as profile from "./profile";
 import * as recipients from "./notification-recipients";
@@ -81,6 +82,7 @@ export type {
   PagePublishField,
   PageValue,
   ProducerPage,
+  ProducerPageState,
   SavePageResult,
   ShopField,
   ShopInput,
@@ -92,6 +94,7 @@ export {
   INTRODUCTION_MAX_LENGTH,
   missingForPublicPage,
   OFFERINGS_MAX_LENGTH,
+  producerPageState,
   SHOP_ADDRESS_MAX_LENGTH,
   validatePage,
   validateShop,
@@ -112,9 +115,17 @@ export {
   ARTICLE_MAX_COUNT,
   validateArticle,
 } from "./page-articles";
+export type {
+  HidePageResult,
+  PageHideAction,
+  PageHideRecord,
+  UnhidePageResult,
+} from "./page-hide";
+export { PAGE_HIDE_REASON_MAX_LENGTH } from "./page-hide";
 export type { PageLinkField } from "./page-links";
 export type {
   ProducerInvitationRecipient,
+  ProducerPageHideNoticeRecipient,
   ProducerStripeNoticeRecipient,
 } from "./notification-recipients";
 export type {
@@ -229,6 +240,66 @@ export function getProducerStripeNoticeRecipient(notificationId: string) {
     createReadDeps(),
     notificationId,
   );
+}
+
+// 生産者のページの非公開と、解いた通知(IF-111)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+export function getProducerPageHideNoticeRecipient(notificationId: string) {
+  return recipients.getProducerPageHideNoticeRecipient(
+    createReadDeps(),
+    notificationId,
+  );
+}
+
+function createPageHideDeps(): pageHide.PageHideDeps {
+  return { db: createAdminClient(), createUserClient, getSignedInAccount };
+}
+
+// 管理者が、理由を入れて、生産者のページを非公開にする(SCR-048。FR-300〜FR-302、FR-307)。理由は、画面に入れられた文字のまま渡す。
+export function hideProducerPage(
+  accessToken: string,
+  producerId: string,
+  reason: string,
+): Promise<pageHide.HidePageResult> {
+  return pageHide.hidePage(
+    createPageHideDeps(),
+    accessToken,
+    producerId,
+    reason,
+  );
+}
+
+// 管理者が、理由を入れて、生産者のページの非公開を解く(SCR-048。FR-304〜FR-307)。
+export function unhideProducerPage(
+  accessToken: string,
+  producerId: string,
+  reason: string,
+): Promise<pageHide.UnhidePageResult> {
+  return pageHide.unhidePage(
+    createPageHideDeps(),
+    accessToken,
+    producerId,
+    reason,
+  );
+}
+
+// 生産者のページの非公開の記録(SCR-048、SCR-007。FR-307)。管理者だけが読める。
+export function listProducerPageHideRecords(
+  accessToken: string,
+  producerId: string,
+): Promise<pageHide.PageHideRecord[]> {
+  return pageHide.listPageHideRecords(
+    { createUserClient },
+    accessToken,
+    producerId,
+  );
+}
+
+// 生産者が、自分のページの非公開の理由を読む(SCR-039)。記録がないときは null を返す。
+export function getOwnProducerPageHideReason(owner: {
+  accessToken: string;
+  producerId: string;
+}): Promise<string | null> {
+  return pageHide.getOwnPageHideReason({ createUserClient }, owner);
 }
 
 function createConsentDeps(): consent.ConsentDeps {
@@ -475,6 +546,18 @@ export function listOwnPageArticles(
   owner: pageArticles.ArticleOwner,
 ): Promise<pageArticles.PageArticle[]> {
   return pageArticles.listOwnArticles({ createUserClient }, owner);
+}
+
+// 管理者が、生産者の紹介の記事を、ページに並べる順に読む(SCR-048 から開く、ページの内容の確かめ)。
+// その人のセッションで読むため、管理者でない人には、公開しているページの記事だけが返る(行ごとの決まり)。
+export function listProducerPageArticles(
+  accessToken: string,
+  producerId: string,
+): Promise<pageArticles.PageArticle[]> {
+  return pageArticles.listOwnArticles(
+    { createUserClient },
+    { accessToken, producerId },
+  );
 }
 
 // 自分の紹介の記事を1件読む(記事を直す画面)。自分の記事にないときは null を返す。

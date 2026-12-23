@@ -7,11 +7,16 @@ import {
   ADMIN_LOGIN_PATH,
   removeProducerSecondFactors,
 } from "@/modules/account";
-import { changeProducerFeeRate } from "@/modules/producer";
+import {
+  changeProducerFeeRate,
+  hideProducerPage,
+  unhideProducerPage,
+} from "@/modules/producer";
 
 import { adminAccessToken } from "../../access-token";
 import {
   type FeeRateFormState,
+  type PageHideFormState,
   producerDetailPath,
   PRODUCERS_PATH,
 } from "../state";
@@ -69,6 +74,62 @@ export async function submitSecondFactorRemoval(
           ? `${producerDetailPath(producerId)}?result=second_factors_not_producer`
           : PRODUCERS_PATH,
       );
+    case "not_signed_in":
+      redirect(ADMIN_LOGIN_PATH);
+  }
+}
+
+// 森びとのページを非公開にする(FR-300〜FR-302、FR-307)。理由を入れるページのフォームから受ける。
+// オーナーとスタッフの両方が使える。管理者かは、モジュールとデータベースの関数の両方で確かめる(AUTH-039、SYS-018)。
+// 非公開にしたときは、応答のあとに、本人へ通知を送る(IF-111、IF-105)。結果は、森びとの詳細のページに示す。
+export async function submitPageHide(
+  _previous: PageHideFormState,
+  formData: FormData,
+): Promise<PageHideFormState> {
+  const producerId = text(formData.get("producerId"));
+  const reason = text(formData.get("reason"));
+  const accessToken = await adminAccessToken();
+
+  const result = await hideProducerPage(accessToken, producerId, reason);
+  switch (result.status) {
+    case "hidden":
+      sendAfterResponse(result.notificationIds);
+      redirect(`${producerDetailPath(producerId)}?result=page_hidden`);
+    case "already_hidden":
+      redirect(`${producerDetailPath(producerId)}?result=page_already_hidden`);
+    case "removed":
+      redirect(`${producerDetailPath(producerId)}?result=page_hide_removed`);
+    case "invalid_reason":
+      return { status: "invalid_reason", reason };
+    case "not_found":
+      // 記録にない森びとは、詳細のページを開けないため、一覧に戻す。
+      redirect(PRODUCERS_PATH);
+    case "not_signed_in":
+      redirect(ADMIN_LOGIN_PATH);
+  }
+}
+
+// 森びとのページの非公開を解く(FR-304〜FR-307)。作りは、非公開にする操作と同じである。
+// 役割が外れた森びとのページの非公開を解いたときは、通知はない(FR-306)。
+export async function submitPageUnhide(
+  _previous: PageHideFormState,
+  formData: FormData,
+): Promise<PageHideFormState> {
+  const producerId = text(formData.get("producerId"));
+  const reason = text(formData.get("reason"));
+  const accessToken = await adminAccessToken();
+
+  const result = await unhideProducerPage(accessToken, producerId, reason);
+  switch (result.status) {
+    case "unhidden":
+      sendAfterResponse(result.notificationIds);
+      redirect(`${producerDetailPath(producerId)}?result=page_unhidden`);
+    case "not_hidden":
+      redirect(`${producerDetailPath(producerId)}?result=page_not_hidden`);
+    case "invalid_reason":
+      return { status: "invalid_reason", reason };
+    case "not_found":
+      redirect(PRODUCERS_PATH);
     case "not_signed_in":
       redirect(ADMIN_LOGIN_PATH);
   }

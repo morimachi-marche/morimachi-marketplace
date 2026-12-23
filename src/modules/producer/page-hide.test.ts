@@ -1,0 +1,391 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { SignedInAccount } from "@/modules/account";
+
+import {
+  getOwnPageHideReason,
+  hidePage,
+  listPageHideRecords,
+  normalizePageHideReason,
+  PAGE_HIDE_REASON_MAX_LENGTH,
+  type PageHideDeps,
+  toMissingPublishFields,
+  unhidePage,
+} from "./page-hide";
+
+// 管理者が、生産者のページを非公開にし、非公開を解く操作(SCR-048。FR-300〜FR-307)の分岐を確かめる。
+// データベースを置き換え、データベースの関数が返した結果を、画面に返す結果へ分ける処理を、1つずつ確かめる。
+// データベースの関数が、実際にその結果を返すこと(管理者だけが変えられること、状態、記録、通知が書かれること、読める範囲)は、
+// pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめている。
+
+const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
+const NOTIFICATION_ID = "60000000-0000-4000-8000-000000000001";
+const ACCESS_TOKEN = "access-token";
+
+const admin: SignedInAccount = {
+  sessionId: "10000000-0000-4000-8000-0000000000b1",
+  authUserId: "00000000-0000-4000-8000-0000000000b1",
+  email: "staff@example.com",
+  emailKey: "\\x00",
+  accountKind: "admin",
+};
+
+type Result = { data: unknown; error: unknown };
+
+function deps(
+  options: {
+    account?: SignedInAccount | null;
+    db?: Result;
+    user?: Result;
+  } = {},
+) {
+  const rpc = vi.fn(async (name: string) => {
+    if (!options.db) {
+      throw new Error(`置き換えていない関数が呼ばれた: ${name}`);
+    }
+    return options.db;
+  });
+  const query = {
+    select: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    order: vi.fn(() => query),
+    limit: vi.fn(() => query),
+    maybeSingle: vi.fn(async () => options.user),
+  };
+  const userRpc = vi.fn(async () => options.user);
+  const from = vi.fn(() => query);
+  const createUserClient = vi.fn(() => ({ rpc: userRpc, from }));
+  const d = {
+    db: { rpc },
+    createUserClient,
+    getSignedInAccount: vi.fn(async () =>
+      options.account === undefined ? admin : options.account,
+    ),
+  } as unknown as PageHideDeps;
+  return { deps: d, rpc, userRpc, from, query, createUserClient };
+}
+
+function result(status: string, notificationIds: string[] | null = []) {
+  return { data: { status, notification_ids: notificationIds }, error: null };
+}
+
+describe("normalizePageHideReason", () => {
+  it("前後の空白を除き、送るときに CRLF になった改行を LF にそろえる", () => {
+    expect(normalizePageHideReason("  1行目\r\n2行目\n ")).toBe("1行目\n2行目");
+  });
+
+  it("空と、空白だけの理由は、受け付けない(FR-300)", () => {
+    expect(normalizePageHideReason("")).toBeNull();
+    expect(normalizePageHideReason(" \r\n ")).toBeNull();
+  });
+
+  it("上限の長さちょうどは受け付け(改行は1文字、サロゲートペアは1文字)、超えると断る", () => {
+    const max = PAGE_HIDE_REASON_MAX_LENGTH;
+    expect(normalizePageHideReason("あ".repeat(max))).toHaveLength(max);
+    expect(
+      normalizePageHideReason(`${"𠮷".repeat(max - 2)}\r\nあ`),
+    ).not.toBeNull();
+    expect(normalizePageHideReason("あ".repeat(max + 1))).toBeNull();
+  });
+});
+
+describe.each([
+  ["hidePage", hidePage, "producer_admin_hide_page", "hidden"],
+  ["unhidePage", unhidePage, "producer_admin_unhide_page", "unhidden"],
+] as const)("%s", (_name, operation, functionName, done) => {
+  it("ログインを終えた画面でないときは、データベースを呼ばずに断る", async () => {
+    const { deps: d, rpc } = deps({ account: null });
+
+    expect(await operation(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+      status: "not_signed_in",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("会員(生産者の本人を含む)の画面からは、データベースを呼ばずに断る(FR-304)", async () => {
+    const { deps: d, rpc } = deps({
+      account: { ...admin, accountKind: "member" },
+    });
+
+    expect(await operation(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+      status: "not_signed_in",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("形の違う生産者の id は、データベースを呼ばずに not_found を返す", async () => {
+    const { deps: d, rpc } = deps();
+
+    expect(await operation(d, ACCESS_TOKEN, "not-a-uuid", "理由")).toEqual({
+      status: "not_found",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("理由が空か、長すぎるときは、データベースを呼ばずに invalid_reason を返す(FR-300、FR-304)", async () => {
+    const { deps: d, rpc } = deps();
+
+    expect(await operation(d, ACCESS_TOKEN, PRODUCER_ID, "  ")).toEqual({
+      status: "invalid_reason",
+    });
+    expect(
+      await operation(
+        d,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+        "あ".repeat(PAGE_HIDE_REASON_MAX_LENGTH + 1),
+      ),
+    ).toEqual({ status: "invalid_reason" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("この画面のセッション、生産者の id、形を直した理由で、シークレットキーの関数を呼び、変えたときは、通知の id を返す", async () => {
+    const { deps: d, rpc } = deps({ db: result(done, [NOTIFICATION_ID]) });
+
+    expect(
+      await operation(d, ACCESS_TOKEN, PRODUCER_ID, " 1行目\r\n2行目 "),
+    ).toEqual({ status: done, notificationIds: [NOTIFICATION_ID] });
+    expect(d.getSignedInAccount).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(rpc).toHaveBeenCalledWith(functionName, {
+      p_session_id: admin.sessionId,
+      p_auth_user_id: admin.authUserId,
+      p_producer_id: PRODUCER_ID,
+      p_reason: "1行目\n2行目",
+    });
+  });
+
+  it("通知の id がない結果(null)は、空の並びにする", async () => {
+    const { deps: d } = deps({ db: result(done, null) });
+
+    expect(await operation(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+      status: done,
+      notificationIds: [],
+    });
+  });
+
+  it("データベースの関数が、ログインを終えた管理者でないと断ったときは、not_signed_in を返す(SYS-018)", async () => {
+    const { deps: d } = deps({ db: result("rejected") });
+
+    expect(await operation(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+      status: "not_signed_in",
+    });
+  });
+
+  it.each(["invalid_reason", "not_found"] as const)(
+    "データベースの関数の %s は、そのまま返す",
+    async (status) => {
+      const { deps: d } = deps({ db: result(status) });
+
+      expect(await operation(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+        status,
+      });
+    },
+  );
+
+  it("知らない結果と、呼び出しの誤りは、投げる", async () => {
+    await expect(
+      operation(
+        deps({ db: result("something") }).deps,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+        "理由",
+      ),
+    ).rejects.toThrow("結果が分かりません");
+    const error = new Error("データベースに接続できない");
+    await expect(
+      operation(
+        deps({ db: { data: null, error } }).deps,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+        "理由",
+      ),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("hidePage の、非公開にするときだけの結果", () => {
+  it.each(["already_hidden", "removed"] as const)(
+    "%s は、そのまま返す",
+    async (status) => {
+      const { deps: d } = deps({ db: result(status) });
+
+      expect(await hidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+        status,
+      });
+    },
+  );
+
+  it("解くときだけの結果(not_hidden)が返ったときは、投げる", async () => {
+    await expect(
+      hidePage(
+        deps({ db: result("not_hidden") }).deps,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+        "理由",
+      ),
+    ).rejects.toThrow("結果が分かりません");
+  });
+});
+
+describe("unhidePage の、解くときだけの結果", () => {
+  it("not_hidden は、そのまま返す", async () => {
+    const { deps: d } = deps({ db: result("not_hidden") });
+
+    expect(await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+      status: "not_hidden",
+    });
+  });
+
+  it("非公開にするときだけの結果(removed)が返ったときは、投げる", async () => {
+    await expect(
+      unhidePage(
+        deps({ db: result("removed") }).deps,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+        "理由",
+      ),
+    ).rejects.toThrow("結果が分かりません");
+  });
+});
+
+describe("listPageHideRecords", () => {
+  it("その人のアクセストークンで、記録を読む関数を呼び、消えた管理者のメールアドレスは null にする(FR-307)", async () => {
+    const {
+      deps: d,
+      userRpc,
+      createUserClient,
+    } = deps({
+      user: {
+        data: [
+          {
+            changed_at: "2026-12-23T04:00:00+00:00",
+            action: "unhidden",
+            reason: "修正を確認した",
+            changed_by_email: null,
+          },
+          {
+            changed_at: "2026-12-23T03:00:00+00:00",
+            action: "hidden",
+            reason: "苦情があった",
+            changed_by_email: "staff@example.com",
+          },
+        ],
+        error: null,
+      },
+    });
+
+    expect(await listPageHideRecords(d, ACCESS_TOKEN, PRODUCER_ID)).toEqual([
+      {
+        changedAt: "2026-12-23T04:00:00+00:00",
+        action: "unhidden",
+        reason: "修正を確認した",
+        changedByEmail: null,
+      },
+      {
+        changedAt: "2026-12-23T03:00:00+00:00",
+        action: "hidden",
+        reason: "苦情があった",
+        changedByEmail: "staff@example.com",
+      },
+    ]);
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(userRpc).toHaveBeenCalledWith("producer_list_page_hide_records", {
+      p_producer_id: PRODUCER_ID,
+    });
+  });
+
+  it("形の違う生産者の id は、データベースを呼ばずに空を返す", async () => {
+    const { deps: d, createUserClient } = deps();
+
+    expect(await listPageHideRecords(d, ACCESS_TOKEN, "x")).toEqual([]);
+    expect(createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("知らない操作の記録と、読み取りの誤りは、投げる", async () => {
+    await expect(
+      listPageHideRecords(
+        deps({
+          user: {
+            data: [
+              {
+                changed_at: "2026-12-23T03:00:00+00:00",
+                action: "removed",
+                reason: "x",
+                changed_by_email: null,
+              },
+            ],
+            error: null,
+          },
+        }).deps,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+      ),
+    ).rejects.toThrow("操作が分かりません");
+    const error = new Error("データベースに接続できない");
+    await expect(
+      listPageHideRecords(
+        deps({ user: { data: null, error } }).deps,
+        ACCESS_TOKEN,
+        PRODUCER_ID,
+      ),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("getOwnPageHideReason", () => {
+  const owner = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
+
+  it("その人のアクセストークンで、自分の、いちばん新しい「非公開にした」記録の理由を読む(FR-302)", async () => {
+    const {
+      deps: d,
+      from,
+      query,
+      createUserClient,
+    } = deps({ user: { data: { reason: "苦情があった" }, error: null } });
+
+    expect(await getOwnPageHideReason(d, owner)).toBe("苦情があった");
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(from).toHaveBeenCalledWith("producer_page_hide_records");
+    expect(query.select).toHaveBeenCalledWith("reason");
+    expect(query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
+    expect(query.eq).toHaveBeenCalledWith("action", "hidden");
+    expect(query.order).toHaveBeenCalledWith("changed_at", {
+      ascending: false,
+    });
+    expect(query.limit).toHaveBeenCalledWith(1);
+  });
+
+  it("記録がないときは null を返し、読み取りの誤りは投げる", async () => {
+    expect(
+      await getOwnPageHideReason(
+        deps({ user: { data: null, error: null } }).deps,
+        owner,
+      ),
+    ).toBeNull();
+    const error = new Error("データベースに接続できない");
+    await expect(
+      getOwnPageHideReason(deps({ user: { data: null, error } }).deps, owner),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("toMissingPublishFields", () => {
+  it("記録の値を、公開の条件の項目に直す。ないとき(null)は空にする", () => {
+    expect(
+      toMissingPublishFields([
+        "display_name",
+        "offerings",
+        "cover_photo",
+        "introduction",
+      ]),
+    ).toEqual(["displayName", "offerings", "coverPhotoPath", "introduction"]);
+    expect(toMissingPublishFields([])).toEqual([]);
+    expect(toMissingPublishFields(null)).toEqual([]);
+  });
+
+  it("知らない値は、投げる", () => {
+    expect(() => toMissingPublishFields(["shop_address"])).toThrow(
+      "足りない項目が分かりません",
+    );
+  });
+});

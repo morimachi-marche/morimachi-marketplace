@@ -15,6 +15,7 @@ import {
   type ProductSummary,
   SALES_STOP_NOTE_MAX_LENGTH,
 } from "@/modules/product";
+import type { ProducerPageState } from "@/modules/producer";
 
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
@@ -59,7 +60,7 @@ export function ProductListView({
   siteUrl,
   producerId,
   displayName,
-  pagePublished,
+  pageState,
   message,
   paymentsStopped,
 }: {
@@ -73,8 +74,9 @@ export function ProductListView({
   siteUrl: string;
   producerId: string;
   displayName: string | null;
-  // 森びとのページが公開中か(FR-294)。準備中のページは、広めても中身がないため、シェアの代わりに、公開への案内を示す。
-  pagePublished: boolean;
+  // 森びとのページの状態。「シェアする」は、公開しているときだけ示す(FR-309)。準備中のページは、広めても中身がないため、
+  // 公開への案内を示す。管理者が非公開にしているページでは、非公開であることを示す(FR-301)。
+  pageState: ProducerPageState;
   // 操作のあとに示す文。
   message: string | null;
   // 受け付けが止まっていて、お客さんがどの商品も買えないか(FR-034)。
@@ -131,11 +133,13 @@ export function ProductListView({
           className="flex flex-col gap-3 rounded-card bg-brand-surface p-4"
         >
           <h2 id="producer-share-heading" className="font-bold">
-            {pagePublished
+            {pageState === "public"
               ? "あなたのページを、Instagram や LINE で知らせましょう"
-              : "ページを公開すると、Instagram や LINE で知らせられます"}
+              : pageState === "hidden"
+                ? "あなたのページは、非公開になっています"
+                : "ページを公開すると、Instagram や LINE で知らせられます"}
           </h2>
-          {pagePublished ? (
+          {pageState === "public" ? (
             <>
               <div className="grid grid-cols-2 gap-2">
                 <ShareButton
@@ -155,6 +159,18 @@ export function ProductListView({
                 className="inline-flex min-h-11 items-center self-start"
               >
                 自分のページを見る
+              </TextLink>
+            </>
+          ) : pageState === "hidden" ? (
+            <>
+              <p>
+                森町マルシェが、あなたのページを非公開にしています。商品と注文は、変わりません。
+              </p>
+              <TextLink
+                href={PROFILE_PATH}
+                className="inline-flex min-h-11 items-center self-start"
+              >
+                森びとの情報で、理由を確かめる
               </TextLink>
             </>
           ) : (

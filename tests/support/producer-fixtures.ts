@@ -247,3 +247,41 @@ export async function addProducerPageArticles(
     await sql.end();
   }
 }
+
+// 生産者のページの非公開の記録(ENT-037)と、その通知(IF-111)を入れ、通知の id を返す。画面を通さずに、通知を送る処理を
+// 確かめるためである。非公開にする関数と解く関数は、ログインを終えた管理者のセッションが要るため、ここでは、関数が書くのと
+// 同じ行を、データベースに直接入れる。関数そのものは、pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめる。
+// 管理者は、新しく作る。足りない項目は、解いた記録のときだけ渡す。
+export async function addProducerPageHideNotice(
+  db: Db,
+  producerId: string,
+  record:
+    | { action: "hidden"; reason: string }
+    | { action: "unhidden"; reason: string; missingFields: string[] },
+): Promise<string> {
+  const staff = await createStaff(db);
+  const notificationId = randomUUID();
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      insert into public.sent_notifications (id, kind, recipient_producer_id)
+      values (${notificationId}, ${`producer_page_${record.action}`}, ${producerId})
+    `;
+    await sql`
+      insert into public.producer_page_hide_records (
+        producer_id, action, reason, changed_by_admin_id, missing_fields, notification_id
+      )
+      values (
+        ${producerId},
+        ${record.action},
+        ${record.reason},
+        ${staff.adminId},
+        ${record.action === "unhidden" ? sql.array(record.missingFields) : null},
+        ${notificationId}
+      )
+    `;
+    return notificationId;
+  } finally {
+    await sql.end();
+  }
+}

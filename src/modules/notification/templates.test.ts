@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   producerInvitationMail,
+  producerPageHiddenMail,
+  producerPageUnhiddenMail,
   producerStripeRequirementsMail,
   secondFactorAllRemovedMail,
   secondFactorRemovedMail,
@@ -104,5 +106,63 @@ describe("producerInvitationMail", () => {
     expect(mail.text).toContain(inviteUrl);
     expect(mail.subject).not.toContain("生産者");
     expect(mail.text).not.toContain("生産者");
+  });
+});
+
+// 生産者のページの非公開と、解いた通知(IF-111)の文面。理由と足りない項目は、非公開の記録に残した値である(IF-105)。
+describe("producerPageHiddenMail", () => {
+  const profileUrl = "https://example.com/producer/profile";
+
+  it("非公開にしたこと、理由、商品と注文は変わらないこと、編集できること、生産者の情報の画面へのリンクを書く(FR-302、FR-303)", () => {
+    const mail = producerPageHiddenMail(
+      "p@example.com",
+      "カバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
+      profileUrl,
+    );
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】あなたのページを非公開にしました",
+    );
+    expect(mail.text).toContain(
+      "理由:\nカバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
+    );
+    expect(mail.text).toContain("商品と注文は、変わりません。");
+    expect(mail.text).toContain("非公開の間も編集できます");
+    expect(mail.text).toContain(profileUrl);
+  });
+});
+
+describe("producerPageUnhiddenMail", () => {
+  const profileUrl = "https://example.com/producer/profile";
+
+  it("公開の条件がそろっているときは、公開に戻ったことと、理由を書く(FR-306)", () => {
+    const mail = producerPageUnhiddenMail(
+      "p@example.com",
+      "修正を確認しました。",
+      [],
+      profileUrl,
+    );
+
+    expect(mail.subject).toBe(
+      "【森町マルシェ】あなたのページの非公開を解きました",
+    );
+    expect(mail.text).toContain("公開に戻りました");
+    expect(mail.text).toContain("理由:\n修正を確認しました。");
+    expect(mail.text).not.toContain("準備中");
+    expect(mail.text).toContain(profileUrl);
+  });
+
+  it("公開の条件がそろっていないときは、まだ準備中であることと、足りない項目を、画面の欄の名前で書く(FR-306)", () => {
+    const mail = producerPageUnhiddenMail(
+      "p@example.com",
+      "修正を確認しました。",
+      ["displayName", "offerings", "coverPhotoPath", "introduction"],
+      profileUrl,
+    );
+
+    expect(mail.text).toContain("まだ準備中です");
+    expect(mail.text).toContain("表示名、売っているもの、カバー画像、紹介文");
+    expect(mail.text).not.toContain("公開に戻りました");
   });
 });

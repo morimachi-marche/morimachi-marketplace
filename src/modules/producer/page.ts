@@ -41,6 +41,8 @@ export type ProducerPage = {
   closedDays: string | null;
   // どれも https:// で始まる URL。
   links: Record<PageLinkField, string | null>;
+  // 管理者が非公開にした日時(FR-300)。非公開にしていないときは null。だれでも読める行(公開しているページ)では、いつも null である。
+  hiddenAt: string | null;
 };
 
 // 生産者のページの情報を、その人のログインの状態で読む。準備中のページは、その生産者と管理者だけが読める。
@@ -52,8 +54,8 @@ export async function getProducerPage(
   return readProducerPage(deps.createUserClient(accessToken), producerId);
 }
 
-// 生産者のページの情報を、ログインしていない人の立場で読む(SCR-010)。公開していないページ(準備中、役割が外れた生産者、
-// 記録にない生産者)は、行ごとの決まりで読めないため、null を返す(FR-294、FR-163)。
+// 生産者のページの情報を、ログインしていない人の立場で読む(SCR-010)。公開していないページ(準備中、管理者が非公開にした、
+// 役割が外れた生産者、記録にない生産者)は、行ごとの決まりで読めないため、null を返す(FR-294、FR-301、FR-163)。
 export async function getPublicProducerPage(
   deps: PublicProducerProfileDeps,
   producerId: string,
@@ -70,7 +72,7 @@ async function readProducerPage(
   const { data, error } = await db
     .from("producer_pages")
     .select(
-      "introduction, offerings, cover_photo_path, profile_photo_path, shop_address, business_hours, closed_days, instagram_url, line_url, x_url, facebook_url, website_url",
+      "introduction, offerings, cover_photo_path, profile_photo_path, shop_address, business_hours, closed_days, instagram_url, line_url, x_url, facebook_url, website_url, hidden_at",
     )
     .eq("producer_id", producerId)
     .maybeSingle();
@@ -93,6 +95,7 @@ async function readProducerPage(
         facebook: data.facebook_url,
         website: data.website_url,
       },
+      hiddenAt: data.hidden_at,
     }
   );
 }
@@ -106,6 +109,25 @@ export const PAGE_PUBLISH_FIELDS = [
   "introduction",
 ] as const;
 export type PagePublishField = (typeof PAGE_PUBLISH_FIELDS)[number];
+
+// 生産者のページの状態。hidden: 管理者が非公開にしている(FR-301)。public: 公開している。preparing: 公開の条件が足りない。
+// 非公開のページは、公開の条件がそろっていても、そろっていなくても、hidden である。
+export type ProducerPageState = "public" | "preparing" | "hidden";
+
+export function producerPageState(
+  displayName: string | null,
+  page: Pick<
+    ProducerPage,
+    "introduction" | "offerings" | "coverPhotoPath" | "hiddenAt"
+  >,
+): ProducerPageState {
+  if (page.hiddenAt !== null) {
+    return "hidden";
+  }
+  return missingForPublicPage(displayName, page).length === 0
+    ? "public"
+    : "preparing";
+}
 
 export function missingForPublicPage(
   displayName: string | null,
