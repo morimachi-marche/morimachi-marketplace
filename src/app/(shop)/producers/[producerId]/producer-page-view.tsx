@@ -10,6 +10,8 @@ import {
   producerPhotoUrl,
 } from "@/modules/producer";
 
+import { ProductGrid } from "../../products/product-card";
+import type { ProductCardData } from "../../products/product-cards";
 import { ArticlesSection } from "./articles-section";
 
 // 公開している生産者のページ(SCR-010)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
@@ -19,6 +21,7 @@ export function ProducerPageView({
   displayName,
   page,
   articles,
+  products = [],
   pageUrl,
   legalNoticePath,
   showShare = true,
@@ -27,6 +30,8 @@ export function ProducerPageView({
   page: ProducerPage;
   // 紹介の記事(FR-291)。ページに並べる順。
   articles: PageArticle[];
+  // この森びとが出品している商品(FR-295)。今買える商品が先。販売停止中と在庫切れの商品には、その表示を出す(FR-299)。
+  products?: readonly ProductCardData[];
   pageUrl: string;
   legalNoticePath: string;
   // 管理者が内容を確かめるための表示(非公開や準備中のページを含む)では、「シェアする」を出さない。
@@ -112,6 +117,20 @@ export function ProducerPageView({
         />
       ) : null}
       <ShopSection page={page} />
+      {products.length > 0 ? (
+        <section
+          aria-labelledby="products-heading"
+          className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-8 tablet:px-6 pc:px-8 pc:pt-12"
+        >
+          <h2
+            id="products-heading"
+            className="font-heading text-heading pc:text-title"
+          >
+            この森びとの商品
+          </h2>
+          <ProductGrid products={products} showSeller={false} />
+        </section>
+      ) : null}
       <p className="mx-auto w-full max-w-content px-4 pt-6 tablet:px-6 pc:px-8">
         <TextLink
           href={legalNoticePath}
