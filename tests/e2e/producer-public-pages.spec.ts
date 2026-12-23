@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  addProducerPageArticles,
   createProducer,
+  removeProducerRole,
   setProducerLegalNotice,
   setProducerPage,
 } from "../support/producer-fixtures";
@@ -180,16 +182,29 @@ for (const [name, missing] of [
   });
 }
 
-test("4つがそろっていても、役割が外れた生産者のページは、見つからないと示す(FR-163、FR-294)", async ({
+test("公開していたページも、生産者の役割が外れると、見つからないと示す(FR-163、FR-294、NFR-024)", async ({
   page,
 }) => {
-  const removed = await createProducer(createTestSupabase(), { removed: true });
-  await setProducerPage(removed.producerId, { displayName: "外れた農園" });
-  await page.goto(`/producers/${removed.producerId}`);
+  const producer = await createProducer(createTestSupabase());
+  await setProducerPage(producer.producerId, { displayName: "外れる農園" });
+  await addProducerPageArticles(producer.producerId, [
+    { heading: "外れる農園のこだわり", body: "本文です。" },
+  ]);
+  await page.goto(`/producers/${producer.producerId}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "外れる農園" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "外れる農園のこだわり" }),
+  ).toBeVisible();
+
+  await removeProducerRole(producer.producerId);
+
+  await page.goto(`/producers/${producer.producerId}`);
   await expect(
     page.getByRole("heading", { name: "ページが見つかりません" }),
   ).toBeVisible();
-  await expect(page.getByText("外れた農園")).toHaveCount(0);
+  await expect(page.getByText("外れる農園")).toHaveCount(0);
 });
 
 test("役割が外れた生産者と、記録にない生産者のページは、見つからないと示す(FR-163)", async ({

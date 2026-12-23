@@ -57,7 +57,7 @@ from unnest(array[
 
 -- 用意: オーナー O(ログインを終えた a1、ログインの途中 a2)、スタッフ S(b1)、外したスタッフ R(c1)、会員 M(d1)、
 -- 生産者 P1(11。公開の条件がそろったページと、記事1件)、生産者 P2(21。カバー画像と紹介文がない)、
--- 生産者 P3(31。そろったページ。あとで役割を外す)、生産者 P4(41。そろったページのまま、役割が外れている)。
+-- 生産者 P3(31。そろったページ。あとで役割を外す)、生産者 P4(41。役割が外れている。ページの情報は、役割が外れたときに削除される)。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
 delete from public.producer_fee_rate_changes;
@@ -470,8 +470,8 @@ select is((select notification_ids from unhide3), '{}'::uuid[], '役割が外れ
 select row_eq(
   $$select reason, notification_id, missing_fields from public.producer_page_hide_records
     where producer_id = '30000000-0000-0000-0000-000000000003' and action = 'unhidden'$$,
-  row('退会のため'::text, null::uuid, '{}'::text[]),
-  '役割が外れた生産者でも、解いたことは記録する(FR-307)'
+  row('退会のため'::text, null::uuid, array['display_name', 'offerings', 'cover_photo', 'introduction']),
+  '役割が外れた生産者でも、解いたことは記録する(FR-307)。ページの情報は、役割が外れたときに削除されている(NFR-024)'
 );
 select is(
   (select count(*)::integer from public.sent_notifications where recipient_producer_id = '30000000-0000-0000-0000-000000000003'),
@@ -546,6 +546,9 @@ delete from public.producer_page_hide_records;
 delete from public.sent_notifications;
 update public.producer_pages set hidden_at = null where true;
 update public.producers set removed_at = null where id = '30000000-0000-0000-0000-000000000003';
+-- P3 のページの情報は、役割が外れたときに削除されている(NFR-024)。カバー画像を入れ直す。
+update public.producer_pages set cover_photo_path = pg_temp.photo(3, 1)
+where producer_id = '30000000-0000-0000-0000-000000000003';
 -- 画像 1 と 2 は、上で置いてある。Supabase は、ファイルの保存の表の行を SQL で消させないため、置いた日時だけを書き換える。
 update storage.objects set created_at = now() - interval '2 days'
 where bucket_id = 'producer-photos' and name = pg_temp.photo(1, 1);
