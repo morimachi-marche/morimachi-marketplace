@@ -11,6 +11,12 @@ import {
   producerPhotoUrl,
 } from "@/modules/producer";
 
+import {
+  listPublicProducts,
+  PUBLIC_PRODUCTS_LIMIT_MAX,
+} from "@/modules/product";
+
+import { toProductCards } from "../../products/product-cards";
 import { legalNoticePath, producerPagePath } from "./paths";
 import { ProducerPageView } from "./producer-page-view";
 
@@ -18,7 +24,7 @@ import { ProducerPageView } from "./producer-page-view";
 // 紹介の記事(FR-291)は、「こだわり」として示す。そろっていない間は、準備中であることと、特定商取引法に基づく表記へのリンク(FR-013)だけを示す。準備中のページも開けるのは、
 // Stripe のアカウントのウェブサイトの項目に、この URL を入れているためである。公開しているかは、データベースの行ごとの決まりが
 // 決める(読めないページは、準備中か、役割が外れている)。役割が外れた生産者と、記録にない生産者は、見つからないと示す(FR-163)。
-// 生産者の商品(FR-295、FR-299)は、「商品の一覧と商品ページ」で足す。
+// 生産者が出品している商品を並べ、販売停止中と在庫切れの商品には、その表示を出す(FR-295、FR-299)。
 // 画面では、生産者を「森びと」と書く(用語集)。
 // 「シェアする」(FR-308)と、SNS で共有したときの題名と画像(FR-310)は、公開しているページにだけ付ける。
 export async function generateMetadata({
@@ -67,11 +73,17 @@ async function Producer({
     listPublicPageArticles(producerId),
   ]);
   if (published) {
+    // 商品は、公開しているページにだけ並べる(準備中のページには、準備中であることと表記へのリンクだけを示す。FR-294)。
+    const listed = await listPublicProducts({
+      producerId,
+      limit: PUBLIC_PRODUCTS_LIMIT_MAX,
+    });
     return (
       <ProducerPageView
         displayName={published.displayName}
         page={published.page}
         articles={articles}
+        products={await toProductCards(listed.products)}
         pageUrl={new URL(
           producerPagePath(producerId),
           requireEnv("SITE_URL"),

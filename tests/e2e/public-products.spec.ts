@@ -1,0 +1,249 @@
+import { expect, test } from "@playwright/test";
+
+import {
+  createProducer,
+  removeProducerRole,
+  setProducerLegalNotice,
+  setProducerPage,
+  setStripeAccountState,
+} from "../support/producer-fixtures";
+import { createProduct } from "../support/product-fixtures";
+import { createTestSupabase } from "../support/supabase";
+
+// 商品の一覧(SCR-008)、商品ページ(SCR-009)、森びとのページの商品(SCR-010)、トップページを、ログインしていない人が開けること
+// (FR-031)を、本番と同じビルドで確かめる(TST-003。Issue #432)。森びとと商品は、データベースに直接作る(TST-023)。
+// 行ごとの決まり(下書き、保管中の商品、役割が外れた森びとの商品を読めないこと)と、一覧の並びは、pgTAP のテスト
+// (supabase/tests/database/products_public.test.sql)で確かめる。送料の額は、単体テスト(src/modules/product/shipping-fee.test.ts)で確かめる。
+// 写真は、ファイルのない場所を入れる(写真そのものは、tests/e2e/producer-products.spec.ts で、画面から送って確かめる)。
+
+test.use({ actionTimeout: 10_000 });
+
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000);
+
+// 注文を受け付けられる(Stripe の支払いの受け付けが有効な)、静岡県の森びとを作る。
+async function createSellingProducer(displayName: string | null) {
+  const producer = await createProducer(createTestSupabase());
+  await setStripeAccountState(producer.producerId, {
+    requirementsDue: false,
+    requirementsDeadline: null,
+    paymentsEnabled: true,
+  });
+  await setProducerLegalNotice(producer.producerId, {
+    sellerName: "山田 太郎",
+    postalCode: "4370215",
+    prefectureCode: 22,
+    addressLine: "周智郡森町森1-1",
+    phone: "0538112222",
+    shippingPrefectureCode: 22,
+  });
+  if (displayName) {
+    await setProducerPage(producer.producerId, { displayName });
+  }
+  return producer;
+}
+
+test("ログインしていない人が、商品の一覧から商品ページを開き、価格、送料、引渡時期、表記へのリンクを見られる(FR-021、FR-031、FR-281、FR-287)", async ({
+  page,
+}) => {
+  const producer = await createSellingProducer("一覧のテスト農園");
+  // 一覧の最初のページに出るよう、公開した日時を先の時刻にする(ほかのテストの商品より前に並ぶ)。
+  const productId = await createProduct(producer.producerId, {
+    name: "地域別の送料のとうもろこし",
+    status: "published",
+    delivery: "regional",
+    unitLabel: "箱",
+    publishedAt: new Date(Date.now() + 3600_000),
+  });
+
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { share?: unknown }).share;
+  });
+  await page.goto("/products");
+  const list = page.getByRole("main");
+  await expect(
+    list.getByRole("heading", { level: 1, name: "すべての商品" }),
+  ).toBeVisible();
+  const card = list.getByRole("link", { name: /地域別の送料のとうもろこし/ });
+  // 静岡県から60サイズで送るときの、いちばん安い額(最初の運賃表の、中部から関東などへの 940円)。
+  await expect(card).toContainText("¥1,000");
+  await expect(card).toContainText("送料 ¥940〜");
+  await expect(card).toContainText("一覧のテスト農園");
+  await card.click();
+
+  await expect(page).toHaveURL(new RegExp(`/products/${productId}$`));
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { level: 1, name: "地域別の送料のとうもろこし" }),
+  ).toBeVisible();
+  await expect(main.getByText("販売中", { exact: true })).toBeVisible();
+  await expect(main.getByText("¥1,000", { exact: true })).toBeVisible();
+  await expect(main.getByText("税込/送料別")).toBeVisible();
+  await expect(main.getByText("在庫 5箱")).toBeVisible();
+  const delivery = main.locator("dl").filter({ hasText: "発送の目安" });
+  await expect(delivery).toContainText("¥940〜¥1,610");
+  await expect(delivery).toContainText("注文から3日以内");
+  await expect(delivery).toContainText(
+    "お客様の都合による返品は、受け付けていません。",
+  );
+  await expect(
+    delivery.getByRole("link", { name: "送料について(運賃表)" }),
+  ).toHaveAttribute("href", "/shipping-rates");
+  await expect(main.getByText("テストの商品です。")).toBeVisible();
+  await expect(main.getByText("静岡県", { exact: true })).toBeVisible();
+
+  // SNS で共有したときの題名と画像を設定する(FR-310)。「シェアする」を示す(FR-308)。
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    "地域別の送料のとうもろこし",
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    new RegExp(
+      `^http.*/product-photos/${producer.producerId}/[0-9a-f-]{36}\\.jpg$`,
+    ),
+  );
+  await main.getByRole("button", { name: "この商品をシェアする" }).click();
+  await expect(main.getByRole("link", { name: "LINE で送る" })).toBeVisible();
+
+  // 「森びとについて」に切り替えると、森びとのページへのリンクが出る。
+  await main.getByRole("tab", { name: "森びとについて" }).click();
+  const seller = main.getByRole("tabpanel", { name: "森びとについて" });
+  await expect(
+    seller.getByRole("link", { name: "特定商取引法に基づく表記" }),
+  ).toHaveAttribute("href", `/producers/${producer.producerId}/legal-notice`);
+  await seller.getByRole("link", { name: "森びとのページを見る" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/producers/${producer.producerId}$`),
+  );
+});
+
+test("森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)", async ({
+  page,
+}) => {
+  const producer = await createSellingProducer("並びのテスト農園");
+  const add = (
+    name: string,
+    options: Partial<Parameters<typeof createProduct>[1]> = {},
+  ) =>
+    createProduct(producer.producerId, {
+      name,
+      status: "published",
+      ...options,
+    });
+  await add("買える商品(古い)", {
+    publishedAt: hoursAgo(24),
+    delivery: "flat",
+  });
+  const stopped = await add("販売を止めた商品", {
+    salesStopped: true,
+    salesStopNote: "次は6月ごろに販売します",
+    publishedAt: hoursAgo(2),
+  });
+  await add("在庫が0の商品", { stock: 0, publishedAt: hoursAgo(3) });
+  const draft = await add("下書きの商品", { status: "draft" });
+  const archived = await add("保管中の商品", { status: "archived" });
+  await add("買える商品(新しい)", {
+    publishedAt: hoursAgo(1),
+    delivery: "pickup",
+    stock: 3,
+  });
+
+  await page.goto(`/producers/${producer.producerId}`);
+  const products = page
+    .getByRole("main")
+    .getByRole("region", { name: "この森びとの商品" });
+  const cards = products.getByRole("listitem");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toContainText("買える商品(新しい)");
+  await expect(cards.nth(0)).toContainText("店で受け取り");
+  await expect(cards.nth(0)).toContainText("残り 3個");
+  await expect(cards.nth(1)).toContainText("買える商品(古い)");
+  await expect(cards.nth(1)).toContainText("送料 ¥800");
+  await expect(cards.nth(2)).toContainText("販売を止めた商品");
+  await expect(cards.nth(2)).toContainText("販売停止中");
+  await expect(cards.nth(3)).toContainText("在庫が0の商品");
+  await expect(cards.nth(3)).toContainText("在庫切れ");
+
+  // 販売停止中の商品ページは開ける。森びとの一言と、同じ森びとの今買える商品を示し、在庫の数は示さない(FR-034、FR-327)。
+  await cards.nth(2).getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/products/${stopped}$`));
+  const main = page.getByRole("main");
+  await expect(main.getByText("販売停止中", { exact: true })).toBeVisible();
+  await expect(main.getByText("次は6月ごろに販売します")).toBeVisible();
+  await expect(main.getByText(/^在庫 /)).toHaveCount(0);
+  const more = main.getByRole("region", {
+    name: "この森びとの、今買える商品",
+  });
+  await expect(more.getByRole("listitem")).toHaveCount(2);
+  await expect(more).not.toContainText("在庫が0の商品");
+
+  // 下書きと保管中の商品は、URL を知っていても開けない。
+  for (const hidden of [draft, archived]) {
+    await page.goto(`/products/${hidden}`);
+    await expect(
+      page.getByRole("heading", { name: "ページが見つかりません" }),
+    ).toBeVisible();
+  }
+});
+
+test("店で受け取る商品の商品ページは、送料の代わりに、受け取る場所とキャンセル料を示す(FR-315、FR-318)", async ({
+  page,
+}) => {
+  // 表示名のない森びと。商品ページには、特定商取引法に基づく表記の氏名(名称)を示す。
+  const producer = await createSellingProducer(null);
+  const productId = await createProduct(producer.producerId, {
+    name: "店で受け取るおにぎり",
+    status: "published",
+    delivery: "pickup",
+  });
+
+  await page.goto(`/products/${productId}`);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { level: 1, name: "店で受け取るおにぎり" }),
+  ).toBeVisible();
+  await expect(main.getByText("税込", { exact: true })).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "受け取りについて" }),
+  ).toBeVisible();
+  const pickup = main.locator("dl").filter({ hasText: "受け取る場所" });
+  await expect(pickup).toContainText("森町森1-1 テストの店");
+  await expect(pickup).toContainText("購入手続きで選びます。");
+  await expect(pickup).toContainText("代金の20%がかかります。");
+  await expect(main.getByText("発送の目安")).toHaveCount(0);
+  await expect(main.getByText("発送元")).toHaveCount(0);
+  await expect(main.getByRole("link", { name: /山田 太郎/ })).toHaveAttribute(
+    "href",
+    `/producers/${producer.producerId}`,
+  );
+});
+
+test("注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)", async ({
+  page,
+}) => {
+  // Stripe の支払いの受け付けが、まだ有効でない森びと。
+  const producer = await createProducer(createTestSupabase());
+  const productId = await createProduct(producer.producerId, {
+    name: "受け付けが止まっている森びとの商品",
+    status: "published",
+    salesStopped: true,
+    salesStopNote: "この一言は出さない",
+  });
+
+  await page.goto(`/products/${productId}`);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "受け付けが止まっている森びとの商品",
+    }),
+  ).toBeVisible();
+  await expect(main.getByText("販売停止中", { exact: true })).toBeVisible();
+  await expect(main.getByText("この一言は出さない")).toHaveCount(0);
+
+  await removeProducerRole(producer.producerId);
+  await page.goto(`/products/${productId}`);
+  await expect(
+    page.getByRole("heading", { name: "ページが見つかりません" }),
+  ).toBeVisible();
+});

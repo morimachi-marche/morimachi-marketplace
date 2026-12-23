@@ -698,6 +698,9 @@ isOneToOne: true
 "producer_accept_invitation":
 { Args: { "p_auth_user_id"?: string,"p_token_hash": string }; Returns: string
                            },
+"producer_accepts_orders":
+{ Args: { "p_producer_id": string }; Returns: boolean
+                           },
 "producer_admin_hide_page":
 { Args: { "p_auth_user_id": string,"p_producer_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["producer_page_hide_result"]
                           SetofOptions: {
@@ -861,6 +864,11 @@ isOneToOne: true
                            },
 "product_import_shipping_rate_table":
 { Args: { "p_auth_user_id": string,"p_checked_on": string,"p_cool_fees": Json,"p_intra_prefecture_rates": Json,"p_rates": Json,"p_session_id": string }; Returns: string
+                           },
+"product_list_public":
+{ Args: { "p_exclude_product_id": string,"p_limit": number,"p_offset": number,"p_only_available": boolean,"p_producer_id": string }; Returns: {
+              "flat_shipping_fee": number,"fulfillment_method": string,"id": string,"name": string,"photo_path": string,"price": number,"producer_accepts_orders": boolean,"producer_id": string,"published_at": string,"regional_cool": boolean,"regional_size": number,"sales_stopped": boolean,"shipping_fee_type": string,"stock": number,"total_count": number,"unit_label": string
+            }[]
                            },
 "product_list_unused_photos":
 { Args: { "p_limit": number }; Returns: string[]

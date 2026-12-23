@@ -89,6 +89,68 @@ export async function getPublicProducerProfile(
   return readProducerProfile(deps.createPublicClient(), producerId);
 }
 
+// 商品のカードと商品ページに示す、森びとの項目(Issue #432)。
+export type PublicProducerSeller = {
+  producerId: string;
+  // 購入者に示す名前。表示名があれば表示名、なければ、特定商取引法に基づく表記の氏名(名称)である。
+  // 表示名は、出品の条件(FR-036)に入っておらず、表示名のない森びとも商品を公開できるためである(議事録_2026_1223)。
+  // 表記は、出品の条件で必ずあるが、商品のない森びとでは、どちらもなく null になる。
+  name: string | null;
+  // 地域別の送料を求めるための値(FR-285)。購入者が見るページには示さない。
+  shippingPrefectureCode: number | null;
+  yamatoCreditContract: boolean | null;
+  // プロフィール画像の場所と、店の所在地(FR-290、FR-292)。ページを公開している森びとだけが持つ。
+  // 準備中のページと、管理者が非公開にしたページの中身は、行ごとの決まりで読めないため、null になる(FR-294、FR-301)。
+  profilePhotoPath: string | null;
+  shopAddress: string | null;
+};
+
+// 森びとの項目を、ログインしていない人の立場で、まとめて読む。森びとの id から項目を引ける形で返す。
+// 役割が外れた森びとと、記録にない森びとは、行ごとの決まりで読めないため、入らない(FR-163)。id の形でない値は、除いて読む。
+export async function listPublicProducerSellers(
+  deps: PublicProducerProfileDeps,
+  producerIds: readonly string[],
+): Promise<Map<string, PublicProducerSeller>> {
+  const ids = [...new Set(producerIds)].filter(isProducerId);
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const db = deps.createPublicClient();
+  const [profiles, pages] = await Promise.all([
+    db
+      .from("producer_profiles")
+      .select(
+        "producer_id, display_name, seller_name, shipping_prefecture_code, yamato_credit_contract",
+      )
+      .in("producer_id", ids),
+    db
+      .from("producer_pages")
+      .select("producer_id, profile_photo_path, shop_address")
+      .in("producer_id", ids),
+  ]);
+  if (profiles.error) {
+    throw profiles.error;
+  }
+  if (pages.error) {
+    throw pages.error;
+  }
+  const pageOf = new Map(pages.data.map((row) => [row.producer_id, row]));
+  return new Map(
+    profiles.data.map((row) => [
+      row.producer_id,
+      {
+        producerId: row.producer_id,
+        name: row.display_name ?? row.seller_name,
+        shippingPrefectureCode: row.shipping_prefecture_code,
+        yamatoCreditContract: row.yamato_credit_contract,
+        profilePhotoPath:
+          pageOf.get(row.producer_id)?.profile_photo_path ?? null,
+        shopAddress: pageOf.get(row.producer_id)?.shop_address ?? null,
+      },
+    ]),
+  );
+}
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

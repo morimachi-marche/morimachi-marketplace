@@ -9,10 +9,11 @@ select plan(191);
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
   has_table_privilege('authenticated', 'public.products', 'select')
-  and not has_table_privilege('anon', 'public.products', 'select, insert, update, delete')
+  and has_table_privilege('anon', 'public.products', 'select')
+  and not has_table_privilege('anon', 'public.products', 'insert, update, delete')
   and not has_table_privilege('authenticated', 'public.products', 'insert, update, delete')
   and not has_table_privilege('service_role', 'public.products', 'select, insert, update, delete'),
-  '商品の表は、authenticated が読めるだけで、どの立場も直接は書けない'
+  '商品の表は、anon と authenticated が読めるだけで、どの立場も直接は書けない'
 );
 select ok(
   bool_and(
@@ -41,8 +42,8 @@ select ok(
   '新しく公開できるかを返す関数は、どの立場も直接は呼べない(公開の関数の中だけで使う)'
 );
 select policies_are(
-  'public', 'products', array['products_select_own'],
-  '商品の表の行ごとの決まりは、森びとが自分の商品を読むものだけである'
+  'public', 'products', array['products_select_own', 'products_select_public'],
+  '商品の表の行ごとの決まりは、森びとが自分の商品を読むものと、公開した商品をだれでも読むものだけである'
 );
 
 -- 用意: 会員 M(d1。生産者でない)、森びと P1(11。2段階目を終えた 11、ログインの途中 12)、森びと P2(21)、
@@ -251,7 +252,8 @@ select lives_ok($$select pg_temp.insert_p2(pg_temp.pickup(), 'published')$$,
 
 -- ログインしていない人。
 set local role anon;
-select throws_ok($$select * from public.products$$, '42501', null, 'ログインしていない人は、商品の表を読めない(購入者に見せる読み取りは、まだない)');
+select is((select count(*)::integer from public.products), 2,
+  'ログインしていない人が読めるのは、公開した商品だけである(細かい条件は products_public.test.sql で確かめる)');
 select throws_ok($$select public.product_publish(gen_random_uuid(), true)$$, '42501', null,
   'ログインしていない人は、商品の書き込みの関数を呼べない');
 
@@ -261,7 +263,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", "session_id": "10000000-0000-0000-0000-0000000000d1", "role": "authenticated", "aal": "aal1"}';
 select is((pg_temp.save(null, pg_temp.shipping())).status, 'not_producer', '生産者でない会員は、商品を保存できない');
 select is(
-  (select count(*)::integer from public.products), 0, '生産者でない会員は、どの商品も読めない'
+  (select count(*)::integer from public.products), 2, '生産者でない会員が読めるのは、公開した商品だけである'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000012", "role": "authenticated", "aal": "aal1"}';
 select is((pg_temp.save(null, pg_temp.shipping())).status, 'not_producer',
@@ -272,7 +274,8 @@ select is((pg_temp.save(null, pg_temp.shipping())).status, 'not_producer', '役�
 -- 森びと P1。
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(
-  (select count(*)::integer from public.products), 0, '森びとは、ほかの森びとの商品を読めない'
+  (select count(*)::integer from public.products), 2,
+  '森びとが読めるほかの森びとの商品は、公開したものだけである'
 );
 select throws_ok(
   $$insert into public.products (producer_id) values ('30000000-0000-0000-0000-000000000001')$$,
@@ -301,7 +304,10 @@ select is(
     p_order_answer_required => false)).status,
   'invalid', '真偽の値を空で渡すと、保存しない'
 );
-select is((select count(*)::integer from public.products), 1, '保存しなかったときは、商品を作らない');
+select is(
+  (select count(*)::integer from public.products where producer_id = '30000000-0000-0000-0000-000000000001'), 1,
+  '保存しなかったときは、商品を作らない'
+);
 
 insert into ids select 'ship', (pg_temp.save(null, pg_temp.shipping() - 'name')).product_id;
 insert into ids select 'pick', (pg_temp.save(null, pg_temp.pickup() - 'same_day_order_deadline')).product_id;
@@ -478,8 +484,8 @@ reset role;
 insert into ids select 'p2', id from public.products
 where producer_id = '30000000-0000-0000-0000-000000000002' and fulfillment_method = 'shipping';
 set local role authenticated;
-select is((select count(*)::integer from public.products where id = (select id from ids where name = 'p2')), 0,
-  '森びとは、ほかの森びとの商品を読めない(TST-036)');
+select is((select count(*)::integer from public.products where id = (select id from ids where name = 'p2')), 1,
+  '森びとは、ほかの森びとの公開した商品を、購入者と同じく読める(下書きを読めないことは products_public.test.sql。TST-036)');
 select is((pg_temp.save((select id from ids where name = 'p2'), '{}')).status, 'not_found',
   'ほかの森びとの商品は、保存できない');
 select is(public.product_publish((select id from ids where name = 'p2'), true), 'not_found',
