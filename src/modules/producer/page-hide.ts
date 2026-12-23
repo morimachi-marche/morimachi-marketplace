@@ -20,6 +20,8 @@ export type PageHideDeps = {
   db: Db;
   createUserClient: (accessToken: string) => Db;
   getSignedInAccount: (accessToken: string) => Promise<SignedInAccount | null>;
+  // 非公開にしたページの画像を、前の URL で読めなくする(page-photos.ts の replaceHiddenPagePhotos)。
+  replaceHiddenPhotos: (producerId: string) => Promise<unknown>;
 };
 
 // 理由の長さの上限。データベースの表の決まり(producer_page_hide_records_reason_check)と同じにする(SYS-017)。
@@ -105,8 +107,10 @@ async function callOperation(
 }
 
 // 生産者のページを非公開にする(FR-300〜FR-302、FR-307)。オーナーとスタッフの両方が使える。
+// 非公開にしたあと、続けて、画像を前の URL で読めなくする(FR-301)。この処理が失敗しても、非公開にした結果は変えない。
+// ページは、すでに準備中の表示になっており、残った画像は、5分ごとの処理が置き換える(OPS-051)。
 export async function hidePage(
-  deps: Pick<PageHideDeps, "db" | "getSignedInAccount">,
+  deps: Pick<PageHideDeps, "db" | "getSignedInAccount" | "replaceHiddenPhotos">,
   accessToken: string,
   producerId: string,
   reasonInput: string,
@@ -123,6 +127,14 @@ export async function hidePage(
   }
   switch (called.result) {
     case "hidden":
+      try {
+        await deps.replaceHiddenPhotos(producerId);
+      } catch (error) {
+        console.error(
+          `非公開にしたページの画像を置き換えられなかった(生産者 ${producerId})`,
+          error,
+        );
+      }
       return { status: "hidden", notificationIds: called.notificationIds };
     case "already_hidden":
     case "invalid_reason":

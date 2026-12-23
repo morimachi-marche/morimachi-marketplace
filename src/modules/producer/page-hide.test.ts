@@ -37,6 +37,7 @@ function deps(
     account?: SignedInAccount | null;
     db?: Result;
     user?: Result;
+    replaceHiddenPhotos?: () => Promise<unknown>;
   } = {},
 ) {
   const rpc = vi.fn(async (name: string) => {
@@ -55,14 +56,26 @@ function deps(
   const userRpc = vi.fn(async () => options.user);
   const from = vi.fn(() => query);
   const createUserClient = vi.fn(() => ({ rpc: userRpc, from }));
+  const replaceHiddenPhotos = vi.fn(
+    options.replaceHiddenPhotos ?? (async () => ({ replaced: 0, failed: 0 })),
+  );
   const d = {
     db: { rpc },
     createUserClient,
+    replaceHiddenPhotos,
     getSignedInAccount: vi.fn(async () =>
       options.account === undefined ? admin : options.account,
     ),
   } as unknown as PageHideDeps;
-  return { deps: d, rpc, userRpc, from, query, createUserClient };
+  return {
+    deps: d,
+    rpc,
+    userRpc,
+    from,
+    query,
+    createUserClient,
+    replaceHiddenPhotos,
+  };
 }
 
 function result(status: string, notificationIds: string[] | null = []) {
@@ -200,6 +213,57 @@ describe.each([
         "理由",
       ),
     ).rejects.toBe(error);
+  });
+});
+
+describe("非公開にしたページの画像の置き換え(FR-301)", () => {
+  it("非公開にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ", async () => {
+    const { deps: d, replaceHiddenPhotos } = deps({
+      db: result("hidden", [NOTIFICATION_ID]),
+    });
+
+    await hidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由");
+
+    expect(replaceHiddenPhotos).toHaveBeenCalledTimes(1);
+    expect(replaceHiddenPhotos).toHaveBeenCalledWith(PRODUCER_ID);
+  });
+
+  it("画像の置き換えが失敗しても、非公開にした結果と通知の id は、そのまま返す(残りは、5分ごとの処理が置き換える)", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps: d } = deps({
+      db: result("hidden", [NOTIFICATION_ID]),
+      replaceHiddenPhotos: async () => {
+        throw new Error("ファイルの保存に接続できない");
+      },
+    });
+
+    expect(await hidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+      status: "hidden",
+      notificationIds: [NOTIFICATION_ID],
+    });
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+  });
+
+  it.each(["already_hidden", "removed", "invalid_reason", "not_found"])(
+    "非公開にしなかったとき(%s)は、画像を置き換えない",
+    async (status) => {
+      const { deps: d, replaceHiddenPhotos } = deps({ db: result(status) });
+
+      await hidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由");
+
+      expect(replaceHiddenPhotos).not.toHaveBeenCalled();
+    },
+  );
+
+  it("非公開を解いたときは、画像を置き換えない", async () => {
+    const { deps: d, replaceHiddenPhotos } = deps({
+      db: result("unhidden", [NOTIFICATION_ID]),
+    });
+
+    await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由");
+
+    expect(replaceHiddenPhotos).not.toHaveBeenCalled();
   });
 });
 

@@ -1,5 +1,6 @@
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { resendUnsentNotifications } from "@/modules/notification";
+import { replaceHiddenProducerPagePhotos } from "@/modules/producer";
 
 // 5分ごとの期限で動く処理の入口(基本設計書の OPS-030)。だれの求めかを確かめ、モジュールを呼ぶだけにする(SYS-050)。
 // 処理は、同じ回が2度呼ばれても、遅れて呼ばれても、同じ結果になるように作ってある(SYS-024、OPS-032)。
@@ -16,12 +17,30 @@ export async function GET(request: Request): Promise<Response> {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  // 1つの処理が失敗しても、ほかの処理は行う。
+  let ok = true;
+
   try {
     // メールの送り直し(OPS-035)。
     await resendUnsentNotifications();
   } catch (error) {
     console.error("5分ごとの処理に失敗した: メールの送り直し", error);
-    return Response.json({ ok: false }, { status: 500 });
+    ok = false;
   }
-  return Response.json({ ok: true });
+
+  try {
+    // 管理者が非公開にしたページの画像のうち、置き換えが終わっていないものを置き換える(OPS-051)。
+    const result = await replaceHiddenProducerPagePhotos();
+    if (result.failed > 0) {
+      ok = false;
+    }
+  } catch (error) {
+    console.error(
+      "5分ごとの処理に失敗した: 非公開にしたページの画像の置き換え",
+      error,
+    );
+    ok = false;
+  }
+
+  return Response.json({ ok }, { status: ok ? 200 : 500 });
 }

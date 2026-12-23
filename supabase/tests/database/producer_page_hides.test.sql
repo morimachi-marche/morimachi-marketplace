@@ -1,7 +1,7 @@
 -- 管理者が、生産者のページを非公開にし、非公開を解く(Issue #420。FR-300〜FR-307)の表と関数を確かめる。
 -- ログインしている人のリクエストは、ロールを authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(97);
+select plan(121);
 
 -- 表と関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -51,7 +51,7 @@ select ok(
   '中で使う関数は、どのロールからも呼べない'
 )
 from unnest(array[
-  'private.producer_lock_signed_in_admin(uuid, uuid)',
+  'public.producer_lock_signed_in_admin(uuid, uuid)',
   'private.producer_page_hide_reason_is_valid(text)'
 ]::regprocedure[]) f;
 
@@ -523,6 +523,163 @@ select throws_ok(
   $$insert into public.sent_notifications (id, kind, recipient_member_id)
     values (gen_random_uuid(), 'producer_page_unhidden', '00000000-0000-0000-0000-000000000012')$$,
   '23514', null, '解いた通知の宛先は、生産者だけである'
+);
+
+-- 非公開にしたページの画像の置き換え(FR-301、TRN-065)。
+select ok(
+  bool_and(
+    has_function_privilege('service_role', f, 'execute')
+    and not has_function_privilege('anon', f, 'execute')
+    and not has_function_privilege('authenticated', f, 'execute')
+  ),
+  '置き換える画像を返す関数と、場所を書き換える関数は、service_role だけが呼べる'
+)
+from unnest(array[
+  'public.producer_list_hidden_page_photos(integer, uuid)',
+  'public.producer_replace_hidden_page_photo(uuid, text, text)'
+]::regprocedure[]) f;
+
+-- 用意: P1 のページを、カバー画像 1、プロフィール画像 2、記事の画像 1(カバー画像と同じファイル)と 3 にし、非公開にする。
+-- 画像 1〜3 は、非公開にする前に置いたもの。画像 4 は、非公開にしたあとに置いたもの(生産者が非公開の間に送った画像)。
+-- 画像 5 は、ファイルがない場所。P2 は、非公開でないページ(カバー画像 1)。
+delete from public.producer_page_hide_records;
+delete from public.sent_notifications;
+update public.producer_pages set hidden_at = null where true;
+update public.producers set removed_at = null where id = '30000000-0000-0000-0000-000000000003';
+delete from storage.objects where bucket_id = 'producer-photos';
+insert into storage.objects (bucket_id, name, created_at) values
+  ('producer-photos', pg_temp.photo(1, 1), now() - interval '2 days'),
+  ('producer-photos', pg_temp.photo(1, 2), now() - interval '1 hour'),
+  ('producer-photos', pg_temp.photo(1, 3), now() - interval '1 minute'),
+  ('producer-photos', pg_temp.photo(2, 1), now() - interval '1 hour'),
+  ('producer-photos', pg_temp.photo(3, 1), now() - interval '1 hour');
+update public.producer_profiles set display_name = '準備中の店' where producer_id = '30000000-0000-0000-0000-000000000002';
+update public.producer_pages set offerings = '卵', cover_photo_path = pg_temp.photo(2, 1)
+where producer_id = '30000000-0000-0000-0000-000000000002';
+update public.producer_pages
+set cover_photo_path = pg_temp.photo(1, 1), profile_photo_path = pg_temp.photo(1, 2), updated_at = '2026-01-01T00:00:00Z'
+where producer_id = '30000000-0000-0000-0000-000000000001';
+delete from public.producer_page_articles;
+insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body, updated_at) values
+  ('30000000-0000-0000-0000-000000000001', 1, pg_temp.photo(1, 1), '記事1', '本文', '2026-01-01T00:00:00Z'),
+  ('30000000-0000-0000-0000-000000000001', 2, pg_temp.photo(1, 3), '記事2', '本文', '2026-01-01T00:00:00Z');
+
+select is(
+  (select count(*)::integer from public.producer_list_hidden_page_photos(100)),
+  0, '非公開のページがないときは、置き換える画像はない'
+);
+select is((pg_temp.hide('o', 1, '理由')).status, 'hidden', 'P1 のページを非公開にする');
+select is((pg_temp.hide('o', 3, '理由')).status, 'hidden', 'P3 のページを非公開にする');
+-- 同じ書き込みの中では now() が進まないため、非公開にした日時を、少しあとの決まった時刻にする。
+update public.producer_pages set hidden_at = now() + interval '1 second' where hidden_at is not null;
+insert into storage.objects (bucket_id, name, created_at) values
+  ('producer-photos', pg_temp.photo(1, 4), now() + interval '2 seconds'),
+  ('producer-photos', pg_temp.photo(1, 6), now() + interval '2 seconds'),
+  ('producer-photos', pg_temp.photo(2, 4), now() + interval '2 seconds'),
+  ('producer-photos', pg_temp.photo(1, 7), now() - interval '25 hours'),
+  -- 商品の写真の置き場所にある、同じ名前の古いファイル。置き換える画像を調べるときに、数えない。
+  ('product-photos', pg_temp.photo(1, 4), now() - interval '1 hour');
+
+select results_eq(
+  $$select producer_id, path from public.producer_list_hidden_page_photos(100)$$,
+  $$values ('30000000-0000-0000-0000-000000000001'::uuid, pg_temp.photo(1, 1)),
+           ('30000000-0000-0000-0000-000000000001'::uuid, pg_temp.photo(1, 2)),
+           ('30000000-0000-0000-0000-000000000001'::uuid, pg_temp.photo(1, 3)),
+           ('30000000-0000-0000-0000-000000000003'::uuid, pg_temp.photo(3, 1))$$,
+  '非公開のページの、カバー画像、プロフィール画像、記事の画像を、同じファイルは1回だけ返す。非公開でないページの画像は返さない'
+);
+select results_eq(
+  $$select path from public.producer_list_hidden_page_photos(100, '30000000-0000-0000-0000-000000000003')$$,
+  $$values (pg_temp.photo(3, 1))$$,
+  '生産者を渡すと、その生産者の画像だけを返す'
+);
+select is(
+  (select count(*)::integer from public.producer_list_hidden_page_photos(2)), 2, '上限の数までを返す'
+);
+select is(
+  (select count(*)::integer from public.producer_list_hidden_page_photos(-1)), 0, '上限が負の数でも、誤りにしない'
+);
+
+-- 場所を書き換える。
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000009', pg_temp.photo(1, 1), pg_temp.photo(1, 4)),
+  'not_found', '記録にない生産者の画像は、書き換えない'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000002', pg_temp.photo(2, 1), pg_temp.photo(2, 4)),
+  'not_hidden', '非公開でないページの画像は、書き換えない'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 1), pg_temp.photo(1, 5)),
+  'new_photo_missing', '新しい場所にファイルがないときは、書き換えない'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 1), pg_temp.photo(1, 7)),
+  'new_photo_missing', '新しい場所のファイルが、置いてから23時間を過ぎているときは、書き換えない(消される直前のファイルを指させない)'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 1), null),
+  'new_photo_missing', '新しい場所がないときは、書き換えない'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 3), pg_temp.photo(1, 3)),
+  'new_photo_missing', '前の場所と同じ場所には、書き換えない(置いたばかりのファイルでも)'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 1), pg_temp.photo(2, 4)),
+  'invalid', 'ほかの生産者の id の下の場所には、書き換えない'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 5), pg_temp.photo(1, 4)),
+  'not_used', '前の場所を指す画像がないときは、何も書き換えない'
+);
+select row_eq(
+  $$select cover_photo_path, profile_photo_path,
+      (select array_agg(photo_path order by sort_order) from public.producer_page_articles
+       where producer_id = '30000000-0000-0000-0000-000000000001')
+    from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'$$,
+  row(pg_temp.photo(1, 1), pg_temp.photo(1, 2), array[pg_temp.photo(1, 1), pg_temp.photo(1, 3)]),
+  '書き換えなかったときは、画像の場所は変わらない'
+);
+
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 1), pg_temp.photo(1, 4)),
+  'replaced', 'カバー画像と、同じファイルを指す記事の画像を、新しい場所に書き換える'
+);
+select row_eq(
+  $$select cover_photo_path, profile_photo_path, hidden_at is not null, updated_at,
+      (select array_agg(photo_path order by sort_order) from public.producer_page_articles
+       where producer_id = '30000000-0000-0000-0000-000000000001'),
+      (select array_agg(updated_at order by sort_order) from public.producer_page_articles
+       where producer_id = '30000000-0000-0000-0000-000000000001')
+    from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'$$,
+  row(pg_temp.photo(1, 4), pg_temp.photo(1, 2), true, '2026-01-01T00:00:00Z'::timestamptz,
+    array[pg_temp.photo(1, 4), pg_temp.photo(1, 3)],
+    array['2026-01-01T00:00:00Z'::timestamptz, '2026-01-01T00:00:00Z'::timestamptz]),
+  '前の場所を指す画像だけを書き換え、ほかの画像、非公開の状態、更新した日時は変えない(FR-305)'
+);
+select is(
+  public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 2), pg_temp.photo(1, 6)),
+  'replaced', 'プロフィール画像を、新しい場所に書き換える'
+);
+select row_eq(
+  $$select cover_photo_path, profile_photo_path from public.producer_pages
+    where producer_id = '30000000-0000-0000-0000-000000000001'$$,
+  row(pg_temp.photo(1, 4), pg_temp.photo(1, 6)),
+  'プロフィール画像だけが書き換わる'
+);
+select is(
+  (select cover_photo_path from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000002'),
+  pg_temp.photo(2, 1), 'ほかの生産者の画像は、書き換えない'
+);
+select results_eq(
+  $$select path from public.producer_list_hidden_page_photos(100, '30000000-0000-0000-0000-000000000001')$$,
+  $$values (pg_temp.photo(1, 3))$$,
+  '書き換えたあとの画像(非公開にしたあとに置いたファイル)は、置き換える画像に入らない'
+);
+select is(
+  (select count(*)::integer from public.producer_list_unused_photos(100) where producer_list_unused_photos = pg_temp.photo(1, 1)),
+  1, '指されなくなった前のファイルは、使われていない画像として、1日1回の処理が消す(OPS-043)'
 );
 
 select * from finish();

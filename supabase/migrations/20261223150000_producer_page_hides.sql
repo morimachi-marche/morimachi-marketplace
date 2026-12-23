@@ -107,31 +107,6 @@ create type public.producer_page_hide_result as (
   notification_ids uuid[]
 );
 
--- この画面が、ログインを終えた、外されていない管理者のログインの状態なら、管理者の id を返す。そうでなければ null を返す。
--- オーナーとスタッフの両方を通す(FR-300 は「管理者」)。管理者の行は、account_lock_signed_in_session の中で共有で押さえるため、
--- 確かめたあとに外されない。ほかの関数の中だけで使うため、データの口に出さないスキーマ(private)に置く。
-create function private.producer_lock_signed_in_admin(p_session_id uuid, p_auth_user_id uuid)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.account_lock_signed_in_session(p_session_id, p_auth_user_id) then
-    return null;
-  end if;
-
-  return (
-    select a.admin_id
-    from public.admin_find_account(p_auth_user_id) a
-    where a.admin_id is not null
-      and a.removed_at is null
-  );
-end;
-$$;
-
-revoke execute on function private.producer_lock_signed_in_admin(uuid, uuid) from public;
-
 -- 理由の形を確かめる。前後に空白がなく、1〜500文字で、CR を含まない(表の決まりと同じ)。
 create function private.producer_page_hide_reason_is_valid(p_reason text)
 returns boolean
@@ -151,7 +126,8 @@ revoke execute on function private.producer_page_hide_reason_is_valid(text) from
 -- Next.js のアプリが、リクエストごとの検証(AUTH-030)のあと、管理用の鍵で呼ぶ(AUTH-041)。
 -- 状態の変更、記録(ENT-037)、通知(IF-111)を、この関数1つで書く(SYS-022)。片方だけが書かれると、
 -- 非公開なのに記録がない、理由が生産者に届かない、という状態になるためである。
--- (1) この画面が、ログインを終えた、外されていない管理者であることを確かめる。
+-- (1) この画面が、ログインを終えた、外されていない管理者であることを確かめる(生産者の招待と同じ関数
+--     producer_lock_signed_in_admin を使う)。オーナーとスタッフの両方を通す(FR-300 は「管理者」)。
 -- (2) 理由の形を確かめる(FR-300)。
 -- (3) 生産者のページの情報の行を押さえる。生産者の保存、紹介の記事の書き込みと、同じ行を最初に押さえ、
 --     同時に動いても、互いに待ち合って止まらないようにする。
@@ -177,7 +153,7 @@ declare
   v_hidden_at timestamptz;
   v_notification_id uuid;
 begin
-  v_admin_id := private.producer_lock_signed_in_admin(p_session_id, p_auth_user_id);
+  v_admin_id := public.producer_lock_signed_in_admin(p_session_id, p_auth_user_id);
   if v_admin_id is null then
     return row('rejected', '{}')::public.producer_page_hide_result;
   end if;
@@ -245,7 +221,7 @@ declare
   v_missing text[];
   v_notification_id uuid;
 begin
-  v_admin_id := private.producer_lock_signed_in_admin(p_session_id, p_auth_user_id);
+  v_admin_id := public.producer_lock_signed_in_admin(p_session_id, p_auth_user_id);
   if v_admin_id is null then
     return row('rejected', '{}')::public.producer_page_hide_result;
   end if;
@@ -335,3 +311,117 @@ $$;
 
 revoke execute on function public.producer_list_page_hide_records(uuid) from public;
 grant execute on function public.producer_list_page_hide_records(uuid) to authenticated;
+
+-- 非公開にしたページの画像を、前の URL で読めなくする(FR-301、TRN-065、SYS-025)。
+-- 画像のファイルは、公開の置き場所(producer-photos)に置いてあり、上の行ごとの決まりは効かない。ページを非公開にしても、
+-- カバー画像や記事の画像は、SNS で共有された URL などから読めたままになる。そのため、非公開にしたときに、Next.js のアプリが、
+-- 画像を新しい名前のファイルにコピーし、下の関数で場所を書き換えてから、前のファイルを消す。
+-- コピーしてから書き換え、最後に消す順にするのは、途中で失敗しても、生産者の画像を失わないためである。
+-- 途中で終わったときは、5分ごとの処理(OPS-051)が、残りを置き換える。
+
+-- 非公開のページが指す画像のうち、非公開にした日時より前に置かれたもの(公開されていたことがある画像)を返す。
+-- 置き換えたあとの画像と、非公開の間に生産者が送った画像は、置かれた日時が非公開にした日時よりあとのため、返さない。
+-- p_producer_id を渡すと、その生産者の画像だけを返す(非公開にした直後に呼ぶ)。
+-- 定期実行の処理と、非公開にする操作のあとの処理(service_role)だけが呼べる。
+-- ファイルの保存の表(storage.objects)を読むため、定義した者(postgres)の権限で動かす。
+create function public.producer_list_hidden_page_photos(p_limit integer, p_producer_id uuid default null)
+returns table (
+  producer_id uuid,
+  path text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select r.producer_id, r.path
+  from (
+    select pg.producer_id, pg.hidden_at, v.path
+    from public.producer_pages pg
+    cross join lateral (values (pg.cover_photo_path), (pg.profile_photo_path)) v (path)
+    where pg.hidden_at is not null
+      and v.path is not null
+    union
+    select pg.producer_id, pg.hidden_at, a.photo_path
+    from public.producer_pages pg
+    join public.producer_page_articles a on a.producer_id = pg.producer_id
+    where pg.hidden_at is not null
+  ) r
+  join storage.objects o on o.bucket_id = 'producer-photos' and o.name = r.path
+  where o.created_at < r.hidden_at
+    and (p_producer_id is null or r.producer_id = p_producer_id)
+  order by r.producer_id, r.path
+  limit greatest(p_limit, 0);
+$$;
+
+revoke execute on function public.producer_list_hidden_page_photos(integer, uuid) from public;
+grant execute on function public.producer_list_hidden_page_photos(integer, uuid) to service_role;
+
+-- 非公開のページの画像の場所を、コピーした新しいファイルの場所に書き換える。カバー画像、プロフィール画像、紹介の記事の画像のうち、
+-- 前の場所を指しているものを、すべて書き換える。画像のほかの中身と、更新した日時は変えない(FR-305)。
+-- (1) 生産者のページの情報の行を押さえる(生産者の保存、記事の書き込み、非公開にする操作と解く操作と、同じ行を最初に押さえる)。
+-- (2) 非公開でないページは、書き換えない(置き換えの途中で、管理者が非公開を解いたとき)。
+-- (3) 新しい場所が、前の場所と違い、置いたばかりのファイルがあることを確かめる。ないファイルを指させないためである。
+-- (4) 新しい場所が、その生産者の id の下でないときは、表の決まりで断る。
+-- 返す値: replaced(書き換えた)、not_used(前の場所を指す画像がない。置き換えの途中で、生産者が画像を差し替えたとき)、
+-- not_hidden(非公開でない)、not_found(記録にない生産者)、new_photo_missing(新しい場所にファイルがない)、invalid(新しい場所の形が違う)。
+-- replaced のほかでは、呼んだ側が、コピーした新しいファイルを消す。
+-- service_role だけが呼べる。生産者のページの情報の表を書くため、定義した者(postgres)の権限で動かす。
+create function public.producer_replace_hidden_page_photo(
+  p_producer_id uuid,
+  p_old_path text,
+  p_new_path text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_hidden_at timestamptz;
+  v_pages integer;
+  v_articles integer;
+begin
+  select hidden_at into v_hidden_at
+  from public.producer_pages
+  where producer_id = p_producer_id
+  for update;
+  if not found then
+    return 'not_found';
+  end if;
+
+  if v_hidden_at is null then
+    return 'not_hidden';
+  end if;
+
+  if p_new_path = p_old_path or not private.producer_new_photo_exists(p_new_path) then
+    return 'new_photo_missing';
+  end if;
+
+  begin
+    update public.producer_pages
+    set cover_photo_path = case when cover_photo_path = p_old_path then p_new_path else cover_photo_path end,
+        profile_photo_path = case when profile_photo_path = p_old_path then p_new_path else profile_photo_path end
+    where producer_id = p_producer_id
+      and p_old_path in (cover_photo_path, profile_photo_path);
+    get diagnostics v_pages = row_count;
+
+    update public.producer_page_articles
+    set photo_path = p_new_path
+    where producer_id = p_producer_id
+      and photo_path = p_old_path;
+    get diagnostics v_articles = row_count;
+  exception
+    when check_violation then
+      return 'invalid';
+  end;
+
+  if v_pages + v_articles = 0 then
+    return 'not_used';
+  end if;
+  return 'replaced';
+end;
+$$;
+
+revoke execute on function public.producer_replace_hidden_page_photo(uuid, text, text) from public;
+grant execute on function public.producer_replace_hidden_page_photo(uuid, text, text) to service_role;

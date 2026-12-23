@@ -251,7 +251,24 @@ export function getProducerPageHideNoticeRecipient(notificationId: string) {
 }
 
 function createPageHideDeps(): pageHide.PageHideDeps {
-  return { db: createAdminClient(), createUserClient, getSignedInAccount };
+  return {
+    db: createAdminClient(),
+    createUserClient,
+    getSignedInAccount,
+    replaceHiddenPhotos: (producerId) =>
+      pagePhotos.replaceHiddenPagePhotos(
+        { db: createAdminClient(), newId: randomUUID },
+        producerId,
+      ),
+  };
+}
+
+// 管理者が非公開にしたページの画像のうち、置き換えが終わっていないものを置き換える(OPS-051)。5分ごとの処理が呼ぶ。
+export function replaceHiddenProducerPagePhotos() {
+  return pagePhotos.replaceHiddenPagePhotos({
+    db: createAdminClient(),
+    newId: randomUUID,
+  });
 }
 
 // 管理者が、理由を入れて、生産者のページを非公開にする(SCR-048。FR-300〜FR-302、FR-307)。理由は、画面に入れられた文字のまま渡す。

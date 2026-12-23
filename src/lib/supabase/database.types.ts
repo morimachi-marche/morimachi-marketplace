@@ -768,6 +768,11 @@ isOneToOne: true
               "changed_at": string,"changed_by_email": string,"new_percent": number,"previous_percent": number
             }[]
                            },
+"producer_list_hidden_page_photos":
+{ Args: { "p_limit": number,"p_producer_id"?: string }; Returns: {
+              "path": string,"producer_id": string
+            }[]
+                           },
 "producer_list_open_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
               "email": string,"invitation_id": string,"invited_at": string,"last_sent_at": string
@@ -806,6 +811,9 @@ isOneToOne: true
                            },
 "producer_reissue_invitation_link":
 { Args: { "p_expires_at": string,"p_link_id": string,"p_new_token_hash": string,"p_notification_id": string,"p_token_hash": string }; Returns: string
+                           },
+"producer_replace_hidden_page_photo":
+{ Args: { "p_new_path": string,"p_old_path": string,"p_producer_id": string }; Returns: string
                            },
 "producer_resend_invitation":
 { Args: { "p_auth_user_id": string,"p_expires_at": string,"p_invitation_id": string,"p_link_id": string,"p_notification_id": string,"p_session_id": string,"p_token_hash": string }; Returns: string
