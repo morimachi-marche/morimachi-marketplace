@@ -89,7 +89,7 @@ export async function setSalesStoppedAction(formData: FormData): Promise<void> {
   }
 }
 
-// 販売を止めている商品の「一言を直す」(FR-326)。販売の停止と再開は変えない。終えたら、同じページの一覧に戻り、結果を示す。
+// 販売を止めている商品の「一言を編集する」(FR-326)。販売の停止と再開は変えない。終えたら、同じページの一覧に戻り、結果を示す。
 // 欄を開いたあとに、別の画面で販売を再開していたときは、保存せずに、販売中であることを示す(再開した商品を、また止めないため)。
 export async function setSalesStopNoteAction(
   formData: FormData,

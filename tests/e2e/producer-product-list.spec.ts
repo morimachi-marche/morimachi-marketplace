@@ -204,8 +204,8 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(selling.getByText("次は6月ごろに販売します")).toBeVisible();
   await expect(items.nth(1)).toContainText("売っている おにぎり");
 
-  // 止めている商品の一言を直す。欄には、今の一言を初めから入れる。
-  await selling.getByRole("button", { name: "一言を直す" }).click();
+  // 止めている商品の一言を編集する。欄には、今の一言を初めから入れる。
+  await selling.getByRole("button", { name: "一言を編集する" }).click();
   const noteForm = selling.getByRole("form", {
     name: "「売っている おにぎり」のお客さんへの一言",
   });
@@ -222,7 +222,7 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(selling.getByText("販売停止中", { exact: true })).toBeVisible();
 
   // 一言の欄を開いたまま、別のページで販売を再開してから保存しても、商品は止まらず、一言も変わらない。
-  await selling.getByRole("button", { name: "一言を直す" }).click();
+  await selling.getByRole("button", { name: "一言を編集する" }).click();
   await editNote.fill("春に戻ります");
   const otherPage = await page.context().newPage();
   await otherPage.goto("/producer/products");
@@ -257,7 +257,7 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(
     visibleMain(page).getByRole("heading", {
       level: 1,
-      name: "公開中の商品を直す",
+      name: "公開中の商品を編集する",
     }),
   ).toBeVisible();
   await page.goBack();
@@ -271,7 +271,7 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   );
   const form = visibleMain(page);
   await expect(
-    form.getByRole("heading", { level: 1, name: "下書きの商品を直す" }),
+    form.getByRole("heading", { level: 1, name: "下書きの商品を編集する" }),
   ).toBeVisible();
   await expect(
     form.getByText(
