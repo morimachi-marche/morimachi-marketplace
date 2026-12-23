@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   adminAccessToken: vi.fn(),
   removeProducerSecondFactors: vi.fn(),
+  hideProducerPage: vi.fn(),
+  unhideProducerPage: vi.fn(),
   sendNotification: vi.fn(),
 }));
 
@@ -30,7 +32,11 @@ vi.mock("@/lib/bot-check", () => ({ isHumanRequest: vi.fn() }));
 vi.mock("@/modules/notification", () => ({
   sendNotification: mocks.sendNotification,
 }));
-vi.mock("@/modules/producer", () => ({ changeProducerFeeRate: vi.fn() }));
+vi.mock("@/modules/producer", () => ({
+  changeProducerFeeRate: vi.fn(),
+  hideProducerPage: mocks.hideProducerPage,
+  unhideProducerPage: mocks.unhideProducerPage,
+}));
 vi.mock("@/modules/account", async () => {
   const cookie = await vi.importActual<
     typeof import("@/modules/account/login-cookie")
@@ -48,7 +54,11 @@ vi.mock("../../access-token", () => ({
   adminAccessToken: mocks.adminAccessToken,
 }));
 
-import { submitSecondFactorRemoval } from "./actions";
+import {
+  submitPageHide,
+  submitPageUnhide,
+  submitSecondFactorRemoval,
+} from "./actions";
 
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 
@@ -62,6 +72,8 @@ beforeEach(() => {
   mocks.adminAccessToken.mockReset();
   mocks.adminAccessToken.mockResolvedValue("access");
   mocks.removeProducerSecondFactors.mockReset();
+  mocks.hideProducerPage.mockReset();
+  mocks.unhideProducerPage.mockReset();
   mocks.sendNotification.mockReset();
 });
 
@@ -133,6 +145,131 @@ describe("submitSecondFactorRemoval", () => {
 
     await expect(submitSecondFactorRemoval(form(PRODUCER_ID))).rejects.toThrow(
       "redirect:/admin/login",
+    );
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+});
+
+// 生産者のページを非公開にする入口と、解く入口(FR-300、FR-304)。理由の形と、管理者かの確かめは、モジュールの単体テスト
+// (src/modules/producer/page-hide.test.ts)と pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめる。
+function reasonForm(producerId: string, reason: string): FormData {
+  const formData = form(producerId);
+  formData.set("reason", reason);
+  return formData;
+}
+
+const idle = { status: "idle" } as const;
+
+describe.each([
+  [
+    "submitPageHide",
+    submitPageHide,
+    mocks.hideProducerPage,
+    "hidden",
+    "page_hidden",
+  ],
+  [
+    "submitPageUnhide",
+    submitPageUnhide,
+    mocks.unhideProducerPage,
+    "unhidden",
+    "page_unhidden",
+  ],
+] as const)("%s", (_name, action, operation, done, doneResult) => {
+  it("2段階目を終えた管理者でないときは、モジュールを呼ばない(AUTH-030)", async () => {
+    mocks.adminAccessToken.mockRejectedValue(
+      new Error("redirect:/admin/login"),
+    );
+
+    await expect(action(idle, reasonForm(PRODUCER_ID, "理由"))).rejects.toThrow(
+      "redirect:/admin/login",
+    );
+    expect(operation).not.toHaveBeenCalled();
+  });
+
+  it("変えたら、本人への通知を送って、生産者の詳細に結果を示す(FR-302、FR-306)", async () => {
+    operation.mockResolvedValue({
+      status: done,
+      notificationIds: ["notification-1"],
+    });
+
+    await expect(action(idle, reasonForm(PRODUCER_ID, "理由"))).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=${doneResult}`,
+    );
+    expect(operation).toHaveBeenCalledWith("access", PRODUCER_ID, "理由");
+    expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.sendNotification).toHaveBeenCalledWith("notification-1");
+  });
+
+  it("理由の形が違うときは、移らずに、入れた理由を返す(FR-300、FR-304)", async () => {
+    operation.mockResolvedValue({ status: "invalid_reason" });
+
+    expect(await action(idle, reasonForm(PRODUCER_ID, "  "))).toEqual({
+      status: "invalid_reason",
+      reason: "  ",
+    });
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("記録にない生産者のときは、生産者の一覧に戻す", async () => {
+    operation.mockResolvedValue({ status: "not_found" });
+
+    await expect(
+      action(idle, reasonForm("../../somewhere", "理由")),
+    ).rejects.toThrow(/^redirect:\/admin\/producers$/);
+  });
+
+  it("データベースの関数が、ログインを終えた管理者でないと断ったときは、管理者の入口へ移る", async () => {
+    operation.mockResolvedValue({ status: "not_signed_in" });
+
+    await expect(action(idle, reasonForm(PRODUCER_ID, "理由"))).rejects.toThrow(
+      "redirect:/admin/login",
+    );
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe("submitPageHide の、非公開にするときだけの結果", () => {
+  it.each([
+    ["already_hidden", "page_already_hidden"],
+    ["removed", "page_hide_removed"],
+  ] as const)(
+    "%s のときは、通知を送らず、生産者の詳細に、変えていないことを示す",
+    async (status, result) => {
+      mocks.hideProducerPage.mockResolvedValue({ status });
+
+      await expect(
+        submitPageHide(idle, reasonForm(PRODUCER_ID, "理由")),
+      ).rejects.toThrow(
+        `redirect:/admin/producers/${PRODUCER_ID}?result=${result}`,
+      );
+      expect(mocks.sendNotification).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("submitPageUnhide の、解くときだけの結果", () => {
+  it("not_hidden のときは、通知を送らず、生産者の詳細に、変えていないことを示す", async () => {
+    mocks.unhideProducerPage.mockResolvedValue({ status: "not_hidden" });
+
+    await expect(
+      submitPageUnhide(idle, reasonForm(PRODUCER_ID, "理由")),
+    ).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_not_hidden`,
+    );
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("役割が外れた生産者のページを解いたときは、通知がないため、送らない(FR-306)", async () => {
+    mocks.unhideProducerPage.mockResolvedValue({
+      status: "unhidden",
+      notificationIds: [],
+    });
+
+    await expect(
+      submitPageUnhide(idle, reasonForm(PRODUCER_ID, "理由")),
+    ).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_unhidden`,
     );
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });

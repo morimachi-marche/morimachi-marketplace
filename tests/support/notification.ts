@@ -11,6 +11,7 @@ import { getAdminRecipient } from "@/modules/admin/recipients";
 import { expiringLinkUrl } from "@/modules/account/expiring-link";
 import {
   getProducerInvitationRecipient,
+  getProducerPageHideNoticeRecipient,
   getProducerStripeNoticeRecipient,
 } from "@/modules/producer/notification-recipients";
 import type { MailSender } from "@/modules/notification/mail-sender";
@@ -91,6 +92,8 @@ export function createTestNotificationDeps(
         getProducerInvitationRecipient(producerReadDeps, linkId),
       getProducerStripeNoticeRecipient: (notificationId) =>
         getProducerStripeNoticeRecipient(producerReadDeps, notificationId),
+      getProducerPageHideNoticeRecipient: (notificationId) =>
+        getProducerPageHideNoticeRecipient(producerReadDeps, notificationId),
     },
     recipientPolicy: {
       appEnv: "development",

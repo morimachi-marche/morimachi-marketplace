@@ -7,7 +7,7 @@ import { requireProducer } from "@/lib/current-producer";
 import {
   getProducerPage,
   getProducerProfile,
-  missingForPublicPage,
+  producerPageState,
 } from "@/modules/producer";
 import {
   listOwnProducts,
@@ -93,10 +93,10 @@ async function ProductList({
       siteUrl={siteUrl}
       producerId={producer.producerId}
       displayName={profile?.displayName ?? null}
-      pagePublished={
-        producerPage !== null &&
-        missingForPublicPage(profile?.displayName ?? null, producerPage)
-          .length === 0
+      pageState={
+        producerPage === null
+          ? "preparing"
+          : producerPageState(profile?.displayName ?? null, producerPage)
       }
       message={message}
       paymentsStopped={paymentsStopped}

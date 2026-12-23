@@ -297,14 +297,14 @@
 | FR-297 | SYS-034、SYS-035 |  |  |  |
 | FR-298 | SYS-034、SYS-035 |  |  |  |
 | FR-299 | SYS-034、SYS-035、SCR-010 |  |  |  |
-| FR-300 | SYS-034 |  |  |  |
-| FR-301 | SYS-034、SCR-010 |  |  |  |
-| FR-302 | SYS-034、SYS-040 |  |  |  |
-| FR-303 | SYS-034、SCR-039 |  |  |  |
-| FR-304 | SYS-034 |  |  |  |
-| FR-305 | SYS-034 |  |  |  |
-| FR-306 | SYS-034、SYS-040 |  |  |  |
-| FR-307 | SYS-034 |  |  |  |
+| FR-300 | SYS-034、SYS-048、TRN-065、ENT-037、AUTH-039、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」<br>`tests/e2e/producer-page-hide.spec.ts`「役割が外れた生産者と、記録にない生産者では、非公開にする入口もボタンも出ない(FR-300)」 |
+| FR-301 | SYS-025、SYS-034、TRN-065、AUTH-039、OPS-051、SCR-010 | `src/modules/producer/page-photos.serial.test.ts`「非公開のページの、非公開にする前に置いた画像を、新しい名前に置き換え、ログインしていない人が前の URL で読めないようにする(FR-301)」<br>`src/modules/producer/page-hide.test.ts`「非公開にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ」<br>`src/modules/producer/page-photos.test.ts`「新しい名前にコピーし、場所を書き換えてから、前のファイルを消す(この順で行う)」 |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
+| FR-302 | SYS-034、SYS-040、TRN-065、IF-111、SCR-039 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
+| FR-303 | SYS-034、TRN-065、SCR-039 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
+| FR-304 | SYS-034、TRN-066、AUTH-039、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」<br>`tests/e2e/producer-page-hide.spec.ts`「ログインしていない人と、生産者の本人は、非公開に関わる管理者のページを開けず、管理者の入口へ移る(AUTH-008、FR-304)」 |
+| FR-305 | SYS-034、TRN-066、SCR-010 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
+| FR-306 | SYS-034、SYS-040、TRN-066、IF-111 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
+| FR-307 | SYS-034、ENT-037、AUTH-036、SCR-007、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)」 |
 | FR-308 | SCR-009、SCR-010、SCR-059 |  |  |  |
 | FR-309 | SCR-037、SCR-038、SCR-059 |  |  |  |
 | FR-310 | SCR-009、SCR-010 |  |  |  |

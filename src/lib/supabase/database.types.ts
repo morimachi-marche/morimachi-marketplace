@@ -167,16 +167,48 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"producer_pages": {
+                },"producer_page_hide_records": {
                   Row: {
-                    "business_hours": string | null,"closed_days": string | null,"cover_photo_path": string | null,"facebook_url": string | null,"instagram_url": string | null,"introduction": string | null,"line_url": string | null,"offerings": string | null,"producer_id": string,"profile_photo_path": string | null,"shop_address": string | null,"updated_at": string,"website_url": string | null,"x_url": string | null
+                    "action": string,"changed_at": string,"changed_by_admin_id": string,"id": string,"missing_fields": (string)[] | null,"notification_id": string | null,"producer_id": string,"reason": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id": string,"profile_photo_path"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
+                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"producer_id": string,"reason": string
                   }
                   Update: {
-                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id"?: string,"profile_photo_path"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
+                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"producer_id"?: string,"reason"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "producer_page_hide_records_changed_by_admin_id_fkey"
+      columns: ["changed_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "producer_page_hide_records_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: true
+      referencedRelation: "sent_notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "producer_page_hide_records_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"producer_pages": {
+                  Row: {
+                    "business_hours": string | null,"closed_days": string | null,"cover_photo_path": string | null,"facebook_url": string | null,"hidden_at": string | null,"instagram_url": string | null,"introduction": string | null,"line_url": string | null,"offerings": string | null,"producer_id": string,"profile_photo_path": string | null,"shop_address": string | null,"updated_at": string,"website_url": string | null,"x_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"hidden_at"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id": string,"profile_photo_path"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
+                  }
+                  Update: {
+                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"hidden_at"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id"?: string,"profile_photo_path"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -666,6 +698,22 @@ isOneToOne: true
 "producer_accept_invitation":
 { Args: { "p_auth_user_id"?: string,"p_token_hash": string }; Returns: string
                            },
+"producer_admin_hide_page":
+{ Args: { "p_auth_user_id": string,"p_producer_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["producer_page_hide_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "producer_page_hide_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"producer_admin_unhide_page":
+{ Args: { "p_auth_user_id": string,"p_producer_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["producer_page_hide_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "producer_page_hide_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "producer_cancel_invitation":
 { Args: { "p_auth_user_id": string,"p_invitation_id": string,"p_session_id": string }; Returns: string
                            },
@@ -720,9 +768,19 @@ isOneToOne: true
               "changed_at": string,"changed_by_email": string,"new_percent": number,"previous_percent": number
             }[]
                            },
+"producer_list_hidden_page_photos":
+{ Args: { "p_limit": number,"p_producer_id"?: string }; Returns: {
+              "path": string,"producer_id": string
+            }[]
+                           },
 "producer_list_open_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
               "email": string,"invitation_id": string,"invited_at": string,"last_sent_at": string
+            }[]
+                           },
+"producer_list_page_hide_records":
+{ Args: { "p_producer_id": string }; Returns: {
+              "action": string,"changed_at": string,"changed_by_email": string,"reason": string
             }[]
                            },
 "producer_list_producers":
@@ -753,6 +811,9 @@ isOneToOne: true
                            },
 "producer_reissue_invitation_link":
 { Args: { "p_expires_at": string,"p_link_id": string,"p_new_token_hash": string,"p_notification_id": string,"p_token_hash": string }; Returns: string
+                           },
+"producer_replace_hidden_page_photo":
+{ Args: { "p_new_path": string,"p_old_path": string,"p_producer_id": string }; Returns: string
                            },
 "producer_resend_invitation":
 { Args: { "p_auth_user_id": string,"p_expires_at": string,"p_invitation_id": string,"p_link_id": string,"p_notification_id": string,"p_session_id": string,"p_token_hash": string }; Returns: string
@@ -850,6 +911,8 @@ isOneToOne: true
                         "status": string | null,"address_id": string | null
                       },"producer_invitation_link_check": {
                         "status": string | null,"email": string | null,"has_member": boolean | null
+                      },"producer_page_hide_result": {
+                        "status": string | null,"notification_ids": (string)[] | null
                       },"product_save_result": {
                         "status": string | null,"product_id": string | null,"version": number | null
                       }

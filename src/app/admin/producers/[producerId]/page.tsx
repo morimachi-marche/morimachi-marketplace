@@ -11,6 +11,7 @@ import {
   getProducerDetail,
   getProducerPage,
   getProducerProfile,
+  listProducerPageHideRecords,
   missingForPublicPage,
   type ProducerDetail,
   type ProducerPage,
@@ -26,6 +27,7 @@ import {
   secondFactorRemovalPath,
 } from "../state";
 import { FeeRateForm } from "./fee-rate-form";
+import { PageVisibilitySection } from "./page-visibility-section";
 import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
 
 export const metadata: Metadata = {
@@ -35,7 +37,8 @@ export const metadata: Metadata = {
 
 // 生産者の詳細(SCR-048)。登録の情報を示し(FR-196)、オーナーがアプリケーション手数料の率を変え(FR-015)、
 // 変えた記録を示す(FR-279、SCR-007)。管理者が、2段階認証の手段の登録をすべて消す確かめのページへ進め(FR-234)、
-// 消した記録を示す(FR-254、SCR-007)。2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。
+// 消した記録を示す(FR-254、SCR-007)。管理者が、生産者のページを非公開にし、非公開を解くページへ進め(FR-300、FR-304)、
+// その記録を示す(FR-307、SCR-007)。2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。
 // 役割が外れた生産者も開ける(FR-196)。生産者の公開の情報(特定商取引法に基づく表記、生産者のページの情報、発送元の都道府県)も
 // 示す(Issue #326)。役割が外れた生産者の表記は、役割が外れた時点のものである(TRN-041)。
 export default function ProducerDetailPage({
@@ -76,10 +79,11 @@ async function Detail({
       </p>
     );
   }
-  const [removals, profile, page] = await Promise.all([
+  const [removals, profile, page, pageHideRecords] = await Promise.all([
     listProducerSecondFactorRemovals(accessToken, producer.id),
     getProducerProfile(accessToken, producer.id),
     getProducerPage(accessToken, producer.id),
+    listProducerPageHideRecords(accessToken, producer.id),
   ]);
   const { result } = await searchParams;
   const message =
@@ -102,6 +106,12 @@ async function Detail({
         removed={producer.removedAt !== null}
         profile={profile}
         page={page}
+      />
+      <PageVisibilitySection
+        producerId={producer.id}
+        removed={producer.removedAt !== null}
+        hiddenAt={page?.hiddenAt ?? null}
+        records={pageHideRecords}
       />
       <FeeRateSection producer={producer} />
       <SecondFactorSection producer={producer} removals={removals} />
@@ -215,11 +225,13 @@ function PublicProfileSection({
       "森びとのページ",
       removed
         ? "役割が外れたため、開けない"
-        : page &&
-            missingForPublicPage(profile?.displayName ?? null, page).length ===
-              0
-          ? "公開中"
-          : "準備中",
+        : page?.hiddenAt
+          ? "非公開(管理者が非公開にした)"
+          : page &&
+              missingForPublicPage(profile?.displayName ?? null, page)
+                .length === 0
+            ? "公開中"
+            : "準備中",
     ],
     [
       "発送元の都道府県",

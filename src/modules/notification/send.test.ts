@@ -9,7 +9,10 @@ import {
   createStaff,
   testLinkTokenSecret,
 } from "../../../tests/support/account-fixtures";
-import { createProducer } from "../../../tests/support/producer-fixtures";
+import {
+  addProducerPageHideNotice,
+  createProducer,
+} from "../../../tests/support/producer-fixtures";
 import {
   createTestNotificationDeps,
   fakeMailSender,
@@ -103,6 +106,55 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.to).toBe(producer.email);
     expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer`);
     expect(delivered[0].mail.text).not.toContain(`${testSiteUrl}/login`);
+  });
+
+  it("生産者のページを非公開にした通知には、記録に残した理由と、生産者の情報の画面へのリンクを入れる(IF-111、FR-302)", async () => {
+    const producer = await createProducer(db);
+    const notificationId = await addProducerPageHideNotice(
+      db,
+      producer.producerId,
+      { action: "hidden", reason: "カバー画像を差し替えてください。\n2行目" },
+    );
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, notificationId)).toBe("sent");
+
+    expect(delivered[0].mail.to).toBe(producer.email);
+    expect(delivered[0].mail.subject).toContain("非公開にしました");
+    expect(delivered[0].mail.text).toContain(
+      "理由:\nカバー画像を差し替えてください。\n2行目",
+    );
+    expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer/profile`);
+  });
+
+  it("生産者のページの非公開を解いた通知には、理由と、記録に残した足りない項目を入れる(IF-111、FR-306)", async () => {
+    const producer = await createProducer(db);
+    const notificationId = await addProducerPageHideNotice(
+      db,
+      producer.producerId,
+      {
+        action: "unhidden",
+        reason: "修正を確認しました。",
+        missingFields: ["cover_photo", "introduction"],
+      },
+    );
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, notificationId)).toBe("sent");
+
+    expect(delivered[0].mail.to).toBe(producer.email);
+    expect(delivered[0].mail.subject).toContain("非公開を解きました");
+    expect(delivered[0].mail.text).toContain("理由:\n修正を確認しました。");
+    expect(delivered[0].mail.text).toContain("まだ準備中です");
+    expect(delivered[0].mail.text).toContain("カバー画像、紹介文");
   });
 
   it("会員に登録できない知らせは、管理者のメールアドレスに送る(IF-085)", async () => {
@@ -357,6 +409,7 @@ describe("sendNotification", () => {
       getSecondFactorEnrollmentRecipient: async () => null,
       getProducerInvitationRecipient: async () => null,
       getProducerStripeNoticeRecipient: async () => null,
+      getProducerPageHideNoticeRecipient: async () => null,
     };
 
     expect(await sendNotification(deps, application.notificationId)).toBe(

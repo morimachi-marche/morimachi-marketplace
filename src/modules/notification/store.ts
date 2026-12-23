@@ -15,6 +15,8 @@ const notificationKinds = [
   "producer_invitation",
   "producer_stripe_requirements",
   "second_factor_all_removed",
+  "producer_page_hidden",
+  "producer_page_unhidden",
 ] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];
