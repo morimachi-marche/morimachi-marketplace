@@ -546,10 +546,12 @@ delete from public.producer_page_hide_records;
 delete from public.sent_notifications;
 update public.producer_pages set hidden_at = null where true;
 update public.producers set removed_at = null where id = '30000000-0000-0000-0000-000000000003';
-delete from storage.objects where bucket_id = 'producer-photos';
+-- 画像 1 と 2 は、上で置いてある。Supabase は、ファイルの保存の表の行を SQL で消させないため、置いた日時だけを書き換える。
+update storage.objects set created_at = now() - interval '2 days'
+where bucket_id = 'producer-photos' and name = pg_temp.photo(1, 1);
+update storage.objects set created_at = now() - interval '1 hour'
+where bucket_id = 'producer-photos' and name = pg_temp.photo(1, 2);
 insert into storage.objects (bucket_id, name, created_at) values
-  ('producer-photos', pg_temp.photo(1, 1), now() - interval '2 days'),
-  ('producer-photos', pg_temp.photo(1, 2), now() - interval '1 hour'),
   ('producer-photos', pg_temp.photo(1, 3), now() - interval '1 minute'),
   ('producer-photos', pg_temp.photo(2, 1), now() - interval '1 hour'),
   ('producer-photos', pg_temp.photo(3, 1), now() - interval '1 hour');
