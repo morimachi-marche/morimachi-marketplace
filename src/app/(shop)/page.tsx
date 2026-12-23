@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { listPublicProducts } from "@/modules/product";
@@ -21,6 +22,8 @@ export default function Home() {
 }
 
 async function NewProducts() {
+  // ビルドのときに商品を読んでページを作らず、求めのたびに読むことを示す。
+  await connection();
   const listed = await listPublicProducts({ limit: NEW_PRODUCTS_COUNT });
   return <HomeView products={await toProductCards(listed.products)} />;
 }
