@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { SiteTabs } from "@/components/site-tabs";
 import {
   listPublicProducts,
   PUBLIC_PRODUCTS_PAGE_SIZE,
@@ -18,9 +19,13 @@ export const metadata: Metadata = { title: "すべての商品" };
 
 export default function ProductsPage({ searchParams }: PageProps<"/products">) {
   return (
-    <Suspense>
-      <Products searchParams={searchParams} />
-    </Suspense>
+    <>
+      {/* タブは、商品を読み終える前に出す(Suspense の外に置く) */}
+      <SiteTabs current="products" />
+      <Suspense>
+        <Products searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }
 
