@@ -140,7 +140,11 @@ where producer_id = '30000000-0000-0000-0000-000000000003';
 insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body) values
   ('30000000-0000-0000-0000-000000000003', 1, pg_temp.photo(3, 1), 'PRの記事', '本文'),
   ('30000000-0000-0000-0000-000000000002', 100, pg_temp.photo(2, 1), 'P2の記事', '本文');
+-- 役割が外れると、ページの情報と記事は削除される(NFR-024。producer_page_role_removal.test.sql で確かめる)。ここでは、削除が働かなかったときにも、
+-- 役割が外れた生産者の記事を読ませない守り(行ごとの決まり)を確かめるため、削除のトリガーを止めて用意する。
+alter table public.producers disable trigger producers_delete_page_on_role_removal;
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000003';
+alter table public.producers enable trigger producers_delete_page_on_role_removal;
 select throws_ok(
   $$insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body)
     values ('30000000-0000-0000-0000-000000000002', 100, pg_temp.photo(2, 1), '同じ順', '本文')$$,

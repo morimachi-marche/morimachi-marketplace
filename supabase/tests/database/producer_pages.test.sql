@@ -133,7 +133,11 @@ update public.producer_profiles set display_name = '外れた生産者' where pr
 update public.producer_pages
 set introduction = '紹介', offerings = '卵', cover_photo_path = pg_temp.photo(3, 1), business_hours = 'いつでも'
 where producer_id = '30000000-0000-0000-0000-000000000003';
+-- 役割が外れると、ページの情報と記事は削除される(NFR-024。producer_page_role_removal.test.sql で確かめる)。ここでは、削除が働かなかったときにも、
+-- 役割が外れた生産者のページの情報を読ませない守り(行ごとの決まり)を確かめるため、削除のトリガーを止めて用意する。
+alter table public.producers disable trigger producers_delete_page_on_role_removal;
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000003';
+alter table public.producers enable trigger producers_delete_page_on_role_removal;
 -- ほかの生産者の画像の場所は、表の決まりでも入れられない。
 select throws_ok(
   $$update public.producer_pages set cover_photo_path = pg_temp.photo(2, 1) where producer_id = '30000000-0000-0000-0000-000000000001'$$,

@@ -63,6 +63,21 @@ export async function createProducer(
   }
 }
 
+// 生産者の役割を外す。役割を外す操作(Issue #278)がまだないため、役割が外れた日時を、データベースに直接入れる。
+// 役割が外れたときに、生産者のページの情報が削除されること(NFR-024)を確かめるためである。
+export async function removeProducerRole(producerId: string): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.producers
+      set removed_at = now()
+      where id = ${producerId}
+    `;
+  } finally {
+    await sql.end();
+  }
+}
+
 // 生産者の Stripe のアカウントを作ろうとした日時を変える。5分の間をおいた作り直しを、待たずに確かめるためである(TST-025)。
 export async function setStripeAccountAttemptedAt(
   producerId: string,

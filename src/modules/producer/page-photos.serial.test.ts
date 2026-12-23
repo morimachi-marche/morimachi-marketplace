@@ -2,16 +2,24 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createProducer } from "../../../tests/support/producer-fixtures";
+import {
+  createProducer,
+  removeProducerRole,
+} from "../../../tests/support/producer-fixtures";
 import {
   createTestSupabase,
   openTestDatabase,
   resetDatabase,
 } from "../../../tests/support/supabase";
-import { PRODUCER_PHOTO_BUCKET, replaceHiddenPagePhotos } from "./page-photos";
+import {
+  deleteUnusedProducerPhotos,
+  PRODUCER_PHOTO_BUCKET,
+  replaceHiddenPagePhotos,
+} from "./page-photos";
 
 // 管理者が非公開にしたページの画像の置き換え(Issue #420。FR-301、TRN-065、OPS-051)を、ローカルの Supabase のファイルの保存で確かめる。
-// すべての生産者の、非公開のページの画像を扱うため、ほかのテストと同時に動かさない。
+// 役割が外れた生産者のページの画像の削除(Issue #421。NFR-024、OPS-043)も、ここで確かめる。
+// すべての生産者の、非公開のページの画像と、使われていない画像を扱うため、ほかのテストと同時に動かさない。
 
 const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], {
   type: "image/jpeg",
@@ -199,5 +207,46 @@ describe("ローカルの Supabase のファイルの保存", () => {
       paths[2],
       paths[3],
     ]);
+  });
+
+  it("役割が外れた生産者のページの画像と記事の画像を、使われていない画像として削除し、ログインしていない人が読めないようにする(NFR-024、OPS-043)", async () => {
+    const leaving = await createProducer(db);
+    const staying = await createProducer(db);
+    // どの画像も、置いてから25時間たっている(使われていなければ、削除の対象になる)。
+    const cover = await put(leaving.producerId, 25 * 60);
+    const profile = await put(leaving.producerId, 25 * 60);
+    const article = await put(leaving.producerId, 25 * 60);
+    await setPage(leaving.producerId, {
+      cover,
+      profile,
+      article,
+      hiddenMinutesAgo: null,
+    });
+    const stayingCover = await put(staying.producerId, 25 * 60);
+    const stayingArticle = await put(staying.producerId, 25 * 60);
+    await setPage(staying.producerId, {
+      cover: stayingCover,
+      profile: null,
+      article: stayingArticle,
+      hiddenMinutesAgo: null,
+    });
+
+    // 役割が外れる前は、使われている画像のため、削除しない。
+    expect((await deleteUnusedProducerPhotos({ db })).failed).toBe(0);
+    expect(await publicStatus(cover)).toBe(200);
+    expect(await publicStatus(profile)).toBe(200);
+    expect(await publicStatus(article)).toBe(200);
+
+    await removeProducerRole(leaving.producerId);
+
+    expect((await deleteUnusedProducerPhotos({ db })).failed).toBe(0);
+    expect(await publicStatus(cover)).toBeGreaterThanOrEqual(400);
+    expect(await publicStatus(profile)).toBeGreaterThanOrEqual(400);
+    expect(await publicStatus(article)).toBeGreaterThanOrEqual(400);
+    // 役割が外れていない生産者の画像は、そのままである。
+    expect(await publicStatus(stayingCover)).toBe(200);
+    expect(await publicStatus(stayingArticle)).toBe(200);
+
+    await bucket.remove([stayingCover, stayingArticle]);
   });
 });
