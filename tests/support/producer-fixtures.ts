@@ -276,7 +276,7 @@ export async function addProducerPageHideNotice(
         ${record.action},
         ${record.reason},
         ${staff.adminId},
-        ${record.action === "unhidden" ? sql.array(record.missingFields) : null},
+        ${record.action === "unhidden" ? record.missingFields : null}::text[],
         ${notificationId}
       )
     `;
