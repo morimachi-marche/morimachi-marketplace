@@ -32,7 +32,8 @@ import {
 // データベースの行ごとの決まりと書き込みの関数が、実際にその結果を返すこと(森びとが自分の商品だけを読み書きできること、
 // 合わない値を持てないこと、出品の条件を満たさない商品を公開できないこと)は、pgTAP のテスト
 // (supabase/tests/database/products.test.sql)で確かめている。
-// ログインしていない人が商品の表と書き込みの関数を使えないことと、private のスキーマの関数を呼べないことは、ローカルの Supabase で確かめる。
+// ログインしていない人が書き込みの関数を使えないことと、private のスキーマの関数を呼べないことは、ローカルの Supabase で確かめる。
+// ログインしていない人が読める商品は、public-products.test.ts で確かめる。
 
 const ACCESS_TOKEN = "access-token";
 const PRODUCT_ID = "40000000-0000-4000-8000-000000000001";
@@ -1333,10 +1334,8 @@ describe("ローカルの Supabase での商品", () => {
     await anon.removeAllChannels();
   });
 
-  it("ログインしていない人は、商品の表を読めず、書き込みの関数を呼べない", async () => {
+  it("ログインしていない人は、商品の書き込みの関数を呼べない", async () => {
     await createProducer(db);
-    const read = await anon.from("products").select("id");
-    expect(read.error).toMatchObject({ code: "42501" });
     const save = await anon.rpc("product_save", {
       p_no_hokkaido_okinawa: false,
       p_accepts_delivery_date: false,

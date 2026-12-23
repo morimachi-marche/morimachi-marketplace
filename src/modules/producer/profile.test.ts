@@ -12,6 +12,7 @@ import {
   getPublicProducerProfile,
   type LegalNoticeDefaultsDeps,
   legalNoticeDefaults,
+  listPublicProducerSellers,
   type LegalNoticeInput,
   type ProducerProfileDeps,
   type PublicProducerProfileDeps,
@@ -665,6 +666,81 @@ describe("公開の情報の保存", () => {
     await expect(
       saveYamatoCreditContract(fake.deps, ACCESS_TOKEN, true),
     ).rejects.toBe(error);
+  });
+});
+
+describe("listPublicProducerSellers", () => {
+  const OTHER_ID = "30000000-0000-4000-8000-000000000002";
+
+  function fakePublicClient(result: Result) {
+    const query = {
+      select: vi.fn(() => query),
+      in: vi.fn(async () => result),
+    };
+    const from = vi.fn(() => query);
+    const deps = {
+      createPublicClient: () => ({ from }),
+    } as unknown as PublicProducerProfileDeps;
+    return { deps, from, query };
+  }
+
+  it("表示名があれば表示名を、なければ表記の氏名(名称)を、購入者に示す名前にする", async () => {
+    const fake = fakePublicClient({
+      data: [
+        {
+          producer_id: PRODUCER_ID,
+          display_name: "見本農園",
+          seller_name: "山田 太郎",
+          shipping_prefecture_code: 22,
+          yamato_credit_contract: false,
+        },
+        {
+          producer_id: OTHER_ID,
+          display_name: null,
+          seller_name: "鈴木 花子",
+          shipping_prefecture_code: null,
+          yamato_credit_contract: null,
+        },
+      ],
+      error: null,
+    });
+    const sellers = await listPublicProducerSellers(fake.deps, [
+      PRODUCER_ID,
+      OTHER_ID,
+      PRODUCER_ID,
+      "not-a-uuid",
+    ]);
+    expect(fake.from).toHaveBeenCalledWith("producer_profiles");
+    expect(fake.query.in).toHaveBeenCalledWith("producer_id", [
+      PRODUCER_ID,
+      OTHER_ID,
+    ]);
+    expect(sellers.get(PRODUCER_ID)).toEqual({
+      producerId: PRODUCER_ID,
+      name: "見本農園",
+      shippingPrefectureCode: 22,
+      yamatoCreditContract: false,
+    });
+    expect(sellers.get(OTHER_ID)).toEqual({
+      producerId: OTHER_ID,
+      name: "鈴木 花子",
+      shippingPrefectureCode: null,
+      yamatoCreditContract: null,
+    });
+  });
+
+  it("読む森びとがないときは、データベースを呼ばない", async () => {
+    const fake = fakePublicClient({ data: [], error: null });
+    expect((await listPublicProducerSellers(fake.deps, [])).size).toBe(0);
+    expect((await listPublicProducerSellers(fake.deps, ["x"])).size).toBe(0);
+    expect(fake.from).not.toHaveBeenCalled();
+  });
+
+  it("データベースの誤りは、そのまま投げる", async () => {
+    const fake = fakePublicClient({ data: null, error: new Error("失敗") });
+    await expect(
+      listPublicProducerSellers(fake.deps, [PRODUCER_ID]),
+    ).rejects.toThrow("失敗");
   });
 });
 

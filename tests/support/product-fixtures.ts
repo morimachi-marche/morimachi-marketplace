@@ -15,6 +15,10 @@ export async function createProduct(
     salesStopped?: boolean;
     unitLabel?: string;
     createdAt?: Date;
+    // 公開した日時。渡さないときは、今。購入者に見せる一覧の並び(公開した日時の新しい順)を確かめるときに渡す。
+    publishedAt?: Date;
+    // 販売を止めた商品に添える、森びとの一言(FR-326)。
+    salesStopNote?: string;
     // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
     photoPaths?: string[];
   },
@@ -26,7 +30,7 @@ export async function createProduct(
       insert into public.products (
         producer_id, status, name, description, price, stock, unit_label, tax_rate, max_quantity,
         fulfillment_method, shipping_fee_type, delivery_days, accepts_buyer_returns,
-        license_confirmed_at, published_at, sales_stopped, created_at, photo_paths
+        license_confirmed_at, published_at, sales_stopped, sales_stop_note, created_at, photo_paths
       )
       values (
         ${producerId},
@@ -43,8 +47,9 @@ export async function createProduct(
         ${published ? 3 : null},
         ${published ? false : null},
         ${published ? new Date() : null},
-        ${published ? new Date() : null},
+        ${published ? (options.publishedAt ?? new Date()) : null},
         ${options.salesStopped ?? options.status === "archived"},
+        ${options.salesStopNote ?? null},
         ${options.createdAt ?? new Date()},
         ${options.photoPaths ?? (published ? [`${producerId}/${randomUUID()}.jpg`] : [])}
       )

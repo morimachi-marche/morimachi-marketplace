@@ -58,6 +58,7 @@ export type {
   LegalNoticeInput,
   ProducerProfile,
   ProfileInputError,
+  PublicProducerSeller,
   SaveProfileResult,
   SellerType,
   ShippingOriginField,
@@ -464,6 +465,14 @@ export function getPublicProducerProfile(
   producerId: string,
 ): Promise<profile.ProducerProfile | null> {
   return profile.getPublicProducerProfile({ createPublicClient }, producerId);
+}
+
+// 商品のカードと商品ページに示す、森びとの名前と、送料を求めるための発送元を、まとめて読む(SCR-008、SCR-009)。
+// ログインしていない人の立場で読む。役割が外れた森びとは入らない(FR-163)。
+export function listPublicProducerSellers(
+  producerIds: readonly string[],
+): Promise<Map<string, profile.PublicProducerSeller>> {
+  return profile.listPublicProducerSellers({ createPublicClient }, producerIds);
 }
 
 // 特定商取引法に基づく表記を保存する(SCR-039。FR-012)。入口は、validateLegalNotice で確かめてから呼ぶ。

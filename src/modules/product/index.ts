@@ -8,10 +8,11 @@ import { getSignedInAccount } from "@/modules/account";
 
 import * as photos from "./photos";
 import * as products from "./products";
+import * as publicProducts from "./public-products";
 import * as shippingRateTable from "./shipping-rate-table";
 
 // 商品と送料(基本設計書の SYS-035)。商品(ENT-009)と、運賃表(ENT-010、ENT-011、ENT-035)のデータを持つ。
-// 購入者に見せる読み取りと、送料の計算は、「出品と商品ページ」の続きの Issue で足す。
+// 購入者に見せる読み取りと、送り先を選ぶ前に示す送料も、ここに置く(Issue #432)。
 
 export type {
   ArchiveProductResult,
@@ -207,6 +208,43 @@ export {
   prefecturesOfShippingRegion,
   shippingRegionOfPrefecture,
 } from "./shipping-regions";
+
+export type {
+  PublicProduct,
+  PublicProductsPage,
+  PublicProductsQuery,
+  PublicProductState,
+  PublicProductSummary,
+} from "./public-products";
+export {
+  PUBLIC_PRODUCTS_LIMIT_MAX,
+  PUBLIC_PRODUCTS_PAGE_SIZE,
+} from "./public-products";
+export type {
+  RegionalParcel,
+  ShippingFeeProduct,
+  ShippingFeeSummary,
+  ShippingOrigin,
+} from "./shipping-fee";
+export {
+  regionalShippingFee,
+  regionalShippingFeeRange,
+  summarizeShippingFee,
+} from "./shipping-fee";
+
+// 購入者に見せる商品の一覧を読む(SCR-008、SCR-010、トップページ。FR-031)。ログインしていない人の立場で読む。
+export function listPublicProducts(
+  query: publicProducts.PublicProductsQuery,
+): Promise<publicProducts.PublicProductsPage> {
+  return publicProducts.listPublicProducts({ createPublicClient }, query);
+}
+
+// 購入者に見せる商品を1つ読む(SCR-009)。下書き、保管中、役割が外れた森びとの商品には、null を返す。
+export function getPublicProduct(
+  productId: string,
+): Promise<publicProducts.PublicProduct | null> {
+  return publicProducts.getPublicProduct({ createPublicClient }, productId);
+}
 
 // 運賃表を読む(SCR-050、SCR-012。FR-029、FR-030)。だれでも読めるため、ログインしていない人の立場で読む。
 export function getShippingRateTable(): Promise<shippingRateTable.ShippingRateTable> {
