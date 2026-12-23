@@ -44,11 +44,12 @@ import {
 // 順は、左のつまみを押したまま動かすか、右の「↑」「↓」で1つずつ動かす(引いて動かす操作だけにしない。WCAG 2.2 の 2.5.7)。
 // つまみだけを動かせるようにするのは、行を押す操作(編集を開く)と、画面を上下に動かす操作と、ぶつからないようにするためである。
 // 削除は、押し間違いを防ぐため、編集の画面に置く。
+// 行に出すのは、写真と見出しだけにする。本文を出すと、見出しの長い記事の行が高くなり、行の高さがそろわず、並べ替えにくいためである。
+// 本文は、編集の画面と、お客さんのページで読める。
 
 export type ArticleListItem = {
   id: string;
   heading: string;
-  body: string;
   photoUrl: string;
 };
 
@@ -302,12 +303,9 @@ function ArticleItem({
             className="object-cover"
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-body font-bold break-words">{article.heading}</p>
-          <p className="line-clamp-2 text-note break-words text-text-muted">
-            {article.body}
-          </p>
-        </div>
+        <p className="min-w-0 flex-1 text-body font-bold break-words">
+          {article.heading}
+        </p>
       </Link>
       {count > 1 ? (
         <div className="flex shrink-0 flex-col">

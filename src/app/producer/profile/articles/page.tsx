@@ -52,7 +52,6 @@ async function ArticleList({
         articles={articles.map((article) => ({
           id: article.id,
           heading: article.heading,
-          body: article.body,
           photoUrl: producerPhotoUrl(article.photoPath),
         }))}
         maxCount={ARTICLE_MAX_COUNT}
