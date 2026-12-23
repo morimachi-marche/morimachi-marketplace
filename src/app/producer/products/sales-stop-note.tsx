@@ -11,7 +11,7 @@ import { setSalesStopNoteAction, setSalesStoppedAction } from "./list-actions";
 
 // 販売を止めた商品に添える、森びとの一言(FR-326)の部品。
 // 一覧のカードには、ふだんは入力欄を出さない(見た目の案のとおり、一覧は見渡す場所にする)。
-// 「販売を止める」を押したとき、または止めている商品の「一言を直す」を押したときだけ、カードの中に欄を開く
+// 「販売を止める」を押したとき、または止めている商品の「一言を編集する」を押したときだけ、カードの中に欄を開く
 // (下書きの「削除する」の確認と同じ出し方)。森びとが、止めるその場で一言を書けるようにするためである。
 
 type Target = {
@@ -50,7 +50,7 @@ export function StopSalesButton(props: Target) {
   );
 }
 
-// 販売を止めている商品の、今の一言と「一言を直す」。押すと、一言の欄を開く。
+// 販売を止めている商品の、今の一言と「一言を編集する」。押すと、一言の欄を開く。
 // 購入者に見えている言葉を、森びとが一覧で確かめられるようにする(古い一言に気づけるようにするため)。
 export function SalesStopNote(props: Target) {
   const [open, setOpen] = useState(false);
@@ -81,7 +81,7 @@ export function SalesStopNote(props: Target) {
         onClick={() => setOpen(true)}
         className={`${buttonClass({ variant: "text" })} text-note`}
       >
-        {props.note === null ? "一言を書く" : "一言を直す"}
+        {props.note === null ? "一言を書く" : "一言を編集する"}
       </button>
     </div>
   );
@@ -119,7 +119,7 @@ function NoteForm({
       className={`flex flex-col gap-3 rounded-card border-2 border-border bg-white p-4 ${className}`}
     >
       <input type="hidden" name="productId" value={productId} />
-      {/* 「一言を直す」は、販売の停止を送らない(別の画面で再開した商品を、また止めないため) */}
+      {/* 「一言を編集する」は、販売の停止を送らない(別の画面で再開した商品を、また止めないため) */}
       {mode === "stop" ? (
         <input type="hidden" name="stopped" value="true" />
       ) : null}

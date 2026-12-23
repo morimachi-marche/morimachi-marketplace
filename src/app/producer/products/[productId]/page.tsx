@@ -20,7 +20,7 @@ import { ProductForm } from "../product-form";
 import { productEditPath, productListPath, PRODUCT_RESULTS } from "../state";
 
 export const metadata: Metadata = {
-  title: "商品を直す",
+  title: "商品を編集する",
 };
 
 // 商品の更新(SCR-038)。下書きは、下書きのまま保存するか、公開する。公開中の商品は、出品の条件を満たす値でだけ保存する(FR-312)。
@@ -115,7 +115,7 @@ async function EditProduct({
   return (
     <>
       <h1 className="font-heading text-title">
-        {published ? "公開中の商品を直す" : "下書きの商品を直す"}
+        {published ? "公開中の商品を編集する" : "下書きの商品を編集する"}
       </h1>
       <ProducerNav current={null} />
       {/* コピーした結果は、一覧から移ってきて最初に読むため、ページの上に示す。保存した結果は、送信のボタンのすぐ上に示す */}

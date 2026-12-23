@@ -60,7 +60,7 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(
     visibleMain(page).getByRole("heading", {
       level: 1,
-      name: "下書きの商品を直す",
+      name: "下書きの商品を編集する",
     }),
   ).toBeVisible();
   await expect(
@@ -237,10 +237,10 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(published.getByText(/\/products\/[0-9a-f-]{36}$/)).toBeVisible();
 
   // 公開した商品は、受け渡しの方法を変えられず、必須の項目を空にして保存できない(FR-312)。
-  await published.getByRole("link", { name: "この商品を直す" }).click();
+  await published.getByRole("link", { name: "この商品を編集する" }).click();
   const edit = visibleMain(page);
   await expect(
-    edit.getByRole("heading", { level: 1, name: "公開中の商品を直す" }),
+    edit.getByRole("heading", { level: 1, name: "公開中の商品を編集する" }),
   ).toBeVisible();
   await expect(
     edit.getByRole("radio", { name: "店で受け取る" }),

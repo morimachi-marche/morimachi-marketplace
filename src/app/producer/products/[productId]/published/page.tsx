@@ -108,7 +108,7 @@ async function ProductPublished({
           href={productEditPath(product.productId)}
           className="inline-flex min-h-11 items-center"
         >
-          この商品を直す
+          この商品を編集する
         </TextLink>
         <TextLink
           href={PRODUCT_NEW_PATH}
