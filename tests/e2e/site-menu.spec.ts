@@ -46,7 +46,7 @@ function headerSignupLink(page: Page) {
     .getByRole("link", { name: "新規登録", exact: true });
 }
 
-test("ログインしていない人には、ページの上の枠に「ログイン」と「新規登録」を示し、メニューは、さがす項目だけにする。タブは、トップページと商品の一覧にだけある", async ({
+test("ログインしていない人には、ページの上の枠に「ログイン」と「新規登録」を示し、メニューは、さがす項目だけにする。タブは、トップページ、商品の一覧、森びとの一覧にだけある", async ({
   page,
 }) => {
   await page.goto("/");
@@ -58,10 +58,15 @@ test("ログインしていない人には、ページの上の枠に「ログ�
   await expect(
     tabs(page).getByRole("link", { name: "商品" }),
   ).not.toHaveAttribute("aria-current");
+  await expect(
+    tabs(page).getByRole("link", { name: "森びと" }),
+  ).not.toHaveAttribute("aria-current");
 
   // メニューには、ログインしている人の項目(注文履歴、ログアウト)を出さない。
   await openMenu(page);
-  await expect.poll(() => menuItems(page)).toEqual(["商品をさがす"]);
+  await expect
+    .poll(() => menuItems(page))
+    .toEqual(["商品をさがす", "森びとをさがす"]);
 
   // 「商品をさがす」で商品の一覧に移り、メニューは閉じる。
   await menu(page).getByRole("link", { name: "商品をさがす" }).click();
@@ -71,6 +76,15 @@ test("ログインしていない人には、ページの上の枠に「ログ�
     "aria-current",
     "page",
   );
+
+  // 「森びとをさがす」で森びとの一覧に移る。タブは「森びと」を選んだ形になる。
+  await openMenu(page);
+  await menu(page).getByRole("link", { name: "森びとをさがす" }).click();
+  await expect(page).toHaveURL(/\/producers$/);
+  await expect(menu(page)).toBeHidden();
+  await expect(
+    tabs(page).getByRole("link", { name: "森びと" }),
+  ).toHaveAttribute("aria-current", "page");
 
   // Esc で閉じられる。
   await openMenu(page);
@@ -112,7 +126,7 @@ test("会員には、「ログイン」と「新規登録」を示さず、メ�
   // 森びとの役割のない会員には、森びとの画面を示さない。送り先の住所は、メニューに置かない。
   await expect
     .poll(() => menuItems(page))
-    .toEqual(["注文履歴", "商品をさがす", "ログアウト"]);
+    .toEqual(["注文履歴", "商品をさがす", "森びとをさがす", "ログアウト"]);
   await expect(headerLoginLink(page)).toHaveCount(0);
   await expect(headerSignupLink(page)).toHaveCount(0);
 
@@ -130,7 +144,9 @@ test("会員には、「ログイン」と「新規登録」を示さず、メ�
   await expect(menu(page)).toBeHidden();
   await expect(headerLoginLink(page)).toBeVisible();
   await openMenu(page);
-  await expect.poll(() => menuItems(page)).toEqual(["商品をさがす"]);
+  await expect
+    .poll(() => menuItems(page))
+    .toEqual(["商品をさがす", "森びとをさがす"]);
   // ログアウトのあとに「ログイン」を押すと、ログインしていたときの注文履歴ではなく、ログインのページが出る。
   await page.keyboard.press("Escape");
   await headerLoginLink(page).click();
@@ -149,7 +165,13 @@ test("森びとには、メニューのいちばん上に、森びとの画面�
   await openMenu(page);
   await expect
     .poll(() => menuItems(page))
-    .toEqual(["森びとの画面", "注文履歴", "商品をさがす", "ログアウト"]);
+    .toEqual([
+      "森びとの画面",
+      "注文履歴",
+      "商品をさがす",
+      "森びとをさがす",
+      "ログアウト",
+    ]);
   await menu(page).getByRole("link", { name: "森びとの画面" }).click();
   await expect(page).toHaveURL(/\/producer$/);
   await expect(

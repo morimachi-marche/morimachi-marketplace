@@ -252,7 +252,7 @@ test("生産者は、生産者の情報の画面で、表記、発送元、掛�
   }
 });
 
-test("生産者は、ページに載せることと、店の情報と SNS を登録し、4つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)", async ({
+test("生産者は、ページに載せることと、店の情報と SNS を登録し、5つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
@@ -274,6 +274,7 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
     "表示名",
     "売っているもの",
     "カバー画像",
+    "プロフィール画像",
     "紹介文",
   ]);
 
@@ -290,7 +291,7 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
     }),
   ).toBeVisible();
 
-  // カバー画像だけがない状態で保存すると、足りない項目がカバー画像だけになる。
+  // 画像だけがない状態で保存すると、足りない項目が、カバー画像とプロフィール画像だけになる。
   await content.getByRole("textbox", { name: "表示名" }).fill("見本農園");
   await content.getByRole("textbox", { name: "売っているもの" }).fill("野菜");
   await content
@@ -305,9 +306,12 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   ).toBeInViewport({ ratio: 1 });
   await expect(section.getByText("準備中", { exact: true })).toBeVisible();
   await expect(section.getByRole("link", { name: "カバー画像" })).toBeVisible();
+  await expect(
+    section.getByRole("link", { name: "プロフィール画像" }),
+  ).toBeVisible();
   await expect(section.getByRole("link", { name: "表示名" })).toHaveCount(0);
 
-  // カバー画像とプロフィール画像を選ぶと、その場で送り、枠に示す。保存すると、公開される。
+  // カバー画像を選ぶと、その場で送り、枠に示す。カバー画像だけを保存しても、プロフィール画像がないため、準備中のままである(FR-294)。
   const photo = await createPhotoWithLocation(page, {
     width: 800,
     height: 600,
@@ -324,6 +328,16 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   await expect(
     content.getByText("写真として読み込めません。", { exact: false }),
   ).toHaveCount(0);
+  await save.click();
+  await expect(section.getByRole("link", { name: "カバー画像" })).toHaveCount(
+    0,
+  );
+  await expect(section.getByText("準備中", { exact: true })).toBeVisible();
+  await expect(
+    section.getByRole("link", { name: "プロフィール画像" }),
+  ).toBeVisible();
+
+  // プロフィール画像も選んで保存すると、公開される。
   await content.getByLabel("プロフィール画像", { exact: true }).setInputFiles({
     name: "profile.jpg",
     mimeType: "image/jpeg",
@@ -383,11 +397,11 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
     main.getByRole("link", { name: "ウェブサイト" }),
   ).toHaveAttribute("href", "https://example.com/farm");
 
-  // プロフィール画像は削除できる。紹介文を空にして保存すると、準備中に戻る(FR-290、FR-294)。
+  // プロフィール画像は、差し替えだけができる(削除の操作はない。FR-290)。紹介文を空にして保存すると、準備中に戻る(FR-294)。
   await page.goto("/producer/profile");
-  await content
-    .getByRole("button", { name: "プロフィール画像を削除する" })
-    .click();
+  await expect(
+    content.getByRole("button", { name: "プロフィール画像を削除する" }),
+  ).toHaveCount(0);
   await content.getByRole("textbox", { name: "紹介文" }).fill("");
   await save.click();
   await expect(section.getByText("準備中", { exact: true })).toBeVisible();
@@ -396,7 +410,7 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   ).toBeVisible();
   await expect(
     content.getByRole("img", { name: "登録するプロフィール画像" }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await page.goto(`/producers/${producer.producerId}`);
   await expect(
     visibleMain(page).getByText("この森びとのページは、準備中です。"),

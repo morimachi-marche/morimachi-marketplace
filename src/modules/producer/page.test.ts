@@ -168,9 +168,10 @@ describe("missingForPublicPage", () => {
     offerings: "野菜",
     introduction: "紹介",
     coverPhotoPath: "a/cover.jpg",
+    profilePhotoPath: "a/profile.jpg",
   };
 
-  it("4つがそろっていれば、足りない項目はない(FR-294)", () => {
+  it("5つがそろっていれば、足りない項目はない(FR-294)", () => {
     expect(missingForPublicPage("見本農園", complete)).toEqual([]);
   });
 
@@ -180,11 +181,21 @@ describe("missingForPublicPage", () => {
         offerings: null,
         introduction: null,
         coverPhotoPath: null,
+        profilePhotoPath: null,
       }),
-    ).toEqual(["displayName", "offerings", "coverPhotoPath", "introduction"]);
+    ).toEqual([
+      "displayName",
+      "offerings",
+      "coverPhotoPath",
+      "profilePhotoPath",
+      "introduction",
+    ]);
     expect(
       missingForPublicPage("見本農園", { ...complete, coverPhotoPath: null }),
     ).toEqual(["coverPhotoPath"]);
+    expect(
+      missingForPublicPage("見本農園", { ...complete, profilePhotoPath: null }),
+    ).toEqual(["profilePhotoPath"]);
   });
 });
 
@@ -212,10 +223,11 @@ describe("producerPageState", () => {
     introduction: "紹介",
     offerings: "野菜",
     coverPhotoPath: "a/cover.jpg",
+    profilePhotoPath: "a/profile.jpg",
     hiddenAt: null,
   };
 
-  it("4つがそろい、非公開でなければ、公開している(FR-294)", () => {
+  it("5つがそろい、非公開でなければ、公開している(FR-294)", () => {
     expect(producerPageState("見本農園", ready)).toBe("public");
   });
 
@@ -224,9 +236,12 @@ describe("producerPageState", () => {
     expect(producerPageState("見本農園", { ...ready, offerings: null })).toBe(
       "preparing",
     );
+    expect(
+      producerPageState("見本農園", { ...ready, profilePhotoPath: null }),
+    ).toBe("preparing");
   });
 
-  it("管理者が非公開にしたページは、4つがそろっていても、そろっていなくても、非公開である(FR-301)", () => {
+  it("管理者が非公開にしたページは、5つがそろっていても、そろっていなくても、非公開である(FR-301)", () => {
     const hiddenAt = "2026-12-23T03:00:00+00:00";
     expect(producerPageState("見本農園", { ...ready, hiddenAt })).toBe(
       "hidden",

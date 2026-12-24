@@ -134,7 +134,8 @@ insert into storage.objects (bucket_id, name, created_at) values
 
 update public.producer_profiles set display_name = '見本農園' where producer_id = '30000000-0000-0000-0000-000000000001';
 update public.producer_pages
-set introduction = '紹介です。', offerings = '野菜', cover_photo_path = pg_temp.photo(1, 1)
+set introduction = '紹介です。', offerings = '野菜', cover_photo_path = pg_temp.photo(1, 1),
+  profile_photo_path = pg_temp.photo(1, 2)
 where producer_id = '30000000-0000-0000-0000-000000000001';
 insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body) values
   ('30000000-0000-0000-0000-000000000001', 1, pg_temp.photo(1, 1), '見出し', '本文');
@@ -143,11 +144,11 @@ update public.producer_pages set offerings = '卵' where producer_id = '30000000
 update public.producer_profiles set display_name = 'あとで外れる店'
 where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages
-set introduction = '紹介', offerings = '米', cover_photo_path = pg_temp.photo(3, 1)
+set introduction = '紹介', offerings = '米', cover_photo_path = pg_temp.photo(3, 1), profile_photo_path = pg_temp.photo(3, 2)
 where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_profiles set display_name = '外れた店' where producer_id = '30000000-0000-0000-0000-000000000004';
 update public.producer_pages
-set introduction = '紹介', offerings = '茶', cover_photo_path = pg_temp.photo(4, 1)
+set introduction = '紹介', offerings = '茶', cover_photo_path = pg_temp.photo(4, 1), profile_photo_path = pg_temp.photo(4, 2)
 where producer_id = '30000000-0000-0000-0000-000000000004';
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000004';
 
@@ -334,7 +335,7 @@ select is(
 );
 -- 非公開の間も、生産者は、ページの情報を更新できる(FR-303)。
 select is(
-  public.producer_save_page_content('見本農園', '野菜と果物', '直した紹介です。', pg_temp.photo(1, 2), null),
+  public.producer_save_page_content('見本農園', '野菜と果物', '直した紹介です。', pg_temp.photo(1, 2), pg_temp.photo(1, 1)),
   'saved', '非公開の間も、ページの情報を保存できる(FR-303)'
 );
 reset role;
@@ -434,14 +435,14 @@ select is(
 );
 reset role;
 
--- 公開の条件がそろっていないページ(P2。カバー画像と紹介文がない)。
+-- 公開の条件がそろっていないページ(P2。カバー画像、プロフィール画像、紹介文がない)。
 select is((pg_temp.hide('o', 2, '理由')).status, 'hidden', '準備中のページも、非公開にできる');
 create temp table unhide2 as select * from pg_temp.unhide('s', 2, '理由');
 select is((select status from unhide2), 'unhidden', 'スタッフが、非公開を解ける');
 select is(
   (select missing_fields from public.producer_page_hide_records
    where producer_id = '30000000-0000-0000-0000-000000000002' and action = 'unhidden'),
-  array['cover_photo', 'introduction'],
+  array['cover_photo', 'profile_photo', 'introduction'],
   '解いたときに足りない公開の項目を、画面の欄の順に記録する(FR-306)'
 );
 select ok(
@@ -457,8 +458,8 @@ select is(
   (select missing_fields from public.producer_page_hide_records
    where producer_id = '30000000-0000-0000-0000-000000000002' and action = 'unhidden'
    order by changed_at desc, (missing_fields @> array['display_name']) desc limit 1),
-  array['display_name', 'offerings', 'cover_photo', 'introduction'],
-  '4つとも足りないときは、4つを記録する'
+  array['display_name', 'offerings', 'cover_photo', 'profile_photo', 'introduction'],
+  '5つとも足りないときは、5つを記録する'
 );
 
 -- 非公開にしたあとで、役割が外れた生産者(P3)。
@@ -470,7 +471,7 @@ select is((select notification_ids from unhide3), '{}'::uuid[], '役割が外れ
 select row_eq(
   $$select reason, notification_id, missing_fields from public.producer_page_hide_records
     where producer_id = '30000000-0000-0000-0000-000000000003' and action = 'unhidden'$$,
-  row('退会のため'::text, null::uuid, array['display_name', 'offerings', 'cover_photo', 'introduction']),
+  row('退会のため'::text, null::uuid, array['display_name', 'offerings', 'cover_photo', 'profile_photo', 'introduction']),
   '役割が外れた生産者でも、解いたことは記録する(FR-307)。ページの情報は、役割が外れたときに削除されている(NFR-024)'
 );
 select is(

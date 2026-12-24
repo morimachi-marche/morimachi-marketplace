@@ -440,9 +440,16 @@ describe("toMissingPublishFields", () => {
         "display_name",
         "offerings",
         "cover_photo",
+        "profile_photo",
         "introduction",
       ]),
-    ).toEqual(["displayName", "offerings", "coverPhotoPath", "introduction"]);
+    ).toEqual([
+      "displayName",
+      "offerings",
+      "coverPhotoPath",
+      "profilePhotoPath",
+      "introduction",
+    ]);
     expect(toMissingPublishFields([])).toEqual([]);
     expect(toMissingPublishFields(null)).toEqual([]);
   });

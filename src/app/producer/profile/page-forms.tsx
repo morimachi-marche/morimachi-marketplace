@@ -127,7 +127,7 @@ export function PageForm({
         id={id("profilePhotoPath")}
         name="profilePhotoPath"
         label={PAGE_LABELS.profilePhotoPath}
-        hint="入れなくても公開できますが、顔や店の写真があると、お客さんに親しみを持ってもらえます。ロゴでもかまいません。丸く切り抜いて出ます。10MB まで。"
+        hint="森びとの一覧と、商品のカードに出ます。顔の写真でなくても、店の写真やロゴでかまいません。森びとの一覧では正方形に、ほかでは丸く切り抜いて出ます。10MB まで。"
         shape="round"
         photo={photos.profile}
         onChange={(profile) =>
@@ -137,7 +137,6 @@ export function PageForm({
           setUploading((current) => ({ ...current, profile }))
         }
         createUpload={createProducerPhotoUploadAction}
-        removable
         error={error("profilePhotoPath")}
       />
       <Field

@@ -21,6 +21,7 @@ import {
 // 選んだ画像は、その場で JPEG に直して送り、送り終えた場所をフォームに入れる(商品の写真と同じ)。ページに付くのは、
 // フォームを保存したときである。保存しなかった画像は、1日を過ぎると消える(OPS-043)。
 // 枠は、購入者が見るページと同じ形にし、切り抜かれ方をその場で見せる。
+// 登録した画像は、差し替えだけができる(削除の操作は置かない。カバー画像とプロフィール画像は公開の条件で、記事の画像は必須のため)。
 
 // path は、画像の場所。url は、画面に示す画像の URL(選んだばかりの画像は、手元の画像の URL)。
 export type PagePhoto = { path: string; url: string };
@@ -59,7 +60,6 @@ export function PagePhotoField({
   onChange,
   onUploadingChange,
   createUpload,
-  removable = false,
   required = false,
   error,
 }: {
@@ -73,7 +73,6 @@ export function PagePhotoField({
   // 送っている間は、保存のボタンを押せなくする。
   onUploadingChange: (uploading: boolean) => void;
   createUpload: () => Promise<PhotoUploadResult>;
-  removable?: boolean;
   // 必ず要る画像に、「必須」の札を付ける(記事の画像)。
   required?: boolean;
   error: string | undefined;
@@ -169,16 +168,6 @@ export function PagePhotoField({
               ? "別の画像に差し替える"
               : "画像を撮る・選ぶ"}
         </label>
-        {removable && photo ? (
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => onChange(null)}
-            className={buttonClass({ variant: "text" })}
-          >
-            {SHAPES[shape].name}を削除する
-          </button>
-        ) : null}
       </div>
       <p role="status" className="sr-only">
         {uploading ? "画像を送っています。" : ""}
