@@ -392,6 +392,13 @@ test("商品のセクションは、トップページに8件まで出て、「�
     headings.indexOf("新しい商品"),
   );
 
+  // 「新しい商品」も、セクションと同じ、1段の並びで、8件まで出る(このテストで、公開した商品を9件作っている)。
+  await expect(
+    homeSection(visitor, "新しい商品")
+      .getByRole("list", { name: "新しい商品" })
+      .getByRole("listitem"),
+  ).toHaveCount(8);
+
   // 「もっと見る」で、すべてを並べたページに移る。下書きの商品は出ない。
   await section
     .getByRole("link", { name: `「${productHeading}」をもっと見る` })

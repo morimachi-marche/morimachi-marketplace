@@ -13,7 +13,8 @@ import { ShopCard } from "./sections/shop-card";
 // どのセクションも、写真の比率とカードの幅を同じにする(セクションごとに、画像の大きさが変わらないようにするため)。
 // 出すのは8件までで、それより多いときは、「もっと見る」で、すべてを並べたページに移る。
 // 一度に見える枚数は、スマートフォンの幅で2枚弱、タブレットの幅で3枚と少し、パソコンの幅で4枚と少し(右端のカードを少し見せて、続きがあることを示す)。
-const ITEM_CLASS = "w-[56%] tablet:w-[30%] pc:w-[22%]";
+// 「新しい商品」の並び(home-view.tsx)も、同じ幅にする。
+export const HOME_CARD_ITEM_CLASS = "w-[56%] tablet:w-[30%] pc:w-[22%]";
 
 export function HomeSection({
   section,
@@ -39,7 +40,7 @@ export function HomeSection({
           <p className="text-card font-bold text-brand-dark">{section.note}</p>
         ) : null}
       </div>
-      <CardRow label={section.heading} itemClass={ITEM_CLASS}>
+      <CardRow label={section.heading} itemClass={HOME_CARD_ITEM_CLASS}>
         {section.kind === "product"
           ? section.products.map((product, index) => (
               <ProductCard

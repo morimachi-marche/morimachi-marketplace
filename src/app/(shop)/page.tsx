@@ -13,8 +13,8 @@ import { toHomeSectionData } from "./sections/home-section-data";
 // カルーセルは Issue #448、新しい森びとの記事は Issue #449 で足す。
 // セクションと商品は、求めのたびに読む(OPS-001)。
 
-// 「新しい商品」に並べる数(スマートフォンの幅で2列2行、パソコンの幅で4列1行)。
-const NEW_PRODUCTS_COUNT = 4;
+// 「新しい商品」に並べる数(セクションと同じ。1段で、横に送って見る)。
+const NEW_PRODUCTS_COUNT = 8;
 
 export default function Home() {
   return (
