@@ -11,6 +11,8 @@ export async function createProduct(
   options: {
     name: string;
     status: "draft" | "published" | "archived";
+    // 説明。渡さないときは「テストの商品です。」。検索(説明にある言葉)を確かめるときに渡す。
+    description?: string;
     stock?: number;
     salesStopped?: boolean;
     unitLabel?: string;
@@ -42,7 +44,7 @@ export async function createProduct(
         ${producerId},
         ${options.status},
         ${options.name},
-        ${published ? "テストの商品です。" : null},
+        ${published ? (options.description ?? "テストの商品です。") : (options.description ?? null)},
         ${published ? 1000 : null},
         ${published ? (options.stock ?? 5) : (options.stock ?? null)},
         ${options.unitLabel ?? "個"},

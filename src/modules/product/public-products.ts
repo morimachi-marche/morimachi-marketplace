@@ -78,17 +78,7 @@ export async function listPublicProducts(
   deps: PublicProductDeps,
   query: PublicProductsQuery,
 ): Promise<PublicProductsPage> {
-  const offset = query.offset ?? 0;
-  if (
-    !Number.isSafeInteger(query.limit) ||
-    query.limit < 1 ||
-    query.limit > PUBLIC_PRODUCTS_LIMIT_MAX
-  ) {
-    throw new Error(`読む件数が正しくありません: ${query.limit}`);
-  }
-  if (!Number.isSafeInteger(offset) || offset < 0) {
-    throw new Error(`読み飛ばす件数が正しくありません: ${offset}`);
-  }
+  const offset = checkRange(query.limit, query.offset);
   if (
     (query.producerId !== undefined && !UUID_PATTERN.test(query.producerId)) ||
     (query.excludeProductId !== undefined &&
@@ -97,24 +87,85 @@ export async function listPublicProducts(
     return { products: [], total: 0 };
   }
   const db = deps.createPublicClient();
-  const read = (limit: number, from: number) =>
-    db.rpc("product_list_public", {
-      // 関数は、絞り込みをしないときに null を受け取る。作られた型は null を許さないため、型を合わせる。
-      p_producer_id: (query.producerId ?? null) as string,
-      p_only_available: query.onlyAvailable ?? false,
-      p_exclude_product_id: (query.excludeProductId ?? null) as string,
-      p_limit: limit,
-      p_offset: from,
-    });
-  const { data, error } = await read(query.limit, offset);
-  if (error) {
-    throw error;
+  return readProductsPage(
+    (limit, from) =>
+      db.rpc("product_list_public", {
+        // 関数は、絞り込みをしないときに null を受け取る。作られた型は null を許さないため、型を合わせる。
+        p_producer_id: (query.producerId ?? null) as string,
+        p_only_available: query.onlyAvailable ?? false,
+        p_exclude_product_id: (query.excludeProductId ?? null) as string,
+        p_limit: limit,
+        p_offset: from,
+      }),
+    query.limit,
+    offset,
+  );
+}
+
+export type PublicProductSearchQuery = {
+  // 検索の言葉(src/lib/search-keyword.ts の readSearchKeyword で整えたもの)。
+  keyword: string;
+  // 読む件数(1〜100)と、読み飛ばす件数。
+  limit: number;
+  offset?: number;
+};
+
+// 商品を、検索の言葉で探す(SCR-064。FR-297)。探す対象は、商品の一覧に出ている商品で、言葉のすべてが、名前か説明に含まれるものを返す。
+// 並ぶ順は、商品の一覧と同じである。データベースの関数が受け付けない言葉(空、50文字を超える、6つ以上の言葉)には、商品がないと返る。
+export async function searchPublicProducts(
+  deps: PublicProductDeps,
+  query: PublicProductSearchQuery,
+): Promise<PublicProductsPage> {
+  const offset = checkRange(query.limit, query.offset);
+  const db = deps.createPublicClient();
+  return readProductsPage(
+    (limit, from) =>
+      db.rpc("product_search_public", {
+        p_keyword: query.keyword,
+        p_limit: limit,
+        p_offset: from,
+      }),
+    query.limit,
+    offset,
+  );
+}
+
+// 読む件数と読み飛ばす件数を確かめ、読み飛ばす件数を返す。
+function checkRange(limit: number, offset = 0): number {
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > PUBLIC_PRODUCTS_LIMIT_MAX
+  ) {
+    throw new Error(`読む件数が正しくありません: ${limit}`);
+  }
+  if (!Number.isSafeInteger(offset) || offset < 0) {
+    throw new Error(`読み飛ばす件数が正しくありません: ${offset}`);
+  }
+  return offset;
+}
+
+type PublicProductRow =
+  Database["public"]["Functions"]["product_list_public"]["Returns"][number];
+
+// 一覧の関数と検索の関数の結果(同じ形の行)を、カードの項目と全体の件数にする。
+async function readProductsPage(
+  read: (
+    limit: number,
+    from: number,
+  ) => PromiseLike<{ data: PublicProductRow[] | null; error: unknown }>,
+  limit: number,
+  offset: number,
+): Promise<PublicProductsPage> {
+  const { data, error } = await read(limit, offset);
+  if (error || data === null) {
+    throw error ?? new Error("商品を読めませんでした");
   }
   if (data.length === 0 && offset > 0) {
     // 読み飛ばす件数が全体に届くと、行がなく、全体の件数も返らない。最初の1件を読み直して、全体の件数を得る(画面が、最後のページを開き直す)。
     const first = await read(1, 0);
-    if (first.error) {
-      throw first.error;
+    if (first.error || first.data === null) {
+      throw first.error ?? new Error("商品を読めませんでした");
     }
     return { products: [], total: first.data[0]?.total_count ?? 0 };
   }

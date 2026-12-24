@@ -91,6 +91,7 @@
   --breakpoint-tablet: 600px;
   --breakpoint-pc: 1024px;
   --container-content: 1120px;
+  --container-search: 560px; /* ページの上の枠の、検索の欄の最大の幅(タブレットとパソコンの幅) */
 
   /* ---- フォームの幅 ------------------------------------------------ */
   /* フォームは1列で、画面の中央に置く。スマートフォンの幅では、どの欄も画面の幅いっぱいにする(押しやすさを優先)。
@@ -128,6 +129,14 @@
     color: var(--color-text);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+  }
+
+  /* パソコンの幅では、購入者の画面のページの上の枠(高さ 65px)が、スクロールしても画面の上に残る(src/components/site-header.tsx)。
+     ページの中の場所へ移ったとき(入力の誤りの項目へのリンクなど)に、移った先が枠の下に隠れないよう、上を空ける */
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 80px;
+    }
   }
 
   /* フォーカスの枠は、リンク、ボタン、入力欄、チェックボックス、ラジオボタンのどれにも同じ形で出す */

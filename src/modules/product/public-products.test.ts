@@ -15,6 +15,7 @@ import {
   listPublicProducts,
   type PublicProductDeps,
   publicProductState,
+  searchPublicProducts,
 } from "./public-products";
 
 // 購入者に見せる商品の読み取り(Issue #432)。
@@ -270,6 +271,108 @@ function fakeProductClient(row: Result, accepts: Result) {
   } as unknown as PublicProductDeps;
   return { deps, from, query, rpc };
 }
+
+describe("searchPublicProducts(FR-297)", () => {
+  it("検索の言葉と、読む件数を、検索の関数に渡し、一覧と同じ形で返す", async () => {
+    const fake = fakeListClient({ data: [listRow], error: null });
+    const page = await searchPublicProducts(fake.deps, {
+      keyword: "りんご 5kg",
+      limit: 24,
+      offset: 24,
+    });
+    expect(fake.rpc).toHaveBeenCalledTimes(1);
+    expect(fake.rpc).toHaveBeenCalledWith("product_search_public", {
+      p_keyword: "りんご 5kg",
+      p_limit: 24,
+      p_offset: 24,
+    });
+    expect(page.total).toBe(7);
+    expect(page.products).toEqual([
+      {
+        productId: PRODUCT_ID,
+        producerId: PRODUCER_ID,
+        name: "りんご 5kg",
+        price: 3000,
+        stock: 4,
+        unitLabel: "箱",
+        photoPath: listRow.photo_path,
+        state: "available",
+        fulfillmentMethod: "shipping",
+        shippingFeeType: "regional",
+        flatShippingFee: null,
+        regionalSize: 80,
+        regionalCool: false,
+      },
+    ]);
+  });
+
+  it("見つからないときは、0件と返す。読み飛ばす件数を渡さないときは、最初から読む", async () => {
+    const fake = fakeListClient({ data: [], error: null });
+    expect(
+      await searchPublicProducts(fake.deps, { keyword: "ぶどう", limit: 24 }),
+    ).toEqual({ products: [], total: 0 });
+    expect(fake.rpc).toHaveBeenCalledTimes(1);
+    expect(fake.rpc).toHaveBeenCalledWith("product_search_public", {
+      p_keyword: "ぶどう",
+      p_limit: 24,
+      p_offset: 0,
+    });
+  });
+
+  it("読み飛ばす件数が全体に届いたときは、同じ言葉で最初の1件を読み直して、全体の件数を返す", async () => {
+    const fake = fakeListClient(
+      { data: [], error: null },
+      { data: [{ ...listRow, total_count: 3 }], error: null },
+    );
+    expect(
+      await searchPublicProducts(fake.deps, {
+        keyword: "りんご",
+        limit: 24,
+        offset: 24,
+      }),
+    ).toEqual({ products: [], total: 3 });
+    expect(fake.rpc).toHaveBeenLastCalledWith("product_search_public", {
+      p_keyword: "りんご",
+      p_limit: 1,
+      p_offset: 0,
+    });
+  });
+
+  it("読む件数と読み飛ばす件数が範囲の外のときは、誤りにする", async () => {
+    const fake = fakeListClient();
+    for (const limit of [0, 101, 1.5, Number.NaN]) {
+      await expect(
+        searchPublicProducts(fake.deps, { keyword: "りんご", limit }),
+      ).rejects.toThrow("読む件数が正しくありません");
+    }
+    for (const offset of [-1, 0.5]) {
+      await expect(
+        searchPublicProducts(fake.deps, {
+          keyword: "りんご",
+          limit: 24,
+          offset,
+        }),
+      ).rejects.toThrow("読み飛ばす件数が正しくありません");
+    }
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
+  it("データベースの誤りは、そのまま投げる", async () => {
+    const error = new Error("データベースにつなげません");
+    await expect(
+      searchPublicProducts(fakeListClient({ data: null, error }).deps, {
+        keyword: "りんご",
+        limit: 24,
+      }),
+    ).rejects.toBe(error);
+    await expect(
+      searchPublicProducts(
+        fakeListClient({ data: [], error: null }, { data: null, error }).deps,
+        { keyword: "りんご", limit: 24, offset: 24 },
+      ),
+    ).rejects.toBe(error);
+  });
+});
 
 describe("getPublicProduct", () => {
   it("公開した商品だけを、id で読む", async () => {
@@ -531,6 +634,78 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
     for (const hidden of [draft, archived, gone]) {
       expect(await getPublicProduct(deps, hidden)).toBeNull();
     }
+  });
+
+  it("ログインしていない人は、商品の一覧に出ている商品だけを、名前と説明の言葉で検索できる(FR-297)", async () => {
+    // ほかのテストの商品と重ならない言葉にする。
+    const word = `さがす${Date.now().toString(36)}`;
+    const producer = await createProducer(db);
+    const removed = await createProducer(db);
+    const byName = await createProduct(producer.producerId, {
+      name: `${word}の実`,
+      status: "published",
+      publishedAt: hoursAgo(2),
+    });
+    const byDescription = await createProduct(producer.producerId, {
+      name: "説明で見つかる商品",
+      description: `一行目です。\n${word.toUpperCase()}と書いた100%の説明です。`,
+      status: "published",
+      publishedAt: hoursAgo(1),
+    });
+    await createProduct(producer.producerId, {
+      name: "言葉のない商品",
+      status: "published",
+    });
+    await createProduct(producer.producerId, {
+      name: `${word}の下書き`,
+      status: "draft",
+    });
+    await createProduct(producer.producerId, {
+      name: `${word}の保管中`,
+      status: "archived",
+    });
+    await createProduct(removed.producerId, {
+      name: `${word}の役割が外れた森びとの商品`,
+      status: "published",
+    });
+    await removeProducerRole(removed.producerId);
+
+    const found = await searchPublicProducts(deps, {
+      keyword: word,
+      limit: 100,
+    });
+    expect(found.products.map((product) => product.productId)).toEqual([
+      byDescription,
+      byName,
+    ]);
+    expect(found.total).toBe(2);
+
+    // 2つの言葉は、両方を含む商品だけ。「%」は、文字として探す。
+    expect(
+      (
+        await searchPublicProducts(deps, {
+          keyword: `${word} 100%`,
+          limit: 100,
+        })
+      ).products.map((product) => product.productId),
+    ).toEqual([byDescription]);
+    // 受け付けない言葉(空、51文字、6つの言葉)には、何も返さない(すべての商品を返さない)。
+    for (const keyword of ["", " ", "あ".repeat(51), "a b c d e f"]) {
+      expect(await searchPublicProducts(deps, { keyword, limit: 100 })).toEqual(
+        {
+          products: [],
+          total: 0,
+        },
+      );
+    }
+    // 読み飛ばす件数が全体に届いても、全体の件数を返す。
+    expect(
+      await searchPublicProducts(deps, {
+        keyword: word,
+        limit: 24,
+        offset: 24,
+      }),
+    ).toEqual({ products: [], total: 2 });
   });
 
   it("ログインしていない人は、商品を書き換えられない", async () => {

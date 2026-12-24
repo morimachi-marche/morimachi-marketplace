@@ -6,7 +6,7 @@ import { ProductGrid } from "./product-card";
 import type { ProductCardData } from "./product-cards";
 
 // 商品の一覧(SCR-008)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
-// 配置は、見た目の案(Issue #371)の「商品の一覧」のとおり。検索の欄と、「商品」「森びと」の切り替えは、検索を作る作業で足す。
+// 配置は、見た目の案(Issue #371)の「商品の一覧」のとおり。件数付きの「商品」「森びと」の切り替えは、検索の結果のページ(SCR-064)に置く。
 export function ProductListView({
   products,
   total,

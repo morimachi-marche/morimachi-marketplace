@@ -14,9 +14,9 @@ import { initBotId } from "botid/client/core";
 if (process.env.NEXT_PUBLIC_VERCEL_ENV) {
   initBotId({
     protect: [
-      // 会員の登録の申し込み(SCR-022。src/app/(shop)/signup/actions.ts)
+      // 会員の登録の申し込み(SCR-022。src/app/(entry)/signup/actions.ts)
       { path: "/signup", method: "POST" },
-      // ログイン(SCR-024。src/app/(shop)/login/actions.ts)
+      // ログイン(SCR-024。src/app/(entry)/login/actions.ts)
       { path: "/login", method: "POST" },
       // 管理者のログイン(SCR-044。src/app/admin/login/actions.ts)
       { path: "/admin/login", method: "POST" },
@@ -26,7 +26,7 @@ if (process.env.NEXT_PUBLIC_VERCEL_ENV) {
       { path: "/second-factor", method: "POST" },
       // 2段階認証の手段の、リンクを開いた画面でのパスワードと、最初の登録(SCR-028。src/app/second-factor/methods/actions.ts)
       { path: "/second-factor/methods", method: "POST" },
-      // 生産者の招待の、新しいリンクを送らせる求め(SCR-032。src/app/(shop)/producer-invitation/actions.ts)。
+      // 生産者の招待の、新しいリンクを送らせる求め(SCR-032。src/app/(entry)/producer-invitation/actions.ts)。
       // 同意の送信も同じパスへの POST のため値が付くが、サーバー側で確かめるのは、新しいリンクを送らせる求めだけである。
       { path: "/producer-invitation", method: "POST" },
     ],

@@ -844,6 +844,11 @@ isOneToOne: true
 "producer_save_yamato_credit_contract":
 { Args: { "p_has_contract": boolean }; Returns: string
                            },
+"producer_search_public":
+{ Args: { "p_keyword": string,"p_limit": number,"p_offset": number }; Returns: {
+              "display_name": string,"introduction_head": string,"offerings": string,"producer_id": string,"profile_photo_path": string,"total_count": number
+            }[]
+                           },
 "producer_send_invitation":
 { Args: { "p_auth_user_id": string,"p_email": string,"p_expires_at": string,"p_link_id": string,"p_notification_id": string,"p_session_id": string,"p_token_hash": string }; Returns: string
                            },
@@ -889,6 +894,11 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"product_search_public":
+{ Args: { "p_keyword": string,"p_limit": number,"p_offset": number }; Returns: {
+              "flat_shipping_fee": number,"fulfillment_method": string,"id": string,"name": string,"photo_path": string,"price": number,"producer_accepts_orders": boolean,"producer_id": string,"published_at": string,"regional_cool": boolean,"regional_size": number,"sales_stopped": boolean,"shipping_fee_type": string,"stock": number,"total_count": number,"unit_label": string
+            }[]
+                           },
 "product_set_sales_stop_note":
 { Args: { "p_note"?: string,"p_product_id": string }; Returns: string
                            },
