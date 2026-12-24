@@ -59,7 +59,7 @@ export function PageStatus({
       ) : (
         <>
           <p>
-            まだ、お客さんには見えていません。次の項目を入れて保存すると、公開されます。
+            まだ公開されていません。下の項目を入力して保存すると、公開されます。公開されるまで、森びとの一覧と検索には出ません。店の情報とこだわりの記事も、お客さんには見えません。
           </p>
           <ErrorFieldLinks fields={missingFieldLinks(missing)} />
         </>

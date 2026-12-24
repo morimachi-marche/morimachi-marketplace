@@ -252,7 +252,7 @@ test("生産者は、生産者の情報の画面で、表記、発送元、掛�
   }
 });
 
-test("生産者は、ページに載せることと、店の情報と SNS を登録し、5つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)", async ({
+test("生産者は、プロフィールと、店の情報と SNS を登録し、5つがそろうと、ページが公開される(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332)", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
@@ -264,9 +264,12 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   // 何も入れていない間は、準備中と示し、足りない項目を並べる。
   const section = page.getByRole("region", { name: "森びとのページ" });
   await expect(section.getByText("準備中", { exact: true })).toBeVisible();
-  const content = page.getByRole("region", { name: "ページに載せること" });
+  const content = page.getByRole("region", {
+    name: "プロフィール",
+    exact: true,
+  });
   const save = content.getByRole("button", {
-    name: "ページに載せることを保存する",
+    name: "プロフィールを保存する",
   });
   const ownPage = section.getByRole("link", { name: "自分のページを見る" });
   await expect(ownPage).toHaveCount(0);
@@ -302,7 +305,7 @@ test("生産者は、ページに載せることと、店の情報と SNS を登
   await expect(
     content
       .getByRole("status")
-      .filter({ hasText: "ページに載せることを保存しました。" }),
+      .filter({ hasText: "プロフィールを保存しました。" }),
   ).toBeInViewport({ ratio: 1 });
   await expect(section.getByText("準備中", { exact: true })).toBeVisible();
   await expect(section.getByRole("link", { name: "カバー画像" })).toBeVisible();
