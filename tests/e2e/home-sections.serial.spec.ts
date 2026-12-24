@@ -447,6 +447,12 @@ test("商品のセクションは、トップページに8件まで出て、「�
     new RegExp(`^${producerHeading}`),
     new RegExp(`^${productHeading}`),
   ]);
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、並べ替えのボタンを押せないため、押せるようになるのを待つ。
+  await expect(
+    visibleMain(page).getByRole("button", {
+      name: `「${producerHeading}」を下へ動かす`,
+    }),
+  ).toBeEnabled();
   await visitor.goto("/");
   await expect(homeSection(visitor, productHeading)).toBeVisible();
   const moved = await visibleMain(visitor)
