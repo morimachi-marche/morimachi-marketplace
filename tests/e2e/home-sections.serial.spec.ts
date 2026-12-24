@@ -229,6 +229,9 @@ test("スタッフが、森びとのセクションを追加し、名前で検�
       { timeout: 3_000 },
     );
   }).toPass();
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、並べ替えのボタンを押せないため、押せるようになるのを待ってから、開き直す
+  // (保存が終わる前に開き直すと、前の順が読まれる)。
+  await expect(moveUp).toBeEnabled();
   await page.reload();
   await expect(
     visibleMain(page)

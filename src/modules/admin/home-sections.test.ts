@@ -11,6 +11,7 @@ import { createProduct } from "../../../tests/support/product-fixtures";
 import {
   createTestAnonClient,
   createTestSupabase,
+  openTestDatabase,
 } from "../../../tests/support/supabase";
 import { toPublicProductSummary } from "../product/public-products";
 import {
@@ -835,16 +836,23 @@ describe("ローカルの Supabase での、トップページのセクション
         producerSection.producers.map((producer) => producer.producerId),
     ).toEqual([shop.producerId]);
     // 森びとの画像は、プロフィール画像ではなく、カバー画像である。
-    const { data: page } = await db
-      .from("producer_pages")
-      .select("cover_photo_path, profile_photo_path")
-      .eq("producer_id", shop.producerId)
-      .single();
+    // 表は、シークレットキーでは読めないため、データベースに直接接続して読む。
+    const sql = openTestDatabase();
+    const [page] = await sql<
+      { cover_photo_path: string; profile_photo_path: string }[]
+    >`
+      select cover_photo_path, profile_photo_path
+      from public.producer_pages
+      where producer_id = ${shop.producerId}
+    `;
+    await sql.end();
+    expect(page.cover_photo_path).not.toBe(page.profile_photo_path);
     expect(
-      producerSection?.kind === "producer" &&
-        producerSection.producers[0].coverPhotoPath,
-    ).toBe(page?.cover_photo_path);
-    expect(page?.cover_photo_path).not.toBe(page?.profile_photo_path);
+      producerSection?.kind === "producer" && producerSection.producers[0],
+    ).toMatchObject({
+      coverPhotoPath: page.cover_photo_path,
+      profilePhotoPath: page.profile_photo_path,
+    });
 
     expect(await getPublicHomeSection(deps, empty)).toBe(null);
   });
