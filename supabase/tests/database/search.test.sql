@@ -19,8 +19,8 @@ from unnest(array[
   'public.producer_search_public(text, integer, integer)',
   'private.search_terms(text)',
   'private.search_text_contains(text, text)',
-  'private.product_list_public_matching(uuid, boolean, uuid, text[], integer, integer)',
-  'private.producer_list_public_matching(timestamptz, text[], integer, integer)',
+  'private.product_list_public_matching(uuid, boolean, uuid, text[], uuid[], integer, integer)',
+  'private.producer_list_public_matching(timestamptz, text[], uuid[], integer, integer)',
   'private.producer_search_public_at(timestamptz, text, integer, integer)'
 ]::regprocedure[]) f;
 

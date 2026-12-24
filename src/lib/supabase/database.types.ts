@@ -39,6 +39,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"home_section_items": {
+                  Row: {
+                    "created_at": string,"id": string,"kind": string,"producer_id": string | null,"product_id": string | null,"section_id": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"kind": string,"producer_id"?: string | null,"product_id"?: string | null,"section_id": string,"sort_order": number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"kind"?: string,"producer_id"?: string | null,"product_id"?: string | null,"section_id"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "home_section_items_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "home_section_items_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "home_section_items_section_fkey"
+      columns: ["section_id","kind"]
+isOneToOne: false
+      referencedRelation: "home_sections"
+      referencedColumns: ["id","kind"]
+    }
+                  ]
+                },"home_sections": {
+                  Row: {
+                    "created_at": string,"heading": string,"id": string,"kind": string,"note": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"heading": string,"id"?: string,"kind": string,"note"?: string,"sort_order": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"heading"?: string,"id"?: string,"kind"?: string,"note"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"login_sessions": {
                   Row: {
                     "auth_user_id": string,"created_at": string,"reauthenticated_at": string | null,"second_factor_verified_at": string | null,"session_id": string
@@ -619,8 +665,22 @@ isOneToOne: true
 "account_withdrawal_allowed":
 { Args: { "p_member_id": string }; Returns: boolean
                            },
+"admin_add_home_section_item":
+{ Args: { "p_auth_user_id": string,"p_section_id": string,"p_session_id": string,"p_target_id": string }; Returns: string
+                           },
 "admin_create_first_owner":
 { Args: { "p_auth_user_id": string }; Returns: string
+                           },
+"admin_create_home_section":
+{ Args: { "p_auth_user_id": string,"p_heading": string,"p_kind": string,"p_note": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["admin_home_section_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "admin_home_section_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"admin_delete_home_section":
+{ Args: { "p_auth_user_id": string,"p_section_id": string,"p_session_id": string }; Returns: string
                            },
 "admin_find_account":
 { Args: { "p_auth_user_id": string }; Returns: Database["public"]['CompositeTypes']["admin_account"]
@@ -630,8 +690,45 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_list_home_section_items":
+{ Args: { "p_section_id": string }; Returns: {
+              "item_id": string,"listed": boolean,"name": string,"photo_path": string,"target_id": string
+            }[]
+                           },
+"admin_list_home_section_producers_public":
+{ Args: { "p_per_section": number,"p_section_id": string }; Returns: {
+              "display_name": string,"introduction_head": string,"item_position": number,"offerings": string,"producer_id": string,"profile_photo_path": string,"section_id": string,"section_total": number
+            }[]
+                           },
+"admin_list_home_section_products_public":
+{ Args: { "p_per_section": number,"p_section_id": string }; Returns: {
+              "flat_shipping_fee": number,"fulfillment_method": string,"id": string,"item_position": number,"name": string,"photo_path": string,"price": number,"producer_accepts_orders": boolean,"producer_id": string,"published_at": string,"regional_cool": boolean,"regional_size": number,"sales_stopped": boolean,"section_id": string,"section_total": number,"shipping_fee_type": string,"stock": number,"unit_label": string
+            }[]
+                           },
+"admin_list_home_sections":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "heading": string,"item_count": number,"kind": string,"listed_count": number,"note": string,"section_id": string
+            }[]
+                           },
+"admin_list_home_sections_public":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "heading": string,"kind": string,"note": string,"section_id": string
+            }[]
+                           },
 "admin_lock_active_account":
 { Args: { "p_auth_user_id": string }; Returns: boolean
+                           },
+"admin_move_home_section":
+{ Args: { "p_auth_user_id": string,"p_position": number,"p_section_id": string,"p_session_id": string }; Returns: string
+                           },
+"admin_move_home_section_item":
+{ Args: { "p_auth_user_id": string,"p_item_id": string,"p_position": number,"p_session_id": string }; Returns: string
+                           },
+"admin_remove_home_section_item":
+{ Args: { "p_auth_user_id": string,"p_item_id": string,"p_session_id": string }; Returns: string
+                           },
+"admin_update_home_section":
+{ Args: { "p_auth_user_id": string,"p_heading": string,"p_note": string,"p_section_id": string,"p_session_id": string }; Returns: string
                            },
 "auth_send_email_hook":
 { Args: { "event": Json }; Returns: Json
@@ -941,6 +1038,8 @@ isOneToOne: true
                         "status": string | null,"auth_user_id": string | null
                       },"admin_account": {
                         "admin_id": string | null,"role": string | null,"removed_at": string | null
+                      },"admin_home_section_result": {
+                        "status": string | null,"section_id": string | null
                       },"member_address_result": {
                         "status": string | null,"address_id": string | null
                       },"producer_invitation_link_check": {
