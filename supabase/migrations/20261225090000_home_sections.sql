@@ -718,6 +718,10 @@ $$;
 revoke execute on function private.admin_home_section_listed_products(uuid) from public;
 
 -- セクションの、一覧に出ている生産者を、管理者が決めた順に返す。形は、上の商品の関数と同じである。
+-- 画像は、カバー画像(販売するものに関わる画像)を返す。トップページのセクションに並べるのは、商品とサービスで、
+-- 生産者を選んだセクションでも、生産者の顔やロゴ(プロフィール画像)ではなく、売っているものやサービスの画像を見せるためである。
+-- カバー画像は、生産者のページの公開の条件に入っているため(FR-294)、一覧に出ている生産者は、必ず持つ。
+-- プロフィール画像は、商品のカードと同じく、店の名前の横に小さく示すために返す。
 create function private.admin_home_section_listed_producers(p_section_id uuid)
 returns table (
   section_id uuid,
@@ -726,6 +730,7 @@ returns table (
   display_name text,
   offerings text,
   introduction_head text,
+  cover_photo_path text,
   profile_photo_path text,
   section_total bigint
 )
@@ -737,7 +742,7 @@ as $$
   select
     s.id,
     row_number() over (partition by s.id order by i.sort_order),
-    m.producer_id, m.display_name, m.offerings, m.introduction_head, m.profile_photo_path,
+    m.producer_id, m.display_name, m.offerings, m.introduction_head, pg.cover_photo_path, m.profile_photo_path,
     count(*) over (partition by s.id)
   from public.home_sections s
   cross join lateral private.producer_list_public_matching(
@@ -749,6 +754,7 @@ as $$
     24, 0
   ) m
   join public.home_section_items i on i.section_id = s.id and i.producer_id = m.producer_id
+  join public.producer_pages pg on pg.producer_id = m.producer_id
   where s.kind = 'producer'
     and (p_section_id is null or s.id = p_section_id);
 $$;
@@ -827,6 +833,7 @@ returns table (
   display_name text,
   offerings text,
   introduction_head text,
+  cover_photo_path text,
   profile_photo_path text,
   section_total bigint
 )
@@ -875,7 +882,8 @@ grant execute on function public.admin_list_home_sections() to authenticated;
 
 -- 管理者の画面の、セクションに並べたものの一覧。一覧に出ていないものも返し、出ているかを listed で示す。
 -- 商品は、公開していないものを管理者が表から読めないため、定義した者(postgres)の権限で読む。管理者でない人には、何も返さない。
--- name は、商品の名前か、生産者の表示名(ないときは空の文字)。photo_path は、商品の1枚目の写真か、生産者のプロフィール画像。
+-- name は、商品の名前か、生産者の表示名(ないときは空の文字)。photo_path は、商品の1枚目の写真か、生産者のカバー画像
+-- (トップページのセクションに出す画像と同じ。ないときは null)。
 create function public.admin_list_home_section_items(p_section_id uuid)
 returns table (
   item_id uuid,
@@ -893,7 +901,7 @@ as $$
     i.id,
     coalesce(i.product_id, i.producer_id),
     coalesce(p.name, pp.display_name, ''),
-    coalesce(p.photo_paths[1], pg.profile_photo_path),
+    coalesce(p.photo_paths[1], pg.cover_photo_path),
     private.admin_home_section_target_is_listed(i.kind, coalesce(i.product_id, i.producer_id))
   from public.home_section_items i
   left join public.products p on p.id = i.product_id

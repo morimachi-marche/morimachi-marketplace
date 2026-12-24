@@ -4,10 +4,6 @@ import type { Database } from "@/lib/supabase/database.types";
 import { characterLength } from "@/lib/text-length";
 import type { SignedInAccount } from "@/modules/account";
 import type {
-  PublicProducerCardRow,
-  PublicProducerSummary,
-} from "@/modules/producer";
-import type {
   PublicProductCardRow,
   PublicProductSummary,
 } from "@/modules/product";
@@ -19,6 +15,9 @@ import type {
 // 片方の確かめに誤りがあっても、管理者でない人に、トップページの内容を変えさせないためである(NFR-011)。
 // トップページの読み取り: ログインしていない人の立場で、読み取り用の関数だけを呼ぶ(AUTH-040)。返るのは、商品の一覧に出ている商品と、
 // ページを公開している森びとだけである。出してよいかは、データベースの関数が、商品の一覧と森びとの一覧と同じ条件で決める。
+// トップページのセクションに並べるのは、商品とサービスである。森びとを選んだセクションでは、森びとの顔やロゴ(プロフィール画像)ではなく、
+// カバー画像(売っているものやサービスの画像)を見せる。予約(サービスを商品として売る機能)を作るまでは、サービスだけの森びとを、
+// この形でトップページに出す(議事録_2026_1225)。
 
 type Db = SupabaseClient<Database>;
 
@@ -27,9 +26,8 @@ export type HomeSectionDeps = {
   createUserClient: (accessToken: string) => Db;
   createPublicClient: () => Db;
   getSignedInAccount: (accessToken: string) => Promise<SignedInAccount | null>;
-  // 行を、カードの項目にする処理。商品と森びとを持つモジュールのものを使う(商品の一覧、森びとの一覧と、同じ項目にするため)。
+  // 商品の行を、カードの項目にする処理。商品と送料のモジュールのものを使う(商品の一覧と、同じ項目にするため)。
   toProductSummary: (row: PublicProductCardRow) => PublicProductSummary;
-  toProducerSummary: (row: PublicProducerCardRow) => PublicProducerSummary;
 };
 
 // 上限。データベースの表の決まりと関数(supabase/migrations/20261225090000_home_sections.sql)と同じにする(SYS-017)。
@@ -403,7 +401,7 @@ export type AdminHomeSectionItem = {
   targetId: string;
   // 商品の名前か、森びとの表示名(ないときは空の文字)。
   name: string;
-  // 商品の1枚目の写真か、森びとのプロフィール画像。ないときは null。
+  // 商品の1枚目の写真か、森びとのカバー画像(トップページに出す画像と同じ)。ないときは null。
   photoPath: string | null;
   // 今、商品の一覧か森びとの一覧に出ているか。出ていないものは、トップページに出ない。
   listed: boolean;
@@ -470,6 +468,20 @@ export async function getHomeSection(
   };
 }
 
+// セクションに並べる森びとの、カードに示す項目。
+export type HomeSectionProducer = {
+  producerId: string;
+  displayName: string;
+  // 売っているもの(FR-332)。
+  offerings: string;
+  // 紹介文の冒頭(改行を空白にした、120文字まで)。
+  introductionHead: string;
+  // カバー画像(売っているものやサービスの画像)の場所。
+  coverPhotoPath: string;
+  // プロフィール画像の場所(店の名前の横に、小さく示す)。
+  profilePhotoPath: string;
+};
+
 // トップページに出すセクション。total は、そのセクションで出せるものの全体の数である(カードの数より多いときに、「もっと見る」を出す)。
 export type PublicHomeSection = {
   sectionId: string;
@@ -478,12 +490,12 @@ export type PublicHomeSection = {
   total: number;
 } & (
   | { kind: "product"; products: PublicProductSummary[] }
-  | { kind: "producer"; producers: PublicProducerSummary[] }
+  | { kind: "producer"; producers: HomeSectionProducer[] }
 );
 
 type PublicReadDeps = Pick<
   HomeSectionDeps,
-  "createPublicClient" | "toProductSummary" | "toProducerSummary"
+  "createPublicClient" | "toProductSummary"
 >;
 
 // セクションと、そこに出すものを読み、セクションごとにまとめる。sectionId が null のときは、すべてのセクションを読む。
@@ -545,7 +557,14 @@ async function readPublicSections(
         result.push({
           ...base,
           kind: "producer",
-          producers: rows.map(deps.toProducerSummary),
+          producers: rows.map((row) => ({
+            producerId: row.producer_id,
+            displayName: row.display_name,
+            offerings: row.offerings,
+            introductionHead: row.introduction_head,
+            coverPhotoPath: row.cover_photo_path,
+            profilePhotoPath: row.profile_photo_path,
+          })),
           total: rows[0].section_total,
         });
       }

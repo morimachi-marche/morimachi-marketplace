@@ -4,7 +4,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createUserClient } from "@/lib/supabase/user";
 import { getSignedInAccount } from "@/modules/account";
-import { toPublicProducerSummary } from "@/modules/producer";
 import { toPublicProductSummary } from "@/modules/product";
 
 import * as homeSections from "./home-sections";
@@ -20,6 +19,7 @@ export type {
   CreateHomeSectionResult,
   DeleteHomeSectionResult,
   HomeSectionKind,
+  HomeSectionProducer,
   HomeSectionTextField,
   MoveHomeSectionResult,
   PublicHomeSection,
@@ -158,7 +158,6 @@ function homeSectionPublicDeps() {
   return {
     createPublicClient,
     toProductSummary: toPublicProductSummary,
-    toProducerSummary: toPublicProducerSummary,
   };
 }
 

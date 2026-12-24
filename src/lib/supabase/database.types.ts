@@ -697,7 +697,7 @@ isOneToOne: true
                            },
 "admin_list_home_section_producers_public":
 { Args: { "p_per_section": number,"p_section_id": string }; Returns: {
-              "display_name": string,"introduction_head": string,"item_position": number,"offerings": string,"producer_id": string,"profile_photo_path": string,"section_id": string,"section_total": number
+              "cover_photo_path": string,"display_name": string,"introduction_head": string,"item_position": number,"offerings": string,"producer_id": string,"profile_photo_path": string,"section_id": string,"section_total": number
             }[]
                            },
 "admin_list_home_section_products_public":

@@ -3,15 +3,16 @@ import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { CardRow } from "@/components/card-row";
 
-import { ProducerCard } from "./producers/producer-card";
 import { ProductCard } from "./products/product-card";
 import type { HomeSectionData } from "./sections/home-section-data";
 import { homeSectionPath } from "./sections/paths";
+import { ShopCard } from "./sections/shop-card";
 
 // トップページのセクション(Issue #436)。管理者が付けた見出しと、その下の一言、カードの並び(1段。横に送る)を示す。
-// カードは、商品の一覧と森びとの一覧のものを、そのまま使う。出すのは8件までで、それより多いときは、「もっと見る」で、すべてを並べたページに移る。
+// 並べるのは、商品とサービスである。商品は、商品の一覧のカードで、森びとを選んだセクションは、店のカード(売っているものやサービスの画像)で示す。
+// どのセクションも、写真の比率とカードの幅を同じにする(セクションごとに、画像の大きさが変わらないようにするため)。
+// 出すのは8件までで、それより多いときは、「もっと見る」で、すべてを並べたページに移る。
 // 一度に見える枚数は、スマートフォンの幅で2枚弱、タブレットの幅で3枚と少し、パソコンの幅で4枚と少し(右端のカードを少し見せて、続きがあることを示す)。
-// 商品と森びとで、同じ幅にする(セクションごとに、カードの大きさが変わらないようにするため)。
 const ITEM_CLASS = "w-[56%] tablet:w-[30%] pc:w-[22%]";
 
 export function HomeSection({
@@ -24,9 +25,7 @@ export function HomeSection({
 }) {
   const headingId = `home-section-${section.sectionId}`;
   const shown =
-    section.kind === "product"
-      ? section.products.length
-      : section.producers.length;
+    section.kind === "product" ? section.products.length : section.shops.length;
   return (
     <section
       aria-labelledby={headingId}
@@ -50,10 +49,10 @@ export function HomeSection({
                 preload={index < preloadCount}
               />
             ))
-          : section.producers.map((producer, index) => (
-              <ProducerCard
-                key={producer.producerId}
-                producer={producer}
+          : section.shops.map((shop, index) => (
+              <ShopCard
+                key={shop.producerId}
+                shop={shop}
                 preload={index < preloadCount}
               />
             ))}

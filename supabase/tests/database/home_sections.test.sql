@@ -4,7 +4,7 @@
 -- 管理者が決めた順に返すこと、出すものがないセクションを返さないこと、表の決まり(種類と合うものだけ、同じものは1回だけ)を確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(147);
+select plan(148);
 
 select ok(
   not has_table_privilege('anon', t, 'select, insert, update, delete')
@@ -477,6 +477,15 @@ select is(pg_temp.public_products('商品', 0), 'A1/5', '上限が0のときは�
 select is(pg_temp.public_products('商品', 100), 'A1,B2,C3,F4,G5/5', '上限が24を超えるときは、24件にする');
 select is(pg_temp.public_producers('店', 24), '61,22,13/3', '森びとを、管理者が決めた順に返す');
 select is(pg_temp.public_producers('店', 2), '61,22/3', '森びとも、上限までを返す');
+select is(
+  (select string_agg(
+     right(producer_id::text, 1) || ':' || (cover_photo_path = pg_temp.photo(right(producer_id::text, 1)::integer, 1)),
+     ',' order by item_position)
+   from public.admin_list_home_section_producers_public(
+     (select section_id from public.admin_list_home_sections_public() where heading = '店'), 24)),
+  '6:true,2:true,1:true',
+  '森びとの画像は、プロフィール画像ではなく、カバー画像を返す'
+);
 select is(pg_temp.public_products('店', 24), '/0', '森びとのセクションは、商品を返さない');
 select is(pg_temp.public_producers('商品', 24), '/0', '商品のセクションは、森びとを返さない');
 select is(
@@ -554,10 +563,10 @@ select is(
   '管理者には、一覧に出ていない商品も、出ていないことを示して返す'
 );
 select is(
-  (select string_agg(name || ':' || listed || ':' || (photo_path = pg_temp.photo(right(target_id::text, 1)::integer, 2)), ',')
+  (select string_agg(name || ':' || listed || ':' || (photo_path = pg_temp.photo(right(target_id::text, 1)::integer, 1)), ',')
    from public.admin_list_home_section_items((select id from pg_temp.all_sections where heading = '店'))),
   '店6:true:true,店2:true:true,店1:true:true',
-  '森びとは、表示名とプロフィール画像を返す'
+  '森びとは、表示名とカバー画像を返す'
 );
 reset role;
 

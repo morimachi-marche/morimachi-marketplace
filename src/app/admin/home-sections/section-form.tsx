@@ -88,7 +88,7 @@ export function SectionForm({
               value: "producer",
               label: HOME_SECTION_KIND_LABELS.producer,
               description:
-                "森びとのカードを並べます。押すと、森びとのページが開きます。",
+                "森びとのカバー画像(売っているものやサービスの画像)のカードを並べます。押すと、森びとのページが開きます。",
             },
             {
               value: "product",

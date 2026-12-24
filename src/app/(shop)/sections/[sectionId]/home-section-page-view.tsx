@@ -1,12 +1,12 @@
 import { Breadcrumb } from "@/components/breadcrumb";
 
-import { ProducerGrid } from "../../producers/producer-card";
 import { ProductGrid } from "../../products/product-card";
 import type { HomeSectionData } from "../home-section-data";
+import { ShopGrid } from "../shop-card";
 
 // セクションのすべてを並べるページの中身(トップページのセクションの「もっと見る」の先)。
 // ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
-// カードの並びは、商品の一覧、森びとの一覧と同じにする。1つのセクションは24件までのため、ページは分けない。
+// カードは、トップページのセクションと同じもので、並びは、商品の一覧と同じにする。1つのセクションは24件までのため、ページは分けない。
 export function HomeSectionPageView({ section }: { section: HomeSectionData }) {
   return (
     <main className="flex-1 pb-12">
@@ -25,7 +25,7 @@ export function HomeSectionPageView({ section }: { section: HomeSectionData }) {
         {section.kind === "product" ? (
           <ProductGrid products={section.products} preloadCount={2} />
         ) : (
-          <ProducerGrid producers={section.producers} preloadCount={1} />
+          <ShopGrid shops={section.shops} preloadCount={2} />
         )}
       </div>
     </main>

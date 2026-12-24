@@ -12,7 +12,6 @@ import {
   createTestAnonClient,
   createTestSupabase,
 } from "../../../tests/support/supabase";
-import { toPublicProducerSummary } from "../producer/public-list";
 import { toPublicProductSummary } from "../product/public-products";
 import {
   addHomeSectionItem,
@@ -91,7 +90,6 @@ function readDeps(results: Record<string, Result>) {
     createUserClient,
     createPublicClient: () => ({ rpc }),
     toProductSummary: toPublicProductSummary,
-    toProducerSummary: toPublicProducerSummary,
   } as unknown as HomeSectionDeps;
   return { deps, rpc, createUserClient };
 }
@@ -592,6 +590,7 @@ const producerRow = {
   display_name: "見本珈琲",
   offerings: "自家焙煎のコーヒー豆",
   introduction_head: "森町で焙煎しています。",
+  cover_photo_path: `${PRODUCER_ID}/c.jpg`,
   profile_photo_path: `${PRODUCER_ID}/f.jpg`,
   section_total: 1,
 };
@@ -662,6 +661,7 @@ describe("listPublicHomeSections", () => {
             displayName: "見本珈琲",
             offerings: "自家焙煎のコーヒー豆",
             introductionHead: "森町で焙煎しています。",
+            coverPhotoPath: `${PRODUCER_ID}/c.jpg`,
             profilePhotoPath: `${PRODUCER_ID}/f.jpg`,
           },
         ],
@@ -761,7 +761,6 @@ describe("ローカルの Supabase での、トップページのセクション
         HomeSectionDeps["createPublicClient"]
       >,
     toProductSummary: toPublicProductSummary,
-    toProducerSummary: toPublicProducerSummary,
   };
 
   it("ログインしていない人は、セクションの、一覧に出ている商品と森びとだけを、管理者が決めた順に読む(FR-031、FR-294)", async () => {
@@ -835,6 +834,17 @@ describe("ローカルの Supabase での、トップページのセクション
       producerSection?.kind === "producer" &&
         producerSection.producers.map((producer) => producer.producerId),
     ).toEqual([shop.producerId]);
+    // 森びとの画像は、プロフィール画像ではなく、カバー画像である。
+    const { data: page } = await db
+      .from("producer_pages")
+      .select("cover_photo_path, profile_photo_path")
+      .eq("producer_id", shop.producerId)
+      .single();
+    expect(
+      producerSection?.kind === "producer" &&
+        producerSection.producers[0].coverPhotoPath,
+    ).toBe(page?.cover_photo_path);
+    expect(page?.cover_photo_path).not.toBe(page?.profile_photo_path);
 
     expect(await getPublicHomeSection(deps, empty)).toBe(null);
   });
