@@ -39,29 +39,74 @@ export async function listPublicProducers(
   deps: PublicProducerListDeps,
   query: { limit: number; offset?: number },
 ): Promise<PublicProducersPage> {
-  const offset = query.offset ?? 0;
+  const offset = checkRange(query.limit, query.offset);
+  const db = deps.createPublicClient();
+  return readProducersPage(
+    (limit, from) =>
+      db.rpc("producer_list_public", { p_limit: limit, p_offset: from }),
+    query.limit,
+    offset,
+  );
+}
+
+// 森びとを、検索の言葉で探す(SCR-064。FR-297)。探す対象は、森びとの一覧に出ている森びとで、言葉のすべてが、表示名、売っているもの、
+// 紹介文、紹介の記事の見出しと本文の、どれかに含まれる森びとを返す。並ぶ順は、森びとの一覧と同じ、日替わりの順である。
+// keyword は、src/lib/search-keyword.ts の readSearchKeyword で整えたものを渡す。
+// データベースの関数が受け付けない言葉(空、50文字を超える、6つ以上の言葉)には、森びとがいないと返る。
+export async function searchPublicProducers(
+  deps: PublicProducerListDeps,
+  query: { keyword: string; limit: number; offset?: number },
+): Promise<PublicProducersPage> {
+  const offset = checkRange(query.limit, query.offset);
+  const db = deps.createPublicClient();
+  return readProducersPage(
+    (limit, from) =>
+      db.rpc("producer_search_public", {
+        p_keyword: query.keyword,
+        p_limit: limit,
+        p_offset: from,
+      }),
+    query.limit,
+    offset,
+  );
+}
+
+// 読む件数と読み飛ばす件数を確かめ、読み飛ばす件数を返す。
+function checkRange(limit: number, offset = 0): number {
   if (
-    !Number.isSafeInteger(query.limit) ||
-    query.limit < 1 ||
-    query.limit > PUBLIC_PRODUCERS_LIMIT_MAX
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > PUBLIC_PRODUCERS_LIMIT_MAX
   ) {
-    throw new Error(`読む件数が正しくありません: ${query.limit}`);
+    throw new Error(`読む件数が正しくありません: ${limit}`);
   }
   if (!Number.isSafeInteger(offset) || offset < 0) {
     throw new Error(`読み飛ばす件数が正しくありません: ${offset}`);
   }
-  const db = deps.createPublicClient();
-  const read = (limit: number, from: number) =>
-    db.rpc("producer_list_public", { p_limit: limit, p_offset: from });
-  const { data, error } = await read(query.limit, offset);
-  if (error) {
-    throw error;
+  return offset;
+}
+
+type PublicProducerRow =
+  Database["public"]["Functions"]["producer_list_public"]["Returns"][number];
+
+// 一覧の関数と検索の関数の結果(同じ形の行)を、カードの項目と全体の人数にする。
+async function readProducersPage(
+  read: (
+    limit: number,
+    from: number,
+  ) => PromiseLike<{ data: PublicProducerRow[] | null; error: unknown }>,
+  limit: number,
+  offset: number,
+): Promise<PublicProducersPage> {
+  const { data, error } = await read(limit, offset);
+  if (error || data === null) {
+    throw error ?? new Error("森びとを読めませんでした");
   }
   if (data.length === 0 && offset > 0) {
     // 読み飛ばす件数が全体に届くと、行がなく、全体の人数も返らない。最初の1件を読み直して、全体の人数を得る(画面が、最後のページを開き直す)。
     const first = await read(1, 0);
-    if (first.error) {
-      throw first.error;
+    if (first.error || first.data === null) {
+      throw first.error ?? new Error("森びとを読めませんでした");
     }
     return { producers: [], total: first.data[0]?.total_count ?? 0 };
   }

@@ -239,6 +239,13 @@ export function listPublicProducts(
   return publicProducts.listPublicProducts({ createPublicClient }, query);
 }
 
+// 商品を、検索の言葉で探す(SCR-064。FR-297)。ログインしていない人の立場で読む。探す対象は、商品の一覧に出ている商品だけである。
+export function searchPublicProducts(
+  query: publicProducts.PublicProductSearchQuery,
+): Promise<publicProducts.PublicProductsPage> {
+  return publicProducts.searchPublicProducts({ createPublicClient }, query);
+}
+
 // 購入者に見せる商品を1つ読む(SCR-009)。下書き、保管中、役割が外れた森びとの商品には、null を返す。
 export function getPublicProduct(
   productId: string,

@@ -5,7 +5,6 @@ import { producerListPath } from "./paths";
 import { type ProducerCardData, ProducerGrid } from "./producer-card";
 
 // 森びとの一覧(SCR-063)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
-// 検索の欄は、検索を作る作業で足す。
 export function ProducerListView({
   producers,
   total,

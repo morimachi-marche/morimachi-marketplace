@@ -486,6 +486,15 @@ export function listPublicProducers(query: {
   return publicList.listPublicProducers({ createPublicClient }, query);
 }
 
+// 森びとを、検索の言葉で探す(SCR-064。FR-297)。ログインしていない人の立場で読む。探す対象は、森びとの一覧に出ている森びとだけである。
+export function searchPublicProducers(query: {
+  keyword: string;
+  limit: number;
+  offset?: number;
+}): Promise<publicList.PublicProducersPage> {
+  return publicList.searchPublicProducers({ createPublicClient }, query);
+}
+
 // 特定商取引法に基づく表記を保存する(SCR-039。FR-012)。入口は、validateLegalNotice で確かめてから呼ぶ。
 export function saveProducerLegalNotice(
   accessToken: string,
