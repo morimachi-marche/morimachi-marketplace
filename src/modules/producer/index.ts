@@ -26,6 +26,7 @@ import * as pageArticles from "./page-articles";
 import * as pageHide from "./page-hide";
 import * as pagePhotos from "./page-photos";
 import * as profile from "./profile";
+import * as publicList from "./public-list";
 import * as recipients from "./notification-recipients";
 import * as screen from "./screen";
 import * as stripeAccount from "./stripe-account";
@@ -124,6 +125,8 @@ export type {
 } from "./page-hide";
 export { PAGE_HIDE_REASON_MAX_LENGTH } from "./page-hide";
 export type { PageLinkField } from "./page-links";
+export type { PublicProducersPage, PublicProducerSummary } from "./public-list";
+export { PUBLIC_PRODUCERS_PAGE_SIZE } from "./public-list";
 export type {
   ProducerInvitationRecipient,
   ProducerPageHideNoticeRecipient,
@@ -473,6 +476,14 @@ export function listPublicProducerSellers(
   producerIds: readonly string[],
 ): Promise<Map<string, profile.PublicProducerSeller>> {
   return profile.listPublicProducerSellers({ createPublicClient }, producerIds);
+}
+
+// ページを公開している森びとを、日替わりの順に、ログインしていない人の立場で読む(森びとの一覧 SCR-063。FR-296)。
+export function listPublicProducers(query: {
+  limit: number;
+  offset?: number;
+}): Promise<publicList.PublicProducersPage> {
+  return publicList.listPublicProducers({ createPublicClient }, query);
 }
 
 // 特定商取引法に基づく表記を保存する(SCR-039。FR-012)。入口は、validateLegalNotice で確かめてから呼ぶ。

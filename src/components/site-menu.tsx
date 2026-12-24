@@ -7,7 +7,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 // ページの上の枠の右側(Issue #433)。ログインしていない人には「ログイン / 新規登録」を出し、その右にメニューのボタンを置く。
 // メニューは、押すと画面の右から板が出る。上から、自分に関わる項目(森びとの画面、注文履歴)、さがす項目、ログアウトの順に並べる。
 // ログインしていない人のメニューは、さがす項目だけにする。置くのは、ページのある項目だけにする。
-// 「カテゴリからさがす」「サービスをさがす」「森びとをさがす」「特集」は、その中身を作る作業で、SEARCH_LINKS に足す
+// 「カテゴリからさがす」「サービスをさがす」「特集」は、その中身を作る作業で、SEARCH_LINKS に足す
 // (順は、カテゴリからさがす、商品をさがす、サービスをさがす、森びとをさがす、特集)。
 //
 // ログインしているかは、ページを作るときには確かめない(どのページも、求めのたびに作り直さないため。NFR-017)。
@@ -25,7 +25,10 @@ type Account = AccountMenuState | null;
 
 const GUEST: AccountMenuState = { signedIn: false, producer: false };
 
-const SEARCH_LINKS = [{ href: "/products", label: "商品をさがす" }] as const;
+const SEARCH_LINKS = [
+  { href: "/products", label: "商品をさがす" },
+  { href: "/producers", label: "森びとをさがす" },
+] as const;
 
 const ITEM_CLASS =
   "flex min-h-12 w-full items-center border-b border-border px-4 text-left text-body text-text no-underline hover:bg-brand-surface";

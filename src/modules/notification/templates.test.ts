@@ -157,12 +157,20 @@ describe("producerPageUnhiddenMail", () => {
     const mail = producerPageUnhiddenMail(
       "p@example.com",
       "修正を確認しました。",
-      ["displayName", "offerings", "coverPhotoPath", "introduction"],
+      [
+        "displayName",
+        "offerings",
+        "coverPhotoPath",
+        "profilePhotoPath",
+        "introduction",
+      ],
       profileUrl,
     );
 
     expect(mail.text).toContain("まだ準備中です");
-    expect(mail.text).toContain("表示名、売っているもの、カバー画像、紹介文");
+    expect(mail.text).toContain(
+      "表示名、売っているもの、カバー画像、プロフィール画像、紹介文",
+    );
     expect(mail.text).not.toContain("公開に戻りました");
   });
 });

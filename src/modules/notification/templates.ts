@@ -242,12 +242,17 @@ export function producerStripeRequirementsMail(
 
 // 生産者のページの公開の条件(FR-294)の項目。名前は、生産者の情報の画面(SCR-039)の欄の名前と同じにする。
 export type PageMissingField =
-  "displayName" | "offerings" | "coverPhotoPath" | "introduction";
+  | "displayName"
+  | "offerings"
+  | "coverPhotoPath"
+  | "profilePhotoPath"
+  | "introduction";
 
 const pageMissingFieldLabels: Record<PageMissingField, string> = {
   displayName: "表示名",
   offerings: "売っているもの",
   coverPhotoPath: "カバー画像",
+  profilePhotoPath: "プロフィール画像",
   introduction: "紹介文",
 };
 

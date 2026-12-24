@@ -248,6 +248,7 @@ const MISSING_FIELDS: Record<string, PagePublishField> = {
   display_name: "displayName",
   offerings: "offerings",
   cover_photo: "coverPhotoPath",
+  profile_photo: "profilePhotoPath",
   introduction: "introduction",
 };
 

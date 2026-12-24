@@ -106,6 +106,7 @@ export const PAGE_PUBLISH_FIELDS = [
   "displayName",
   "offerings",
   "coverPhotoPath",
+  "profilePhotoPath",
   "introduction",
 ] as const;
 export type PagePublishField = (typeof PAGE_PUBLISH_FIELDS)[number];
@@ -118,7 +119,11 @@ export function producerPageState(
   displayName: string | null,
   page: Pick<
     ProducerPage,
-    "introduction" | "offerings" | "coverPhotoPath" | "hiddenAt"
+    | "introduction"
+    | "offerings"
+    | "coverPhotoPath"
+    | "profilePhotoPath"
+    | "hiddenAt"
   >,
 ): ProducerPageState {
   if (page.hiddenAt !== null) {
@@ -131,7 +136,10 @@ export function producerPageState(
 
 export function missingForPublicPage(
   displayName: string | null,
-  page: Pick<ProducerPage, "introduction" | "offerings" | "coverPhotoPath">,
+  page: Pick<
+    ProducerPage,
+    "introduction" | "offerings" | "coverPhotoPath" | "profilePhotoPath"
+  >,
 ): PagePublishField[] {
   const values = { ...page, displayName };
   return PAGE_PUBLISH_FIELDS.filter((field) => values[field] === null);

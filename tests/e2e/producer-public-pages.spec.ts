@@ -162,6 +162,7 @@ for (const [name, missing] of [
   ["紹介文", { displayName: "準備中農園", introduction: null }],
   ["売っているもの", { displayName: "準備中農園", offerings: null }],
   ["カバー画像", { displayName: "準備中農園", hasCoverPhoto: false }],
+  ["プロフィール画像", { displayName: "準備中農園", hasProfilePhoto: false }],
 ] as const) {
   test(`${name}がない生産者のページは、準備中であることと、表記へのリンクだけを示す(FR-294)`, async ({
     page,
