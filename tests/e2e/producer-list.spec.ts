@@ -15,18 +15,29 @@ import { createTestSupabase } from "../support/supabase";
 
 test.use({ actionTimeout: 10_000 });
 
+// 森びとの一覧のページを開く。ページの中身(HTML)が届いたら先に進み、画像の読み込みは待たない。
+// テストの道具が入れるプロフィール画像は、ファイルのない場所で、読み込みに失敗する。1ページに24枚あり、すべてのページで
+// 読み込みの終わりを待つと、ほかのテストと同時に動いたときに、テストの制限時間(30秒)を超えることがある。
+// 一覧は、あとから届く部分(Suspense)の中にあり、最後のページを超えたときの開き直しも、その中で起きる。
+// 見出しが出るまで待ってから、URL とカードを読む。
+async function gotoListPage(page: Page, number: number): Promise<void> {
+  await page.goto(`/producers?page=${number}`, {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "すべての森びと" }),
+  ).toBeVisible();
+}
+
 // 森びとの一覧のすべてのページを開き、並んでいる森びとのカードの行き先を集める。
 async function listedProducerPaths(page: Page): Promise<string[]> {
   const paths: string[] = [];
   for (let number = 1; number <= 50; number += 1) {
-    await page.goto(`/producers?page=${number}`);
+    await gotoListPage(page, number);
     // 最後のページを超えると、最後のページを開き直す。
     if (number > 1 && !page.url().endsWith(`?page=${number}`)) {
       break;
     }
-    await expect(
-      page.getByRole("heading", { level: 1, name: "すべての森びと" }),
-    ).toBeVisible();
     paths.push(
       ...(await page
         .getByRole("main")
@@ -46,7 +57,7 @@ async function openPageListing(page: Page, producerId: string): Promise<void> {
     .locator(`li > a[href="/producers/${producerId}"]`);
   await expect(async () => {
     for (let number = 1; number <= 50; number += 1) {
-      await page.goto(`/producers?page=${number}`);
+      await gotoListPage(page, number);
       if (number > 1 && !page.url().endsWith(`?page=${number}`)) {
         break;
       }

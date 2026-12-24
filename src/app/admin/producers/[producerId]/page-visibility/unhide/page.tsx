@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { BackLink } from "@/components/text-link";
-import {
-  missingForPublicPage,
-  PAGE_HIDE_REASON_MAX_LENGTH,
-} from "@/modules/producer";
+import { PAGE_HIDE_REASON_MAX_LENGTH } from "@/modules/producer";
 
 import { PRODUCER_DETAIL_RESULTS, producerDetailPath } from "../../../state";
 import { ReasonForm } from "../reason-form";
@@ -22,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 // 森びとのページの非公開を解く前の、理由を入れるページ(SCR-048 の操作。FR-304)。
-// 解くと、公開の条件がそろっているページは、お客さんに見えるようになるため、何が起きるかを示し、理由を入れてから解く。
+// 解くと、森びとが公開していたページは、お客さんに見えるようになるため、何が起きるかを示し、理由を入れてから解く。
 // 開いただけでは、何も変えない。解くのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function PageUnhidePage({
@@ -50,7 +47,7 @@ async function Confirmation({
   if (!target) {
     return <TargetNotFound />;
   }
-  const { producer, page, displayName } = target;
+  const { producer, page } = target;
   if (!page.hiddenAt) {
     return (
       <TargetUnavailable producerId={producer.id}>
@@ -59,7 +56,8 @@ async function Confirmation({
     );
   }
   const removed = producer.removedAt !== null;
-  const ready = missingForPublicPage(displayName, page).length === 0;
+  // 解くと、ページは、非公開にする前の状態に戻る(FR-305)。森びとが公開していたページだけが、お客さんに見えるようになる。
+  const ready = page.publishedAt !== null;
 
   return (
     <>
@@ -78,7 +76,7 @@ async function Confirmation({
             <li>
               {ready
                 ? "この森びとのページが、お客さんに見えるようになります。非公開の間に森びとが変えた内容が、そのまま出ます。"
-                : "この森びとのページは、公開に必要な項目がそろっていないため、解いても「準備中」のままです。"}
+                : "この森びとのページは、森びとが公開していないため、解いても「準備中」のままです。森びとが「ページを公開する」を押すと、公開されます。"}
             </li>
             <li>この森びとに、下に入れた理由が、メールで届きます。</li>
           </>

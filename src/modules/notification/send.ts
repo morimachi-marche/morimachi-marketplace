@@ -52,11 +52,12 @@ export type RecipientReader = {
     deadline: string | null;
     payoutsEnabled: boolean;
   } | null>;
-  // 中身は、非公開の記録(ENT-037)に残した、理由と、解いたときに足りなかった公開の項目である(IF-105)。
+  // 中身は、非公開の記録(ENT-037)に残した、理由と、解いたときに生産者がページを公開していたか、足りなかった公開の項目である(IF-105)。
   getProducerPageHideNoticeRecipient(notificationId: string): Promise<{
     to: string;
     action: "hidden" | "unhidden";
     reason: string;
+    pagePublished: boolean;
     missingFields: PageMissingField[];
   } | null>;
 };
@@ -304,6 +305,7 @@ async function compose(
         : producerPageUnhiddenMail(
             recipient.to,
             recipient.reason,
+            recipient.pagePublished,
             recipient.missingFields,
             profileUrl,
           );

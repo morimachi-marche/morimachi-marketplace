@@ -90,7 +90,7 @@ set introduction = '紹介です。', offerings = '野菜',
     shop_address = '見本町1-2-3', business_hours = '9時から17時', closed_days = '水曜日',
     instagram_url = 'https://www.instagram.com/mihon/', line_url = 'https://lin.ee/abc',
     x_url = 'https://x.com/mihon', facebook_url = 'https://www.facebook.com/mihon',
-    website_url = 'https://example.com/'
+    website_url = 'https://example.com/', published_at = now()
 where true;
 insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body)
 select pg_temp.producer(p), n, pg_temp.photo(p, n + 2), '記事' || n, '本文'

@@ -169,14 +169,14 @@ isOneToOne: false
                   ]
                 },"producer_page_hide_records": {
                   Row: {
-                    "action": string,"changed_at": string,"changed_by_admin_id": string,"id": string,"missing_fields": (string)[] | null,"notification_id": string | null,"producer_id": string,"reason": string
+                    "action": string,"changed_at": string,"changed_by_admin_id": string,"id": string,"missing_fields": (string)[] | null,"notification_id": string | null,"page_published": boolean | null,"producer_id": string,"reason": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"producer_id": string,"reason": string
+                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"page_published"?: boolean | null,"producer_id": string,"reason": string
                   }
                   Update: {
-                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"producer_id"?: string,"reason"?: string
+                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"page_published"?: boolean | null,"producer_id"?: string,"reason"?: string
                   }
                   Relationships: [
                     {
@@ -201,14 +201,14 @@ isOneToOne: false
                   ]
                 },"producer_pages": {
                   Row: {
-                    "business_hours": string | null,"closed_days": string | null,"cover_photo_path": string | null,"facebook_url": string | null,"hidden_at": string | null,"instagram_url": string | null,"introduction": string | null,"line_url": string | null,"offerings": string | null,"producer_id": string,"profile_photo_path": string | null,"shop_address": string | null,"updated_at": string,"website_url": string | null,"x_url": string | null
+                    "business_hours": string | null,"closed_days": string | null,"cover_photo_path": string | null,"facebook_url": string | null,"hidden_at": string | null,"instagram_url": string | null,"introduction": string | null,"line_url": string | null,"offerings": string | null,"producer_id": string,"profile_photo_path": string | null,"published_at": string | null,"shop_address": string | null,"updated_at": string,"website_url": string | null,"x_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"hidden_at"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id": string,"profile_photo_path"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
+                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"hidden_at"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id": string,"profile_photo_path"?: string | null,"published_at"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
                   }
                   Update: {
-                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"hidden_at"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id"?: string,"profile_photo_path"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
+                    "business_hours"?: string | null,"closed_days"?: string | null,"cover_photo_path"?: string | null,"facebook_url"?: string | null,"hidden_at"?: string | null,"instagram_url"?: string | null,"introduction"?: string | null,"line_url"?: string | null,"offerings"?: string | null,"producer_id"?: string,"profile_photo_path"?: string | null,"published_at"?: string | null,"shop_address"?: string | null,"updated_at"?: string,"website_url"?: string | null,"x_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -814,6 +814,14 @@ isOneToOne: true
 "producer_move_page_article":
 { Args: { "p_article_id": string,"p_position": number }; Returns: string
                            },
+"producer_publish_page":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['CompositeTypes']["producer_page_publish_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "producer_page_publish_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "producer_record_stripe_account":
 { Args: { "p_account_id": string,"p_producer_id": string }; Returns: string
                            },
@@ -854,6 +862,9 @@ isOneToOne: true
                            },
 "producer_sync_stripe_account":
 { Args: { "p_deadline"?: string,"p_expected_version": number,"p_notification_id": string,"p_payments_enabled": boolean,"p_payouts_enabled"?: boolean,"p_producer_id": string,"p_requirements_due": boolean }; Returns: string
+                           },
+"producer_unpublish_page":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "producer_update_page_article":
 { Args: { "p_article_id": string,"p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
@@ -936,6 +947,8 @@ isOneToOne: true
                         "status": string | null,"email": string | null,"has_member": boolean | null
                       },"producer_page_hide_result": {
                         "status": string | null,"notification_ids": (string)[] | null
+                      },"producer_page_publish_result": {
+                        "status": string | null,"missing_fields": (string)[] | null
                       },"product_save_result": {
                         "status": string | null,"product_id": string | null,"version": number | null
                       }

@@ -80,13 +80,15 @@ update public.producer_pages pg
 set introduction = '紹介' || right(pg.producer_id::text, 1),
     offerings = '品' || right(pg.producer_id::text, 1),
     cover_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 1),
-    profile_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 2)
+    profile_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 2),
+    published_at = now()
 where pg.producer_id::text like '30000000-0000-0000-0000-00000000000_';
 -- P1 の紹介文は、改行と続いた空白があり、120文字より長い。
 update public.producer_pages
 set introduction = E'一行目\n\n  二行目' || repeat('あ', 200)
 where producer_id = '30000000-0000-0000-0000-000000000001';
-update public.producer_pages set profile_photo_path = null where producer_id = '30000000-0000-0000-0000-000000000003';
+-- P3 は、5つの項目がそろっているが、公開していない(準備中)。
+update public.producer_pages set published_at = null where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages set hidden_at = now() where producer_id = '30000000-0000-0000-0000-000000000004';
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000005';
 
@@ -208,28 +210,30 @@ select is(
 
 -- 条件がそろうと並び、外れると並ばない。
 reset role;
-update public.producer_pages set profile_photo_path = pg_temp.photo(3, 2) where producer_id = '30000000-0000-0000-0000-000000000003';
+update public.producer_pages set published_at = now() where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages set hidden_at = null where producer_id = '30000000-0000-0000-0000-000000000004';
 set local role anon;
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
-  '1,2,3,4,6', 'プロフィール画像を入れたページと、非公開を解いたページは、並ぶ'
+  '1,2,3,4,6', '公開したページと、非公開を解いたページは、並ぶ'
 );
 select is(
   (select array_agg(distinct total_count) from public.producer_list_public(100, 0)), array[5::bigint], '全体の人数も増える'
 );
 reset role;
-update public.producer_pages set profile_photo_path = null where producer_id = '30000000-0000-0000-0000-000000000006';
+update public.producer_pages set published_at = null where producer_id = '30000000-0000-0000-0000-000000000006';
+-- 公開中のページの表示名は、空にできない。関数の中の条件(2つ目の守り)を確かめるため、断るトリガーを止めて空にする。
+alter table public.producer_profiles disable trigger producer_profiles_reject_empty_display_name_while_public;
 update public.producer_profiles set display_name = null where producer_id = '30000000-0000-0000-0000-000000000002';
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000001';
 set local role anon;
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
-  '3,4', 'プロフィール画像を外したページ、表示名を空にしたページ、役割が外れた森びとは、並ばない'
+  '3,4', '準備中に戻したページ、表示名を空にしたページ、役割が外れた森びとは、並ばない'
 );
 select is_empty(
   $$select 1 from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000006'$$,
-  'プロフィール画像がないページの情報は、ログインしていない人には、表からも読めない(FR-294、AUTH-039)'
+  '準備中に戻したページの情報は、ログインしていない人には、表からも読めない(FR-294、AUTH-039)'
 );
 reset role;
 update public.producer_pages set hidden_at = now() where true;
@@ -257,7 +261,8 @@ update public.producer_profiles set display_name = '多い店' where producer_id
 update public.producer_pages pg
 set introduction = '紹介', offerings = '品',
     cover_photo_path = pg.producer_id::text || '/50000000-0000-0000-0000-000000000001.jpg',
-    profile_photo_path = pg.producer_id::text || '/50000000-0000-0000-0000-000000000002.jpg'
+    profile_photo_path = pg.producer_id::text || '/50000000-0000-0000-0000-000000000002.jpg',
+    published_at = now()
 where pg.producer_id::text like '31000000-%';
 set local role anon;
 select is(

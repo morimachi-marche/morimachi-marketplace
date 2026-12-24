@@ -174,6 +174,18 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   await expect(
     producerPage.getByRole("link", { name: "自分のページを見る" }),
   ).toHaveCount(0);
+  // 非公開の間は、公開の操作を出さず、解かれると公開に戻ることを示す(FR-304、FR-305)。
+  await expect(
+    producerPage.getByRole("button", { name: "ページを公開する" }),
+  ).toHaveCount(0);
+  await expect(
+    producerPage.getByRole("button", { name: "準備中にする" }),
+  ).toHaveCount(0);
+  await expect(
+    visibleMain(producerPage).getByText(
+      "非公開が解かれると、ページは公開に戻ります。",
+    ),
+  ).toBeVisible();
 
   // 非公開の間も、生産者は、ページの情報を更新できる(FR-303)。保存しても、公開には戻らない(FR-304)。
   await producerPage

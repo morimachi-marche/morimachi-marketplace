@@ -64,13 +64,16 @@ async function Preview({
     ? "この森びとは、役割が外れています。お客さんは、このページを開けません。"
     : page.hiddenAt
       ? "このページは、非公開です。お客さんには「準備中」と表示されています。"
-      : missingForPublicPage(displayName, page).length > 0
-        ? "このページは、公開に必要な項目がそろっていないため、準備中です。お客さんには「準備中」と表示されています。"
-        : "このページは、公開中です。お客さんに、このとおりに見えています。";
+      : page.publishedAt
+        ? "このページは、公開中です。お客さんに、このとおりに見えています。"
+        : missingForPublicPage(displayName, page).length > 0
+          ? "このページは、公開に必要な項目がそろっていないため、準備中です。お客さんには「準備中」と表示されています。"
+          : "このページは、森びとがまだ公開していないため、準備中です。お客さんには「準備中」と表示されています。";
 
   return (
     <>
-      <div className="mx-auto w-full max-w-content px-4 pt-6 pc:px-8">
+      {/* スマートフォンとタブレットの幅では、下のカバー画像が画面の幅いっぱいに出るため、帯との間をあける */}
+      <div className="mx-auto w-full max-w-content px-4 pt-6 pb-4 pc:px-8 pc:pb-0">
         <Notice
           kind="info"
           title="管理者が内容を確かめるための表示です"

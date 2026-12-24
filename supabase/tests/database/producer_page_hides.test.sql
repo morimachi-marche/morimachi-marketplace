@@ -16,9 +16,9 @@ select ok(
 from unnest(array['id', 'producer_id', 'action', 'reason', 'changed_at']) c;
 select ok(
   bool_and(not has_column_privilege('authenticated', 'public.producer_page_hide_records', c, 'select')),
-  '非公開の記録の、操作した管理者、足りない項目、通知の列は、authenticated から読めない'
+  '非公開の記録の、操作した管理者、足りない項目、公開していたか、通知の列は、authenticated から読めない'
 )
-from unnest(array['changed_by_admin_id', 'missing_fields', 'notification_id']) c;
+from unnest(array['changed_by_admin_id', 'missing_fields', 'page_published', 'notification_id']) c;
 select ok(
   has_table_privilege('service_role', 'public.producer_page_hide_records', 'select')
   and not has_table_privilege('service_role', 'public.producer_page_hide_records', 'insert, update, delete'),
@@ -135,7 +135,7 @@ insert into storage.objects (bucket_id, name, created_at) values
 update public.producer_profiles set display_name = '見本農園' where producer_id = '30000000-0000-0000-0000-000000000001';
 update public.producer_pages
 set introduction = '紹介です。', offerings = '野菜', cover_photo_path = pg_temp.photo(1, 1),
-  profile_photo_path = pg_temp.photo(1, 2)
+  profile_photo_path = pg_temp.photo(1, 2), published_at = now()
 where producer_id = '30000000-0000-0000-0000-000000000001';
 insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body) values
   ('30000000-0000-0000-0000-000000000001', 1, pg_temp.photo(1, 1), '見出し', '本文');
@@ -144,7 +144,8 @@ update public.producer_pages set offerings = '卵' where producer_id = '30000000
 update public.producer_profiles set display_name = 'あとで外れる店'
 where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages
-set introduction = '紹介', offerings = '米', cover_photo_path = pg_temp.photo(3, 1), profile_photo_path = pg_temp.photo(3, 2)
+set introduction = '紹介', offerings = '米', cover_photo_path = pg_temp.photo(3, 1), profile_photo_path = pg_temp.photo(3, 2),
+  published_at = now()
 where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_profiles set display_name = '外れた店' where producer_id = '30000000-0000-0000-0000-000000000004';
 update public.producer_pages
@@ -408,7 +409,7 @@ select row_eq(
 );
 select ok(
   private.producer_page_is_public('30000000-0000-0000-0000-000000000001'),
-  '公開の条件がそろっているページは、解くと公開に戻る(FR-305)'
+  '公開していたページは、解くと公開に戻る(FR-305)'
 );
 select row_eq(
   $$select action, reason, changed_by_admin_id, missing_fields, notification_id = (select notification_ids[1] from unhide1)
@@ -447,7 +448,7 @@ select is(
 );
 select ok(
   not private.producer_page_is_public('30000000-0000-0000-0000-000000000002'),
-  '公開の条件がそろっていないページは、解いても準備中のままである(FR-305)'
+  '準備中のページは、解いても準備中のままである(FR-305)'
 );
 select is((select cardinality(notification_ids) from unhide2), 1, '準備中のままでも、解いた通知は記録する(FR-306)');
 update public.producer_profiles set display_name = null where producer_id = '30000000-0000-0000-0000-000000000002';
@@ -495,8 +496,8 @@ select throws_ok(
   '23514', null, '解いた記録は、足りない項目(空の並びを含む)がないと作れない'
 );
 select throws_ok(
-  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields)
-    values ('30000000-0000-0000-0000-000000000001', 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', array['shop_address'])$$,
+  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, page_published)
+    values ('30000000-0000-0000-0000-000000000001', 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', array['shop_address'], false)$$,
   '23514', null, '足りない項目に、公開の条件でない項目は入れられない'
 );
 select throws_ok(
@@ -505,13 +506,13 @@ select throws_ok(
   '23514', null, '決めた2つのほかの操作は、記録できない'
 );
 select throws_ok(
-  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields)
-    values ('30000000-0000-0000-0000-000000000001', 'unhidden', '', '00000000-0000-0000-0000-0000000000a2', '{}')$$,
+  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, page_published)
+    values ('30000000-0000-0000-0000-000000000001', 'unhidden', '', '00000000-0000-0000-0000-0000000000a2', '{}', true)$$,
   '23514', null, '理由が空の記録は、作れない'
 );
 select throws_ok(
-  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, notification_id)
-    values ('30000000-0000-0000-0000-000000000001', 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', '{}',
+  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, page_published, notification_id)
+    values ('30000000-0000-0000-0000-000000000001', 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', '{}', true,
       (select notification_ids[1] from hide1))$$,
   '23505', null, '1つの通知を、2つの記録から指せない'
 );

@@ -227,11 +227,13 @@ function PublicProfileSection({
         ? "役割が外れたため、開けない"
         : page?.hiddenAt
           ? "非公開(管理者が非公開にした)"
-          : page &&
-              missingForPublicPage(profile?.displayName ?? null, page)
-                .length === 0
+          : page?.publishedAt
             ? "公開中"
-            : "準備中",
+            : page &&
+                missingForPublicPage(profile?.displayName ?? null, page)
+                  .length === 0
+              ? "準備中(森びとが、まだ公開していない)"
+              : "準備中(公開に必要な項目が、そろっていない)",
     ],
     [
       "発送元の都道府県",

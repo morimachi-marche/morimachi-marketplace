@@ -1,69 +1,134 @@
+import Link from "next/link";
+
+import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { StatusBadge } from "@/components/status-badge";
-import { ErrorFieldLinks } from "@/components/submit-result";
+import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
 import type { PagePublishField, ProducerPageState } from "@/modules/producer";
 
-import { missingFieldLinks } from "./state";
+import { PublishPageButton, UnpublishPage } from "./page-publish-controls";
+import { missingFieldLinks, PAGE_PREVIEW_PATH, PAGE_STATUS_ID } from "./state";
 
-// 森びとのページが公開中か、準備中か、非公開かを示す(FR-294、FR-301)。準備中のときは、足りない項目を並べ、押すとその欄に移る。
-// 自分のページへのリンクは、公開中のときだけ示す(準備中と非公開のページを開いても、準備中としか出ないため)。
+// 森びとのページが公開中か、準備中か、非公開かと、公開の操作を示す(FR-294、FR-301、FR-334、FR-335)。
+// 準備中: プレビューと「ページを公開する」。公開の5つの項目が足りないときは、足りない項目を並べ(押すとその欄に移る)、公開のボタンは押せない。
+// 公開中: 自分のページへのリンクと「準備中にする」。
+// 非公開: 管理者だけが解けるため、公開の操作は出さない。解かれると、非公開にする前の状態に戻る(FR-305)。
 // 非公開の理由は、この画面のいちばん上の帯(PageHiddenNotice)に示す。
 export function PageStatus({
   state,
+  published,
   missing,
   pagePath,
+  result,
 }: {
   state: ProducerPageState;
+  // 森びとがページを公開しているか(非公開の間も、公開した状態は残る)。
+  published: boolean;
   missing: PagePublishField[];
   pagePath: string;
+  // 公開の操作の結果の文。ないときは null。
+  result: string | null;
 }) {
+  // 操作の結果。この枠は画面の途中にあるため、結果が画面の外にあれば、見える所まで画面を動かす(SubmitResult)。
+  const resultNotice = (
+    <SubmitResult pending={false}>
+      {result ? <Notice kind="info">{result}</Notice> : null}
+    </SubmitResult>
+  );
+  const preview = (
+    <Link
+      href={PAGE_PREVIEW_PATH}
+      className={buttonClass({ variant: "outline", fullWidth: true })}
+    >
+      プレビューを見る
+    </Link>
+  );
   if (state === "hidden") {
     return (
-      <div className="flex flex-col gap-2 rounded-card bg-brand-surface p-4">
+      <div
+        id={PAGE_STATUS_ID}
+        className="flex scroll-mt-4 flex-col gap-3 rounded-card bg-brand-surface p-4"
+      >
         <p>
           <StatusBadge kind="stopped">非公開</StatusBadge>
         </p>
         <p>
           森町マルシェが非公開にしているため、お客さんには見えていません。理由は、この画面のいちばん上にあります。内容は、このまま編集できます。
         </p>
-        {missing.length > 0 ? (
+        {published ? (
+          <p>非公開が解かれると、ページは公開に戻ります。</p>
+        ) : (
           <>
             <p>
-              次の項目も、まだ入っていません。非公開が解かれても、入れて保存するまでは公開されません。
+              非公開が解かれたあと、「ページを公開する」を押すと公開されます。
             </p>
-            <ErrorFieldLinks fields={missingFieldLinks(missing)} />
+            {missing.length > 0 ? (
+              <>
+                <p>次の項目は、まだ入っていません。</p>
+                <ErrorFieldLinks fields={missingFieldLinks(missing)} />
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
+        <div>{preview}</div>
       </div>
     );
   }
-  const isPublic = state === "public";
+  if (state === "public") {
+    return (
+      <div
+        id={PAGE_STATUS_ID}
+        className="flex scroll-mt-4 flex-col gap-3 rounded-card bg-brand-surface p-4"
+      >
+        <p>
+          <StatusBadge kind="selling">公開中</StatusBadge>
+        </p>
+        {resultNotice}
+        <p>
+          お客さんに見えています。内容を編集して保存すると、すぐにお客さんの表示に反映されます。
+        </p>
+        <TextLink
+          href={pagePath}
+          className="inline-flex min-h-11 items-center self-start"
+        >
+          自分のページを見る
+        </TextLink>
+        <div>
+          <UnpublishPage />
+        </div>
+      </div>
+    );
+  }
+  const ready = missing.length === 0;
   return (
-    <div className="flex flex-col gap-2 rounded-card bg-brand-surface p-4">
+    <div
+      id={PAGE_STATUS_ID}
+      className="flex scroll-mt-4 flex-col gap-3 rounded-card bg-brand-surface p-4"
+    >
       <p>
-        <StatusBadge kind={isPublic ? "selling" : "preparing"}>
-          {isPublic ? "公開中" : "準備中"}
-        </StatusBadge>
+        <StatusBadge kind="preparing">準備中</StatusBadge>
       </p>
-      {isPublic ? (
-        <>
-          <p>お客さんに見えています。</p>
-          <TextLink
-            href={pagePath}
-            className="inline-flex min-h-11 items-center self-start"
-          >
-            自分のページを見る
-          </TextLink>
-        </>
+      {resultNotice}
+      {ready ? (
+        <p>
+          まだ公開されていません。「プレビューを見る」で、お客さんからの見え方を確かめてから、「ページを公開する」を押してください。
+        </p>
       ) : (
         <>
           <p>
-            まだ公開されていません。下の項目を入力して保存すると、公開されます。公開されるまで、森びとの一覧と検索には出ません。店の情報とこだわりの記事も、お客さんには見えません。
+            まだ公開されていません。下の項目を入力して保存すると、ページを公開できます。
           </p>
           <ErrorFieldLinks fields={missingFieldLinks(missing)} />
         </>
       )}
+      <p>
+        公開するまで、森びとの一覧と検索には出ません。店の情報とこだわりの記事も、お客さんには見えません。
+      </p>
+      <div className="grid grid-cols-1 gap-2 tablet:grid-cols-2">
+        {preview}
+        <PublishPageButton disabled={!ready} />
+      </div>
     </div>
   );
 }

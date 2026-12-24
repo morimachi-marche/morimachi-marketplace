@@ -6,9 +6,11 @@ import {
   missingForPublicPage,
   type PageInput,
   producerPageState,
+  publishPage,
   savePage,
   saveShop,
   type ShopInput,
+  unpublishPage,
   validatePage,
   validateShop,
 } from "./page";
@@ -219,36 +221,22 @@ function fakeClient(result: Result) {
 }
 
 describe("producerPageState", () => {
-  const ready = {
-    introduction: "紹介",
-    offerings: "野菜",
-    coverPhotoPath: "a/cover.jpg",
-    profilePhotoPath: "a/profile.jpg",
-    hiddenAt: null,
-  };
+  const publishedAt = "2026-12-24T03:00:00+00:00";
 
-  it("5つがそろい、非公開でなければ、公開している(FR-294)", () => {
-    expect(producerPageState("見本農園", ready)).toBe("public");
+  it("森びとが公開し、管理者が非公開にしていなければ、公開している", () => {
+    expect(producerPageState({ publishedAt, hiddenAt: null })).toBe("public");
   });
 
-  it("足りない項目があれば、準備中である(FR-294)", () => {
-    expect(producerPageState(null, ready)).toBe("preparing");
-    expect(producerPageState("見本農園", { ...ready, offerings: null })).toBe(
+  it("森びとが公開していなければ、準備中である", () => {
+    expect(producerPageState({ publishedAt: null, hiddenAt: null })).toBe(
       "preparing",
     );
-    expect(
-      producerPageState("見本農園", { ...ready, profilePhotoPath: null }),
-    ).toBe("preparing");
   });
 
-  it("管理者が非公開にしたページは、5つがそろっていても、そろっていなくても、非公開である(FR-301)", () => {
+  it("管理者が非公開にしたページは、森びとが公開していても、していなくても、非公開である", () => {
     const hiddenAt = "2026-12-23T03:00:00+00:00";
-    expect(producerPageState("見本農園", { ...ready, hiddenAt })).toBe(
-      "hidden",
-    );
-    expect(
-      producerPageState(null, { ...ready, introduction: null, hiddenAt }),
-    ).toBe("hidden");
+    expect(producerPageState({ publishedAt, hiddenAt })).toBe("hidden");
+    expect(producerPageState({ publishedAt: null, hiddenAt })).toBe("hidden");
   });
 });
 
@@ -267,6 +255,7 @@ describe("ページの情報の読み取り", () => {
     facebook_url: null,
     website_url: null,
     hidden_at: null,
+    published_at: "2026-12-24T03:00:00+00:00",
   };
   const page = {
     introduction: "紹介",
@@ -284,6 +273,7 @@ describe("ページの情報の読み取り", () => {
       website: null,
     },
     hiddenAt: null,
+    publishedAt: "2026-12-24T03:00:00+00:00",
   };
 
   it("管理者が非公開にした日時を、そのまま返す(FR-300)", async () => {
@@ -383,6 +373,7 @@ describe("ページの情報の保存", () => {
     "invalid",
     "cover_photo_missing",
     "profile_photo_missing",
+    "public_field_required",
     "not_producer",
   ])("データベースの関数の %s を、そのまま返す", async (status) => {
     const fake = fakeClient({ data: status, error: null });
@@ -407,5 +398,78 @@ describe("ページの情報の保存", () => {
         ...emptyShop,
       }),
     ).rejects.toBe(error);
+  });
+});
+
+describe("ページの公開と、準備中に戻す操作", () => {
+  it("その人のアクセストークンで、引数なしで公開の関数を呼ぶ(だれのページかは、データベースが決める)", async () => {
+    const fake = fakeClient({
+      data: { status: "published", missing_fields: [] },
+      error: null,
+    });
+    expect(await publishPage(fake.deps, ACCESS_TOKEN)).toEqual({
+      status: "published",
+    });
+    expect(fake.create).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(fake.rpc).toHaveBeenCalledWith("producer_publish_page");
+  });
+
+  it.each(["already_public", "hidden", "not_producer"] as const)(
+    "公開の関数の %s を、そのまま返す",
+    async (status) => {
+      const fake = fakeClient({
+        data: { status, missing_fields: [] },
+        error: null,
+      });
+      expect(await publishPage(fake.deps, ACCESS_TOKEN)).toEqual({ status });
+    },
+  );
+
+  it("項目が足りないときは、足りない項目を、画面の欄の名前に直して返す", async () => {
+    const fake = fakeClient({
+      data: {
+        status: "missing",
+        missing_fields: ["display_name", "cover_photo", "profile_photo"],
+      },
+      error: null,
+    });
+    expect(await publishPage(fake.deps, ACCESS_TOKEN)).toEqual({
+      status: "missing",
+      missing: ["displayName", "coverPhotoPath", "profilePhotoPath"],
+    });
+  });
+
+  it("その人のアクセストークンで、引数なしで準備中に戻す関数を呼ぶ", async () => {
+    const fake = fakeClient({ data: "unpublished", error: null });
+    expect(await unpublishPage(fake.deps, ACCESS_TOKEN)).toBe("unpublished");
+    expect(fake.create).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(fake.rpc).toHaveBeenCalledWith("producer_unpublish_page");
+  });
+
+  it.each(["not_public", "hidden", "not_producer"] as const)(
+    "準備中に戻す関数の %s を、そのまま返す",
+    async (status) => {
+      const fake = fakeClient({ data: status, error: null });
+      expect(await unpublishPage(fake.deps, ACCESS_TOKEN)).toBe(status);
+    },
+  );
+
+  it("知らない結果と、呼び出しの誤りは、投げる", async () => {
+    await expect(
+      publishPage(
+        fakeClient({ data: { status: "unknown" }, error: null }).deps,
+        ACCESS_TOKEN,
+      ),
+    ).rejects.toThrow("ページの公開の結果が正しくありません");
+    await expect(
+      unpublishPage(
+        fakeClient({ data: "unknown", error: null }).deps,
+        ACCESS_TOKEN,
+      ),
+    ).rejects.toThrow("ページを準備中に戻した結果が正しくありません");
+    const error = new Error("db");
+    const failed = fakeClient({ data: null, error });
+    await expect(publishPage(failed.deps, ACCESS_TOKEN)).rejects.toBe(error);
+    await expect(unpublishPage(failed.deps, ACCESS_TOKEN)).rejects.toBe(error);
   });
 });

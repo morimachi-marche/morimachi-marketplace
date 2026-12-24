@@ -157,6 +157,30 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.text).toContain("カバー画像、紹介文");
   });
 
+  it("森びとが公開していたページの非公開を解いた通知には、公開に戻ったことを入れる(IF-111、FR-306)", async () => {
+    const producer = await createProducer(db);
+    const notificationId = await addProducerPageHideNotice(
+      db,
+      producer.producerId,
+      {
+        action: "unhidden",
+        reason: "修正を確認しました。",
+        missingFields: [],
+        pagePublished: true,
+      },
+    );
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, notificationId)).toBe("sent");
+
+    expect(delivered[0].mail.text).toContain("公開に戻りました");
+    expect(delivered[0].mail.text).not.toContain("まだ準備中です");
+  });
+
   it("会員に登録できない知らせは、管理者のメールアドレスに送る(IF-085)", async () => {
     const staff = await createStaff(db);
     const id = randomUUID();
