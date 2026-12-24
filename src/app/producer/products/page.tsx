@@ -94,9 +94,7 @@ async function ProductList({
       producerId={producer.producerId}
       displayName={profile?.displayName ?? null}
       pageState={
-        producerPage === null
-          ? "preparing"
-          : producerPageState(profile?.displayName ?? null, producerPage)
+        producerPage === null ? "preparing" : producerPageState(producerPage)
       }
       message={message}
       paymentsStopped={paymentsStopped}

@@ -5,7 +5,9 @@ import type { Database } from "@/lib/supabase/database.types";
 import { characterLength } from "@/lib/text-length";
 import type { SignedInAccount } from "@/modules/account";
 
-import type { PagePublishField } from "./page";
+// 記録の「足りない項目」(producer_page_hide_records.missing_fields)の値を、公開の項目に直す関数は、公開する関数の結果でも使うため、
+// ページの情報のファイルに置く。
+export { toMissingPublishFields } from "./page";
 
 // 管理者が、生産者のページを非公開にし、非公開を解く(SCR-048。FR-300〜FR-307。基本設計書の TRN-065、TRN-066、SYS-048)。
 // 作りの決定は、Issue #420 にある。
@@ -241,27 +243,6 @@ export async function getOwnPageHideReason(
     throw error;
   }
   return data?.reason ?? null;
-}
-
-// 記録の「足りない項目」(producer_page_hide_records.missing_fields)の値と、公開の条件の項目(PagePublishField)の対応。
-const MISSING_FIELDS: Record<string, PagePublishField> = {
-  display_name: "displayName",
-  offerings: "offerings",
-  cover_photo: "coverPhotoPath",
-  profile_photo: "profilePhotoPath",
-  introduction: "introduction",
-};
-
-export function toMissingPublishFields(
-  values: string[] | null,
-): PagePublishField[] {
-  return (values ?? []).map((value) => {
-    const field = MISSING_FIELDS[value];
-    if (!field) {
-      throw new Error(`足りない項目が分かりません: ${value}`);
-    }
-    return field;
-  });
 }
 
 const UUID_PATTERN =

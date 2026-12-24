@@ -108,13 +108,15 @@ export async function getProducerStripeNoticeRecipient(
 }
 
 // 生産者のページの非公開と、解いた通知(IF-111)の宛先と、伝える中身。中身は、非公開の記録(ENT-037)から読む。
-// 理由と、解いたときに足りなかった公開の項目は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。
+// 理由と、解いたときに生産者がページを公開していたか、足りなかった公開の項目は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。
 // 宛先は、生産者の会員のメールアドレスである。会員を読めないとき(退会した会員)は null を返し、メールを送らない。
 export type ProducerPageHideNoticeRecipient = {
   to: string;
   action: PageHideAction;
   reason: string;
-  // 解いたときに、公開の条件(FR-294)のうち足りなかった項目。空なら、ページは公開に戻っている。
+  // 解いたときに、生産者がページを公開していたか。公開していたページは、解くと公開に戻っている(FR-305)。非公開にした通知では false。
+  pagePublished: boolean;
+  // 解いたときに、公開の5つの項目(FR-294)のうち足りなかった項目。公開していたページでは、空である。
   missingFields: PagePublishField[];
 };
 
@@ -124,7 +126,9 @@ export async function getProducerPageHideNoticeRecipient(
 ): Promise<ProducerPageHideNoticeRecipient | null> {
   const { data: record, error } = await deps.db
     .from("producer_page_hide_records")
-    .select("action, reason, missing_fields, producers (member_id)")
+    .select(
+      "action, reason, missing_fields, page_published, producers (member_id)",
+    )
     .eq("notification_id", notificationId)
     .maybeSingle();
   if (error) {
@@ -144,6 +148,7 @@ export async function getProducerPageHideNoticeRecipient(
     to: recipient.to,
     action: record.action,
     reason: record.reason,
+    pagePublished: record.page_published ?? false,
     missingFields: toMissingPublishFields(record.missing_fields),
   };
 }

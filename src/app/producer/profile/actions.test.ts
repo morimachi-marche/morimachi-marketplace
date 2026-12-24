@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getLoggedInMember: vi.fn(),
+  publishProducerPage: vi.fn(),
+  unpublishProducerPage: vi.fn(),
   saveProducerLegalNotice: vi.fn(),
   saveProducerPage: vi.fn(),
   saveProducerShippingOrigin: vi.fn(),
@@ -33,6 +35,9 @@ vi.mock("@/modules/producer", async () => {
   return {
     validateLegalNotice: profile.validateLegalNotice,
     validatePage: page.validatePage,
+    PAGE_PUBLISH_FIELDS: page.PAGE_PUBLISH_FIELDS,
+    publishProducerPage: mocks.publishProducerPage,
+    unpublishProducerPage: mocks.unpublishProducerPage,
     validateShop: page.validateShop,
     validateShippingOrigin: profile.validateShippingOrigin,
     validateYamatoCreditContract: profile.validateYamatoCreditContract,
@@ -45,11 +50,13 @@ vi.mock("@/modules/producer", async () => {
 });
 
 import {
+  publishPageAction,
   saveLegalNoticeAction,
   savePageAction,
   saveShippingOriginAction,
   saveShopAction,
   saveYamatoCreditContractAction,
+  unpublishPageAction,
 } from "./actions";
 
 const member = { memberId: "member-1", accessToken: "access-1" };
@@ -176,6 +183,95 @@ describe("savePageAction", () => {
       });
     },
   );
+
+  it("公開中のページで、公開の項目を空にしたときは、空にした欄に、公開中は空にできないことを返す(FR-294)", async () => {
+    mocks.saveProducerPage.mockResolvedValue("public_field_required");
+    const emptied = { ...input, offerings: "" };
+    await expect(savePageAction(idle, form(emptied))).resolves.toEqual({
+      status: "invalid",
+      errors: {
+        offerings: "required_while_public",
+        introduction: "required_while_public",
+      },
+      input: emptied,
+    });
+  });
+});
+
+describe("publishPageAction", () => {
+  it("その人のアクセストークンで公開し、画面を開き直して、結果を示す(FR-334)", async () => {
+    mocks.publishProducerPage.mockResolvedValue({ status: "published" });
+    await expect(publishPageAction()).rejects.toThrow(
+      "redirect:/producer/profile?result=page_published",
+    );
+    expect(mocks.publishProducerPage).toHaveBeenCalledWith("access-1");
+  });
+
+  it("項目が足りないときは、公開できなかったことを示す", async () => {
+    mocks.publishProducerPage.mockResolvedValue({
+      status: "missing",
+      missing: ["introduction"],
+    });
+    await expect(publishPageAction()).rejects.toThrow(
+      "redirect:/producer/profile?result=page_publish_missing",
+    );
+  });
+
+  it.each(["already_public", "hidden"])(
+    "%s のときは、結果を付けずに、今の状態を示す",
+    async (status) => {
+      mocks.publishProducerPage.mockResolvedValue({ status });
+      await expect(publishPageAction()).rejects.toThrow(
+        /^redirect:\/producer\/profile$/,
+      );
+    },
+  );
+
+  it("生産者でないときと、ログインしていないときは、ページを開き直す", async () => {
+    mocks.publishProducerPage.mockResolvedValue({ status: "not_producer" });
+    await expect(publishPageAction()).rejects.toThrow(
+      /^redirect:\/producer\/profile$/,
+    );
+    mocks.getLoggedInMember.mockResolvedValue(null);
+    mocks.publishProducerPage.mockClear();
+    await expect(publishPageAction()).rejects.toThrow(
+      /^redirect:\/producer\/profile$/,
+    );
+    expect(mocks.publishProducerPage).not.toHaveBeenCalled();
+  });
+});
+
+describe("unpublishPageAction", () => {
+  it("その人のアクセストークンで準備中に戻し、画面を開き直して、結果を示す(FR-335)", async () => {
+    mocks.unpublishProducerPage.mockResolvedValue("unpublished");
+    await expect(unpublishPageAction()).rejects.toThrow(
+      "redirect:/producer/profile?result=page_unpublished",
+    );
+    expect(mocks.unpublishProducerPage).toHaveBeenCalledWith("access-1");
+  });
+
+  it.each(["not_public", "hidden"])(
+    "%s のときは、結果を付けずに、今の状態を示す",
+    async (status) => {
+      mocks.unpublishProducerPage.mockResolvedValue(status);
+      await expect(unpublishPageAction()).rejects.toThrow(
+        /^redirect:\/producer\/profile$/,
+      );
+    },
+  );
+
+  it("生産者でないときと、ログインしていないときは、ページを開き直す", async () => {
+    mocks.unpublishProducerPage.mockResolvedValue("not_producer");
+    await expect(unpublishPageAction()).rejects.toThrow(
+      /^redirect:\/producer\/profile$/,
+    );
+    mocks.getLoggedInMember.mockResolvedValue(null);
+    mocks.unpublishProducerPage.mockClear();
+    await expect(unpublishPageAction()).rejects.toThrow(
+      /^redirect:\/producer\/profile$/,
+    );
+    expect(mocks.unpublishProducerPage).not.toHaveBeenCalled();
+  });
 });
 
 describe("saveShopAction", () => {

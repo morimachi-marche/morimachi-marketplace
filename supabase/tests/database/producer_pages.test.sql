@@ -1,10 +1,10 @@
 -- 生産者のページの情報(Issue #365)を確かめる。
--- 公開の条件(表示名、紹介文、売っているもの、カバー画像)がそろったページだけを、だれでも読めること(FR-294)、準備中のページは
+-- 生産者が公開したページだけを、だれでも読めること(FR-294。公開と、準備中に戻す操作は producer_page_publish.test.sql で確かめる)、準備中のページは
 -- 本人と管理者だけが読めること、生産者は書き込みの関数で自分の行だけを書けること(AUTH-039、AUTH-040)、自分が送った画像だけを
 -- 登録できること(FR-289、FR-290)、SNS とウェブサイトのリンクが https:// で始まる正しい行き先だけであること(FR-293)、
 -- 使われていない画像の選び方(OPS-043)を確かめる。
 begin;
-select plan(110);
+select plan(112);
 
 select ok(
   has_table_privilege('anon', 'public.producer_pages', 'select')
@@ -128,10 +128,11 @@ select is(
   3,
   '生産者の役割が付くと、ページの情報の行が、項目が空のまま作られる'
 );
--- PR は、4つがそろったページを持ったまま、役割が外れた生産者とする。
+-- PR は、公開しているページを持ったまま、役割が外れた生産者とする。
 update public.producer_profiles set display_name = '外れた生産者' where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages
-set introduction = '紹介', offerings = '卵', cover_photo_path = pg_temp.photo(3, 1), business_hours = 'いつでも'
+set introduction = '紹介', offerings = '卵', cover_photo_path = pg_temp.photo(3, 1), profile_photo_path = pg_temp.photo(3, 2),
+    business_hours = 'いつでも', published_at = now()
 where producer_id = '30000000-0000-0000-0000-000000000003';
 -- 役割が外れると、ページの情報と記事は削除される(NFR-024。producer_page_role_removal.test.sql で確かめる)。ここでは、削除が働かなかったときにも、
 -- 役割が外れた生産者のページの情報を読ませない守り(行ごとの決まり)を確かめるため、削除のトリガーを止めて用意する。
@@ -261,10 +262,14 @@ select results_eq(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(public.producer_save_page_content('見本農園', '野菜', '紹介です。', pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'saved', 'プロフィール画像を入れ直して保存できる');
 set local role anon;
+select is_empty($$select producer_id from public.producer_pages$$, '5つがそろっても、公開するまでは、ログインしていない人には読めない(FR-334)');
+set local role authenticated;
+select is((public.producer_publish_page()).status, 'published', '5つがそろったページを公開できる');
+set local role anon;
 select results_eq(
   $$select producer_id from public.producer_pages order by producer_id$$,
   $$values ('30000000-0000-0000-0000-000000000001'::uuid)$$,
-  '5つがそろったページは、だれでも読める。役割が外れた生産者のページは、そろっていても読めない(FR-163)'
+  '公開したページは、だれでも読める。役割が外れた生産者のページは、公開していても読めない(FR-163)'
 );
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
@@ -274,56 +279,42 @@ select results_eq(
   'ほかの生産者は、公開しているページと、自分のページを読める'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.producer_save_page_content(null, '野菜', '紹介', pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'saved', '表示名は、空にして保存できる');
+-- 公開中のページは、公開の項目を空にして保存できない(FR-294)。
+select is(public.producer_save_page_content(null, '野菜', '紹介', pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'public_field_required', '公開中は、表示名を空にして保存できない');
+select is(public.producer_save_page_content('見本農園', null, '紹介', pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'public_field_required', '公開中は、売っているものを空にして保存できない');
+select is(public.producer_save_page_content('見本農園', '野菜', null, pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'public_field_required', '公開中は、紹介文を空にして保存できない');
+select is(public.producer_save_page_content('見本農園', '野菜', '紹介', null, pg_temp.photo(1, 2)), 'public_field_required', '公開中は、カバー画像を空にして保存できない');
+select is(public.producer_save_page_content('見本農園', '野菜', '紹介', pg_temp.photo(1, 3), null), 'public_field_required', '公開中は、プロフィール画像を空にして保存できない');
 set local role anon;
-select is_empty($$select producer_id from public.producer_pages$$, '表示名がないページは、ログインしていない人には読めない(FR-294)');
-set local role authenticated;
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
 select results_eq(
-  $$select producer_id from public.producer_pages order by producer_id$$,
-  $$values ('30000000-0000-0000-0000-000000000002'::uuid)$$,
-  '表示名がないページは、ほかの生産者にも読めない(FR-294)'
+  $$select pg.introduction from public.producer_pages pg order by producer_id$$,
+  $$values ('紹介です。'::text)$$,
+  '断られた保存のあとも、ページは公開のままで、内容は変わらない'
 );
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.producer_save_page_content('見本農園', null, '紹介', pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'saved', '売っているものは、空にして保存できる');
+-- 準備中に戻すと、公開の項目を空にして保存できる。そろえ直して保存しただけでは、公開されない。
+set local role authenticated;
+select is(public.producer_unpublish_page(), 'unpublished', '公開中のページを、準備中に戻せる');
+select is(public.producer_save_page_content(), 'saved', '準備中のページは、公開の項目を空にして保存できる');
 set local role anon;
-select is_empty($$select producer_id from public.producer_pages$$, '売っているものがないページは、ログインしていない人には読めない(FR-294)');
+select is_empty($$select producer_id from public.producer_pages$$, '準備中に戻したページは、ログインしていない人には読めない(FR-294)');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
 select results_eq(
   $$select producer_id from public.producer_pages order by producer_id$$,
   $$values ('30000000-0000-0000-0000-000000000002'::uuid)$$,
-  '売っているものがないページは、ほかの生産者にも読めない(FR-294)'
-);
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.producer_save_page_content('見本農園', '野菜', null, pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'saved', '紹介文は、空にして保存できる');
-set local role anon;
-select is_empty($$select producer_id from public.producer_pages$$, '紹介文がないページは、ログインしていない人には読めない(FR-294)');
-set local role authenticated;
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
-select results_eq(
-  $$select producer_id from public.producer_pages order by producer_id$$,
-  $$values ('30000000-0000-0000-0000-000000000002'::uuid)$$,
-  '紹介文がないページは、ほかの生産者にも読めない(FR-294)'
-);
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.producer_save_page_content('見本農園', '野菜', '紹介', null, pg_temp.photo(1, 2)), 'saved', 'カバー画像は、空にして保存できる');
-set local role anon;
-select is_empty($$select producer_id from public.producer_pages$$, 'カバー画像がないページは、ログインしていない人には読めない(FR-294)');
-set local role authenticated;
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
-select results_eq(
-  $$select producer_id from public.producer_pages order by producer_id$$,
-  $$values ('30000000-0000-0000-0000-000000000002'::uuid)$$,
-  'カバー画像がないページは、ほかの生産者にも読めない(FR-294)'
+  '準備中に戻したページは、ほかの生産者にも読めない(FR-294)'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(public.producer_save_page_content('見本農園', '野菜', '紹介です。', pg_temp.photo(1, 3), pg_temp.photo(1, 2)), 'saved', 'そろえ直して保存できる');
 set local role anon;
+select is_empty($$select producer_id from public.producer_pages$$, 'そろえ直して保存しただけでは、公開されない(FR-334)');
+set local role authenticated;
+select is((public.producer_publish_page()).status, 'published', 'もう一度、公開できる(FR-335)');
+set local role anon;
 select results_eq(
   $$select producer_id from public.producer_pages order by producer_id$$,
   $$values ('30000000-0000-0000-0000-000000000001'::uuid)$$,
-  'そろえ直すと、また、だれでも読める'
+  'もう一度公開すると、また、だれでも読める'
 );
 
 -- 店の情報と、SNS とウェブサイトのリンク(FR-292、FR-293)。
@@ -383,7 +374,7 @@ update public.producer_pages set profile_photo_path = pg_temp.photo(1, 23) where
 set local role service_role;
 select results_eq($$select path from public.producer_list_unused_photos(1000) path where path like '30000000-0000-0000-0000-00000000000%'$$, $$values (pg_temp.photo(1, 24))$$, 'どのページにも使われておらず、置いてから1日を過ぎた画像だけを返す');
 reset role;
-update public.producer_pages set profile_photo_path = null, cover_photo_path = pg_temp.photo(1, 23) where producer_id = '30000000-0000-0000-0000-000000000001';
+update public.producer_pages set profile_photo_path = pg_temp.photo(1, 2), cover_photo_path = pg_temp.photo(1, 23) where producer_id = '30000000-0000-0000-0000-000000000001';
 set local role service_role;
 select results_eq($$select path from public.producer_list_unused_photos(1000) path where path like '30000000-0000-0000-0000-00000000000%'$$, $$values (pg_temp.photo(1, 24))$$, 'カバー画像に使われている画像は返さない');
 

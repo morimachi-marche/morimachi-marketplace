@@ -18,7 +18,7 @@ import {
 
 // 生産者のページの情報(Issue #365)。ページに載せること(FR-014、FR-289、FR-290、FR-332)、店の情報(FR-292)、
 // SNS とウェブサイトのリンク(FR-293)。表示名だけは、公開の情報の表(producer_profiles)に置く。ほかは producer_pages に置く。
-// 公開の条件(FR-294)がそろったページの行だけを、だれでも読める。準備中のページの行は、データベースの行ごとの決まりで、
+// 生産者が公開したページ(FR-294、FR-334)の行だけを、だれでも読める。準備中のページの行は、データベースの行ごとの決まりで、
 // その生産者と管理者だけが読める。
 // 入力の確かめは、ここと、データベースの表の決まり(check)の両方で行う(SYS-017)。長さと形は、2つで同じにする。
 
@@ -43,6 +43,8 @@ export type ProducerPage = {
   links: Record<PageLinkField, string | null>;
   // 管理者が非公開にした日時(FR-300)。非公開にしていないときは null。だれでも読める行(公開しているページ)では、いつも null である。
   hiddenAt: string | null;
+  // 生産者がページを公開した日時(FR-334)。公開していないとき(準備中)は null。
+  publishedAt: string | null;
 };
 
 // 生産者のページの情報を、その人のログインの状態で読む。準備中のページは、その生産者と管理者だけが読める。
@@ -72,7 +74,7 @@ async function readProducerPage(
   const { data, error } = await db
     .from("producer_pages")
     .select(
-      "introduction, offerings, cover_photo_path, profile_photo_path, shop_address, business_hours, closed_days, instagram_url, line_url, x_url, facebook_url, website_url, hidden_at",
+      "introduction, offerings, cover_photo_path, profile_photo_path, shop_address, business_hours, closed_days, instagram_url, line_url, x_url, facebook_url, website_url, hidden_at, published_at",
     )
     .eq("producer_id", producerId)
     .maybeSingle();
@@ -96,12 +98,13 @@ async function readProducerPage(
         website: data.website_url,
       },
       hiddenAt: data.hidden_at,
+      publishedAt: data.published_at,
     }
   );
 }
 
-// 公開の条件(FR-294)のうち、足りない項目を、画面の欄の順に返す。空なら、ページは公開されている。
-// 決まりは、データベースの関数 private.producer_page_is_public と同じにする。
+// 公開の5つの項目(FR-294)。画面の欄の順に書く。そろっていると、生産者がページを公開できる(FR-334)。
+// 公開中は、どれも空にできない。決まりは、データベースの関数(producer_publish_page、producer_save_page_content)と同じにする。
 export const PAGE_PUBLISH_FIELDS = [
   "displayName",
   "offerings",
@@ -111,27 +114,17 @@ export const PAGE_PUBLISH_FIELDS = [
 ] as const;
 export type PagePublishField = (typeof PAGE_PUBLISH_FIELDS)[number];
 
-// 生産者のページの状態。hidden: 管理者が非公開にしている(FR-301)。public: 公開している。preparing: 公開の条件が足りない。
-// 非公開のページは、公開の条件がそろっていても、そろっていなくても、hidden である。
+// 生産者のページの状態。hidden: 管理者が非公開にしている(FR-301)。public: 生産者が公開している(FR-334)。
+// preparing: 生産者が公開していない(準備中)。非公開のページは、生産者が公開していても、していなくても、hidden である。
 export type ProducerPageState = "public" | "preparing" | "hidden";
 
 export function producerPageState(
-  displayName: string | null,
-  page: Pick<
-    ProducerPage,
-    | "introduction"
-    | "offerings"
-    | "coverPhotoPath"
-    | "profilePhotoPath"
-    | "hiddenAt"
-  >,
+  page: Pick<ProducerPage, "hiddenAt" | "publishedAt">,
 ): ProducerPageState {
   if (page.hiddenAt !== null) {
     return "hidden";
   }
-  return missingForPublicPage(displayName, page).length === 0
-    ? "public"
-    : "preparing";
+  return page.publishedAt !== null ? "public" : "preparing";
 }
 
 export function missingForPublicPage(
@@ -147,6 +140,7 @@ export function missingForPublicPage(
 
 export type PageInputError =
   | "too_long"
+  | "required_while_public"
   | "photo_missing"
   | "instagram_invalid"
   | "line_invalid"
@@ -167,7 +161,8 @@ export type PageField =
 export type PageInput = Record<PageField, string>;
 export type PageValue = Record<PageField, string | null>;
 
-// ページに載せることの入力を確かめる。どれも、入れなくてよい(空にすると、空で保存する。公開の条件の項目を空にすると、準備中になる)。
+// プロフィールの入力を確かめる。準備中のページでは、どれも、入れなくてよい(空にすると、空で保存する)。
+// 公開中のページで空にできないことは、データベースが確かめる(savePage の public_field_required)。
 // 画像の場所は、形を確かめない。自分が送った画像かは、データベースが確かめる。
 export function validatePage(
   input: PageInput,
@@ -261,12 +256,14 @@ function optionalText<Field extends string>(
 //   saved: 保存した。
 //   invalid: データベースの決まりに合わなかった(ほかの生産者の画像の場所を送られたときなど)。
 //   cover_photo_missing、profile_photo_missing: 新しく登録する画像が、ファイルの保存にない(送ってから時間がたって消えたなど)。
+//   public_field_required: 公開中のページで、公開の5つの項目のどれかを空にしようとした(FR-294)。
 //   not_producer: ログインを終えた、役割が外れていない生産者でない。
 const SAVE_PAGE_RESULTS = [
   "saved",
   "invalid",
   "cover_photo_missing",
   "profile_photo_missing",
+  "public_field_required",
   "not_producer",
 ] as const;
 export type SavePageResult = (typeof SAVE_PAGE_RESULTS)[number];
@@ -279,7 +276,7 @@ function toSaveResult(value: string): SavePageResult {
   return result;
 }
 
-// ページに載せることを保存する。空の項目は渡さず、データベースで空にする。
+// プロフィールを保存する。空の項目は渡さず、データベースで空にする。保存しても、ページは公開されない(FR-334)。
 export async function savePage(
   deps: ProducerProfileDeps,
   accessToken: string,
@@ -322,4 +319,91 @@ export async function saveShop(
     throw error;
   }
   return toSaveResult(data);
+}
+
+// 公開する関数と、非公開の記録の「足りない項目」の値と、公開の項目(PagePublishField)の対応。
+const MISSING_FIELDS: Record<string, PagePublishField> = {
+  display_name: "displayName",
+  offerings: "offerings",
+  cover_photo: "coverPhotoPath",
+  profile_photo: "profilePhotoPath",
+  introduction: "introduction",
+};
+
+export function toMissingPublishFields(
+  values: string[] | null,
+): PagePublishField[] {
+  return (values ?? []).map((value) => {
+    const field = MISSING_FIELDS[value];
+    if (!field) {
+      throw new Error(`足りない項目が分かりません: ${value}`);
+    }
+    return field;
+  });
+}
+
+// 生産者が、自分のページを公開する(SCR-039。FR-334)。だれのページかは、データベースが、ログインの状態から決める。
+//   published: 公開した。
+//   already_public: すでに公開している。
+//   hidden: 管理者が非公開にしている(非公開を解けるのは、管理者だけである。FR-304)。
+//   missing: 公開の項目が足りない。missing に、足りない項目が、画面の欄の順に入る。
+//   not_producer: ログインを終えた、役割が外れていない生産者でない。
+export type PublishPageResult =
+  | { status: "published" | "already_public" | "hidden" | "not_producer" }
+  | { status: "missing"; missing: PagePublishField[] };
+
+export async function publishPage(
+  deps: ProducerProfileDeps,
+  accessToken: string,
+): Promise<PublishPageResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("producer_publish_page");
+  if (error) {
+    throw error;
+  }
+  switch (data.status) {
+    case "published":
+    case "already_public":
+    case "hidden":
+    case "not_producer":
+      return { status: data.status };
+    case "missing":
+      return {
+        status: "missing",
+        missing: toMissingPublishFields(data.missing_fields),
+      };
+    default:
+      throw new Error(`ページの公開の結果が正しくありません: ${data.status}`);
+  }
+}
+
+// 生産者が、公開中の自分のページを、準備中に戻す(SCR-039。FR-335)。内容は消えず、もう一度公開できる。
+//   unpublished: 準備中に戻した。
+//   not_public: 公開していない。
+//   hidden: 管理者が非公開にしている。
+//   not_producer: ログインを終えた、役割が外れていない生産者でない。
+const UNPUBLISH_PAGE_RESULTS = [
+  "unpublished",
+  "not_public",
+  "hidden",
+  "not_producer",
+] as const;
+export type UnpublishPageResult = (typeof UNPUBLISH_PAGE_RESULTS)[number];
+
+export async function unpublishPage(
+  deps: ProducerProfileDeps,
+  accessToken: string,
+): Promise<UnpublishPageResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("producer_unpublish_page");
+  if (error) {
+    throw error;
+  }
+  const result = UNPUBLISH_PAGE_RESULTS.find((known) => known === data);
+  if (!result) {
+    throw new Error(`ページを準備中に戻した結果が正しくありません: ${data}`);
+  }
+  return result;
 }

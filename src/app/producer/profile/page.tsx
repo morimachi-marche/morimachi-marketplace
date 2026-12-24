@@ -61,7 +61,7 @@ const pageLimits: PageFormLimits = {
 };
 
 // 生産者の情報(SCR-039)。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292、FR-332)、紹介の記事の画面への入口(FR-291)、発送元の都道府県(FR-028)、
-// ヤマト運輸との掛売り契約の有無(FR-286)を登録し、更新する。表記の入力欄には、生産者が Stripe に登録した情報を、最初の値として入れる(FR-282)。ページの情報のほかは、だれでも読める公開の情報の表に置く。ページの情報は、公開の条件(FR-294)がそろうまで、本人と管理者だけが読める。掛売り契約の有無は、地域別の送料を求めるために使い、購入者が見るページ(生産者のページ(SCR-010)、表記のページ(SCR-011)、商品ページ)には示さない。
+// ヤマト運輸との掛売り契約の有無(FR-286)を登録し、更新する。表記の入力欄には、生産者が Stripe に登録した情報を、最初の値として入れる(FR-282)。ページの情報のほかは、だれでも読める公開の情報の表に置く。ページの情報は、生産者が公開する(FR-334)まで、本人と管理者だけが読める。公開、プレビュー(FR-336)、準備中に戻す操作(FR-335)も、この画面で行う。掛売り契約の有無は、地域別の送料を求めるために使い、購入者が見るページ(生産者のページ(SCR-010)、表記のページ(SCR-011)、商品ページ)には示さない。
 export default function ProducerProfilePage({
   searchParams,
 }: PageProps<"/producer/profile">) {
@@ -91,7 +91,7 @@ async function ProducerProfile({
     throw new Error("生産者の公開の情報の行がありません");
   }
   // 管理者が非公開にしているときだけ、理由を読む(FR-302)。
-  const pageState = producerPageState(profile.displayName, page);
+  const pageState = producerPageState(page);
   const hideReason =
     pageState === "hidden" ? await getOwnProducerPageHideReason(owner) : null;
   const { result } = await searchParams;
@@ -181,8 +181,14 @@ async function ProducerProfile({
         >
           <PageStatus
             state={pageState}
+            published={page.publishedAt !== null}
             missing={missingForPublicPage(profile.displayName, page)}
             pagePath={producerPagePath(producer.producerId)}
+            result={
+              savedMessage("page_published") ??
+              savedMessage("page_unpublished") ??
+              savedMessage("page_publish_missing")
+            }
           />
           <FormSection
             id="producer-page-content"

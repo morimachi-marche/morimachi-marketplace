@@ -183,6 +183,23 @@ for (const [name, missing] of [
   });
 }
 
+test("5つの項目がそろっていても、生産者が公開していないページは、準備中であることと、表記へのリンクだけを示す(FR-294、FR-334)", async ({
+  page,
+}) => {
+  const producer = await createProducer(createTestSupabase());
+  await setProducerPage(producer.producerId, {
+    displayName: "準備中農園",
+    shopAddress: "森町1-1",
+    published: false,
+  });
+  await page.goto(`/producers/${producer.producerId}`);
+  await expect(page.getByRole("main")).toHaveText(
+    "準備中の森びとこの森びとのページは、準備中です。特定商取引法に基づく表記",
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+  await expect(page).not.toHaveTitle(/準備中農園/);
+});
+
 test("公開していたページも、生産者の役割が外れると、見つからないと示す(FR-163、FR-294、NFR-024)", async ({
   page,
 }) => {

@@ -54,7 +54,7 @@ select is(private.search_text_contains('a\b', '\'), true, '「\」は、文字�
 select is(private.search_text_contains('ab', '\'), false, '「\」は、文になければ含まれない');
 select is(private.search_text_contains('りんご', 'り%ご'), false, '言葉の中の「%」も、文字として探す');
 
--- 用意: 管理者 A(a1)。森びと P1(公開。支払いの受け付けが有効)、P2(公開。支払いの受け付けが無効)、P3(準備中。プロフィール画像がない)、
+-- 用意: 管理者 A(a1)。森びと P1(公開。支払いの受け付けが有効)、P2(公開。支払いの受け付けが無効)、P3(準備中。5つの項目はそろっているが、公開していない)、
 -- P4(公開の条件はそろっているが、管理者が非公開にした)、P5(商品を公開したあとで、役割が外れた)、P6(公開)。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
@@ -110,7 +110,7 @@ create function pg_temp.photo(p_producer integer, p_number integer) returns text
 $$;
 grant execute on function pg_temp.photo(integer, integer) to anon, authenticated;
 
--- 森びとのページ。どの森びとも、表示名、売っているもの、紹介文、カバー画像、プロフィール画像を持つ(P3 だけ、プロフィール画像がない)。
+-- 森びとのページ。どの森びとも、表示名、売っているもの、紹介文、カバー画像、プロフィール画像を持ち、公開している(P3 だけ、公開していない)。
 update public.producer_profiles pp
 set display_name = '店' || right(pp.producer_id::text, 1)
 where pp.producer_id::text like '30000000-0000-0000-0000-00000000000_';
@@ -118,7 +118,8 @@ update public.producer_pages pg
 set introduction = '紹介' || right(pg.producer_id::text, 1),
     offerings = '品' || right(pg.producer_id::text, 1),
     cover_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 1),
-    profile_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 2)
+    profile_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 2),
+    published_at = now()
 where pg.producer_id::text like '30000000-0000-0000-0000-00000000000_';
 -- P1: 表示名に「ひだまり」、売っているものに「コーヒー豆」、紹介文に「焙煎」(改行のあと)。記事の見出しに「水出し」、本文に「深煎り」。
 update public.producer_profiles set display_name = '珈琲店ひだまり' where producer_id = '30000000-0000-0000-0000-000000000001';
@@ -139,7 +140,7 @@ insert into public.producer_page_articles (producer_id, sort_order, photo_path, 
   ('30000000-0000-0000-0000-000000000002', 1, pg_temp.photo(2, 3), '朝の仕込み', '森町のたまごを使います。'),
   ('30000000-0000-0000-0000-000000000003', 1, pg_temp.photo(3, 3), 'コーヒーの話', 'コーヒーの話です。'),
   ('30000000-0000-0000-0000-000000000004', 1, pg_temp.photo(4, 3), 'コーヒーの話', 'コーヒーの話です。');
-update public.producer_pages set profile_photo_path = null where producer_id = '30000000-0000-0000-0000-000000000003';
+update public.producer_pages set published_at = null where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages set hidden_at = now() where producer_id = '30000000-0000-0000-0000-000000000004';
 
 -- 商品を置く道具。名前で見分ける。公開した日時は、今から p_hours_ago 時間前にする。

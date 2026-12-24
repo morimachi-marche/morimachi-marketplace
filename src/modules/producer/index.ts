@@ -85,10 +85,12 @@ export type {
   PageValue,
   ProducerPage,
   ProducerPageState,
+  PublishPageResult,
   SavePageResult,
   ShopField,
   ShopInput,
   ShopValue,
+  UnpublishPageResult,
 } from "./page";
 export {
   BUSINESS_HOURS_MAX_LENGTH,
@@ -96,6 +98,7 @@ export {
   INTRODUCTION_MAX_LENGTH,
   missingForPublicPage,
   OFFERINGS_MAX_LENGTH,
+  PAGE_PUBLISH_FIELDS,
   producerPageState,
   SHOP_ADDRESS_MAX_LENGTH,
   validatePage,
@@ -518,7 +521,21 @@ export function getPublicProducerPage(
   return page.getPublicProducerPage({ createPublicClient }, producerId);
 }
 
-// ページに載せることを保存する(SCR-039。FR-014、FR-289、FR-290、FR-332)。入口は、validatePage で確かめてから呼ぶ。
+// 生産者が、自分のページを公開する(SCR-039。FR-334)。
+export function publishProducerPage(
+  accessToken: string,
+): Promise<page.PublishPageResult> {
+  return page.publishPage({ createUserClient }, accessToken);
+}
+
+// 生産者が、公開中の自分のページを、準備中に戻す(SCR-039。FR-335)。
+export function unpublishProducerPage(
+  accessToken: string,
+): Promise<page.UnpublishPageResult> {
+  return page.unpublishPage({ createUserClient }, accessToken);
+}
+
+// プロフィールを保存する(SCR-039。FR-014、FR-289、FR-290、FR-332)。入口は、validatePage で確かめてから呼ぶ。
 export function saveProducerPage(
   accessToken: string,
   value: page.PageValue,

@@ -281,23 +281,26 @@ export function producerPageHiddenMail(
   };
 }
 
-// 生産者のページの非公開を解いた通知(IF-111。FR-306)。公開の条件がそろっていないときは、まだ準備中であることと、
-// 足りない項目を入れる。公開に戻ったと受け取られないようにするためである。
+// 生産者のページの非公開を解いた通知(IF-111。FR-306)。ページは、非公開にする前の状態に戻る(FR-305)。
+// 生産者が公開していなかったページは、解いても準備中のままのため、まだ準備中であることと、公開の仕方(足りない項目があれば、
+// その項目)を入れる。公開に戻ったと受け取られないようにするためである。
 export function producerPageUnhiddenMail(
   to: string,
   reason: string,
+  pagePublished: boolean,
   missingFields: PageMissingField[],
   profileUrl: string,
 ): Mail {
-  const state =
-    missingFields.length === 0
-      ? ["あなたのページは、公開に戻りました。お客さんに見えています。"]
-      : [
-          "ただし、あなたのページは、まだ準備中です。お客さんには見えていません。",
-          `次の項目を入れて保存すると、公開されます: ${missingFields
-            .map((field) => pageMissingFieldLabels[field])
-            .join("、")}`,
-        ];
+  const state = pagePublished
+    ? ["あなたのページは、公開に戻りました。お客さんに見えています。"]
+    : [
+        "ただし、あなたのページは、まだ準備中です。お客さんには見えていません。",
+        missingFields.length === 0
+          ? "下のページで「ページを公開する」を押すと、公開されます。"
+          : `次の項目を入れて保存してから、下のページで「ページを公開する」を押すと、公開されます: ${missingFields
+              .map((field) => pageMissingFieldLabels[field])
+              .join("、")}`,
+      ];
   return {
     to,
     subject: `【${siteName}】あなたのページの非公開を解きました`,

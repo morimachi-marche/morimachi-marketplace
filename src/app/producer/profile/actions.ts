@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { getLoggedInMember } from "@/lib/current-member";
 import {
   type LegalNoticeInput,
+  PAGE_PUBLISH_FIELDS,
   type PageInput,
+  publishProducerPage,
   saveProducerLegalNotice,
   saveProducerPage,
   saveProducerShippingOrigin,
@@ -14,6 +16,7 @@ import {
   type SavePageResult,
   type ShippingOriginInput,
   type ShopInput,
+  unpublishProducerPage,
   validateLegalNotice,
   validatePage,
   validateShippingOrigin,
@@ -24,6 +27,7 @@ import {
 
 import {
   type LegalNoticeFormState,
+  type PageFormError,
   type PageFormState,
   PROFILE_PATH,
   type ProfileResult,
@@ -88,7 +92,56 @@ export async function savePageAction(
       result === "cover_photo_missing" ? "coverPhotoPath" : "profilePhotoPath";
     return { status: "invalid", errors: { [field]: "photo_missing" }, input };
   }
+  // 公開中のページで、公開の項目を空にしたとき(FR-294)。空にした欄に、理由を示す。
+  if (result === "public_field_required") {
+    const errors: PageFormError = {};
+    for (const field of PAGE_PUBLISH_FIELDS) {
+      if (validation.value[field] === null) {
+        errors[field] = "required_while_public";
+      }
+    }
+    return { status: "invalid", errors, input };
+  }
   return finish(result, "page_saved", input);
+}
+
+// 自分のページを公開する(FR-334)。だれのページかは、データベースが、ログインの状態から決める。
+// 終えたら、この画面を開き直し、ページの状態を示す場所に、結果を示す(結果が画面の外にあれば、見える所まで画面を動かす。SubmitResult)。
+// 項目が足りないとき(画面は、押せないようにしている)は、そのことを示す。
+// 管理者が非公開にしているとき(画面は、ボタンを出していない)と、すでに公開しているときは、今の状態を示すだけにする。
+export async function publishPageAction(): Promise<void> {
+  const accessToken = await accessTokenOrReopen();
+  const result = await publishProducerPage(accessToken);
+  switch (result.status) {
+    case "published":
+      redirect(pageStatusPath("page_published"));
+    case "missing":
+      redirect(pageStatusPath("page_publish_missing"));
+    case "already_public":
+    case "hidden":
+      redirect(PROFILE_PATH);
+    case "not_producer":
+      redirect(PROFILE_PATH);
+  }
+}
+
+// 公開中の自分のページを、準備中に戻す(FR-335)。終えたら、この画面を開き直し、ページの状態を示す場所に、結果を示す。
+export async function unpublishPageAction(): Promise<void> {
+  const accessToken = await accessTokenOrReopen();
+  const result = await unpublishProducerPage(accessToken);
+  switch (result) {
+    case "unpublished":
+      redirect(pageStatusPath("page_unpublished"));
+    case "not_public":
+    case "hidden":
+      redirect(PROFILE_PATH);
+    case "not_producer":
+      redirect(PROFILE_PATH);
+  }
+}
+
+function pageStatusPath(result: ProfileResult): string {
+  return `${PROFILE_PATH}?result=${result}`;
 }
 
 export async function saveShopAction(
@@ -179,6 +232,7 @@ function finish<Input>(
     case "invalid":
     case "cover_photo_missing":
     case "profile_photo_missing":
+    case "public_field_required":
       return { status: "invalid", errors: {}, input };
   }
 }

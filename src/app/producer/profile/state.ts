@@ -34,6 +34,7 @@ export type LegalNoticeFormState = ProfileFormState<
   LegalNoticeInput
 >;
 export type PageFormState = ProfileFormState<PageField, PageInput>;
+export type PageFormError = Partial<Record<PageField, ProfileFormError>>;
 export type ShopFormState = ProfileFormState<ShopField, ShopInput>;
 export type ShippingOriginFormState = ProfileFormState<
   ShippingOriginField,
@@ -50,6 +51,11 @@ export const initialProfileFormState = { status: "idle" } as const;
 export const PROFILE_RESULTS = {
   legal_notice_saved: "特定商取引法に基づく表記を保存しました。",
   page_saved: "プロフィールを保存しました。",
+  page_published: "ページを公開しました。",
+  page_unpublished:
+    "ページを準備中にしました。お客さんには「準備中」と表示されます。",
+  page_publish_missing:
+    "入っていない項目があるため、公開できませんでした。下の項目を入力して保存してください。",
   shop_saved: "店の情報と SNS を保存しました。",
   shipping_origin_saved: "発送元の都道府県を保存しました。",
   yamato_credit_contract_saved:
@@ -59,6 +65,10 @@ export const PROFILE_RESULTS = {
 export type ProfileResult = keyof typeof PROFILE_RESULTS;
 
 export const PROFILE_PATH = "/producer/profile";
+// 森びとが、自分のページを、お客さんと同じ表示で確かめるページ(FR-336)。
+export const PAGE_PREVIEW_PATH = "/producer/profile/preview";
+// 森びとのページの状態と、公開の操作を示す場所。プレビューから戻るときに、ここに移る。
+export const PAGE_STATUS_ID = "producer-page-status";
 
 // ページに載せることの欄の名前。画面の並びの順に書く(誤りの帯に、この順で並べる)。
 export const PAGE_LABELS: Record<PageField, string> = {
@@ -96,6 +106,8 @@ export function profileErrorMessage(error: ProfileFormError): string {
       return "都道府県を選んでください。";
     case "choice_required":
       return "どちらかを選んでください。";
+    case "required_while_public":
+      return "公開中のページでは、空にできません。空にするときは、先に「準備中にする」を押してください。";
     case "photo_missing":
       return "画像の保存の期限が過ぎました。もう一度、画像を選んでください。";
     case "instagram_invalid":

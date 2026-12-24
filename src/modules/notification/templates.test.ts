@@ -136,10 +136,11 @@ describe("producerPageHiddenMail", () => {
 describe("producerPageUnhiddenMail", () => {
   const profileUrl = "https://example.com/producer/profile";
 
-  it("公開の条件がそろっているときは、公開に戻ったことと、理由を書く(FR-306)", () => {
+  it("森びとが公開していたページは、公開に戻ったことと、理由を書く", () => {
     const mail = producerPageUnhiddenMail(
       "p@example.com",
       "修正を確認しました。",
+      true,
       [],
       profileUrl,
     );
@@ -153,10 +154,28 @@ describe("producerPageUnhiddenMail", () => {
     expect(mail.text).toContain(profileUrl);
   });
 
-  it("公開の条件がそろっていないときは、まだ準備中であることと、足りない項目を、画面の欄の名前で書く(FR-306)", () => {
+  it("森びとが公開していなかったページは、項目がそろっていても、まだ準備中であることと、公開の仕方を書く", () => {
     const mail = producerPageUnhiddenMail(
       "p@example.com",
       "修正を確認しました。",
+      false,
+      [],
+      profileUrl,
+    );
+
+    expect(mail.text).toContain("まだ準備中です");
+    expect(mail.text).toContain(
+      "下のページで「ページを公開する」を押すと、公開されます。",
+    );
+    expect(mail.text).not.toContain("公開に戻りました");
+    expect(mail.text).not.toContain("次の項目");
+  });
+
+  it("森びとが公開していなかったページで、足りない項目があるときは、その項目を、画面の欄の名前で書く", () => {
+    const mail = producerPageUnhiddenMail(
+      "p@example.com",
+      "修正を確認しました。",
+      false,
       [
         "displayName",
         "offerings",
@@ -169,7 +188,7 @@ describe("producerPageUnhiddenMail", () => {
 
     expect(mail.text).toContain("まだ準備中です");
     expect(mail.text).toContain(
-      "表示名、売っているもの、カバー画像、プロフィール画像、紹介文",
+      "次の項目を入れて保存してから、下のページで「ページを公開する」を押すと、公開されます: 表示名、売っているもの、カバー画像、プロフィール画像、紹介文",
     );
     expect(mail.text).not.toContain("公開に戻りました");
   });

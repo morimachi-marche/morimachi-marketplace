@@ -210,6 +210,8 @@ export async function setProducerPage(
     offerings?: string | null;
     hasCoverPhoto?: boolean;
     hasProfilePhoto?: boolean;
+    // 森びとがページを公開しているか。渡さないときは、公開の5つの項目がそろっていれば、公開している(FR-334)。
+    published?: boolean;
     shopAddress?: string;
     instagramUrl?: string;
   },
@@ -220,6 +222,13 @@ export async function setProducerPage(
     hasCoverPhoto = true,
     hasProfilePhoto = true,
   } = page;
+  const complete =
+    page.displayName !== null &&
+    introduction !== null &&
+    offerings !== null &&
+    hasCoverPhoto &&
+    hasProfilePhoto;
+  const published = page.published ?? complete;
   const sql = openTestDatabase();
   try {
     await sql`
@@ -234,7 +243,8 @@ export async function setProducerPage(
           cover_photo_path = ${hasCoverPhoto ? `${producerId}/${randomUUID()}.jpg` : null},
           profile_photo_path = ${hasProfilePhoto ? `${producerId}/${randomUUID()}.jpg` : null},
           shop_address = ${page.shopAddress ?? null},
-          instagram_url = ${page.instagramUrl ?? null}
+          instagram_url = ${page.instagramUrl ?? null},
+          published_at = ${published ? sql`now()` : null}
       where producer_id = ${producerId}
     `;
   } finally {
@@ -269,13 +279,18 @@ export async function addProducerPageArticles(
 // 生産者のページの非公開の記録(ENT-037)と、その通知(IF-111)を入れ、通知の id を返す。画面を通さずに、通知を送る処理を
 // 確かめるためである。非公開にする関数と解く関数は、ログインを終えた管理者のセッションが要るため、ここでは、関数が書くのと
 // 同じ行を、データベースに直接入れる。関数そのものは、pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめる。
-// 管理者は、新しく作る。足りない項目は、解いた記録のときだけ渡す。
+// 管理者は、新しく作る。足りない項目と、森びとがページを公開していたか(pagePublished。渡さないときは、していなかった)は、解いた記録のときだけ渡す。
 export async function addProducerPageHideNotice(
   db: Db,
   producerId: string,
   record:
     | { action: "hidden"; reason: string }
-    | { action: "unhidden"; reason: string; missingFields: string[] },
+    | {
+        action: "unhidden";
+        reason: string;
+        missingFields: string[];
+        pagePublished?: boolean;
+      },
 ): Promise<string> {
   const staff = await createStaff(db);
   const notificationId = randomUUID();
@@ -287,7 +302,7 @@ export async function addProducerPageHideNotice(
     `;
     await sql`
       insert into public.producer_page_hide_records (
-        producer_id, action, reason, changed_by_admin_id, missing_fields, notification_id
+        producer_id, action, reason, changed_by_admin_id, missing_fields, page_published, notification_id
       )
       values (
         ${producerId},
@@ -295,6 +310,7 @@ export async function addProducerPageHideNotice(
         ${record.reason},
         ${staff.adminId},
         ${record.action === "unhidden" ? record.missingFields : null}::text[],
+        ${record.action === "unhidden" ? (record.pagePublished ?? false) : null},
         ${notificationId}
       )
     `;
