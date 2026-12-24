@@ -89,7 +89,7 @@ export function PageForm({
         id={id("displayName")}
         name="displayName"
         label={PAGE_LABELS.displayName}
-        hint="店の名前や、活動の名前を入れます。"
+        hint="お客さんに見せる名前です。お店の名前や、あなたの名前を入れます。"
         autoComplete="off"
         maxLength={limits.displayNameMaxLength}
         optional
@@ -173,7 +173,7 @@ export function PageForm({
       <SubmitButton
         pending={pending}
         disabled={uploading.cover || uploading.profile}
-        label="ページに載せることを保存する"
+        label="プロフィールを保存する"
       />
     </form>
   );

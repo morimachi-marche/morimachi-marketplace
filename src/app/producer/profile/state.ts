@@ -49,7 +49,7 @@ export const initialProfileFormState = { status: "idle" } as const;
 // 保存したあとに示す結果(?result=)。
 export const PROFILE_RESULTS = {
   legal_notice_saved: "特定商取引法に基づく表記を保存しました。",
-  page_saved: "ページに載せることを保存しました。",
+  page_saved: "プロフィールを保存しました。",
   shop_saved: "店の情報と SNS を保存しました。",
   shipping_origin_saved: "発送元の都道府県を保存しました。",
   yamato_credit_contract_saved:

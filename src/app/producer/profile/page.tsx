@@ -177,7 +177,7 @@ async function ProducerProfile({
         <FormSection
           id="producer-page"
           title="森びとのページ"
-          description="お客さんが見る、あなたのページです。"
+          description="あなたのお店を、お客さんに紹介するページです。お店の宣伝になります。"
         >
           <PageStatus
             state={pageState}
@@ -186,7 +186,7 @@ async function ProducerProfile({
           />
           <FormSection
             id="producer-page-content"
-            title="ページに載せること"
+            title="プロフィール"
             headingLevel={3}
           >
             <PageForm

@@ -180,7 +180,7 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
     .getByLabel("売っているもの", { exact: true })
     .fill("直した野菜");
   await producerPage
-    .getByRole("button", { name: "ページに載せることを保存する" })
+    .getByRole("button", { name: "プロフィールを保存する" })
     .click();
   await expect(
     producerPage.getByRole("status").filter({ hasText: "保存しました" }),
