@@ -188,7 +188,7 @@ export function AddressForm({
         name="makeDefault"
         checked={values.makeDefault}
         onChange={(event) => update("makeDefault", event.target.checked)}
-        label="いつもの送り先にする"
+        label="いつものお届け先にする"
       />
 
       <SubmitResult pending={pending}>
@@ -211,12 +211,12 @@ export function AddressForm({
         )}
         {state.status === "limit_reached" && (
           <Notice kind="error">
-            保存できるのは20件までです。使わない送り先を消してから、保存してください。
+            保存できるのは20件までです。使わないお届け先を消してから、保存してください。
           </Notice>
         )}
         {state.status === "not_found" && (
           <Notice kind="error">
-            この送り先は見つかりません。ほかの画面で消された可能性があります。
+            このお届け先は見つかりません。ほかの画面で消された可能性があります。
           </Notice>
         )}
       </SubmitResult>
@@ -228,7 +228,7 @@ export function AddressForm({
         {pending ? "保存しています" : submitLabel}
       </button>
       <p>
-        <BackLink href={ADDRESSES_PATH}>送り先の一覧に戻る</BackLink>
+        <BackLink href={ADDRESSES_PATH}>お届け先の一覧に戻る</BackLink>
       </p>
     </form>
   );

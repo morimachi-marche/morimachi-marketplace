@@ -15,7 +15,7 @@ import { deleteAddress, setDefaultAddress } from "./actions";
 import { ADDRESS_RESULTS, ADDRESSES_PATH } from "./state";
 
 export const metadata: Metadata = {
-  title: "送り先の住所",
+  title: "お届け先",
 };
 
 // 送り先の住所(SCR-030)。保存した送り先の一覧、いつもの送り先にする操作、削除(FR-153、FR-154)。
@@ -25,7 +25,7 @@ export default function AddressesPage({
 }: PageProps<"/account/addresses">) {
   return (
     <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">送り先の住所</h1>
+      <h1 className="font-heading text-title">お届け先</h1>
       <AccountNav current={ADDRESSES_PATH} />
       {/* ログインの状態は、求めのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
@@ -57,7 +57,7 @@ async function Addresses({
         </p>
       )}
       {addresses.length === 0 ? (
-        <p className="mt-6">保存した送り先はありません。</p>
+        <p className="mt-6">保存したお届け先はありません。</p>
       ) : (
         <ul className="mt-6 space-y-4">
           {addresses.map((address) => (
@@ -71,13 +71,13 @@ async function Addresses({
             href={`${ADDRESSES_PATH}/new`}
             className="text-brand underline hover:text-brand-dark"
           >
-            送り先を追加する
+            お届け先を追加する
           </Link>
         </p>
       ) : (
         <p className="mt-6 text-note text-text-muted">
           保存できるのは{MEMBER_ADDRESS_LIMIT}
-          件までです。追加するときは、使わない送り先を消してください。
+          件までです。追加するときは、使わないお届け先を消してください。
         </p>
       )}
     </>
@@ -95,7 +95,7 @@ function AddressItem({ address }: { address: MemberAddress }) {
         {address.recipientName}
         {address.isDefault && (
           <span className="ml-2 inline-flex rounded-full bg-brand px-3 py-0.5 text-note font-bold text-white">
-            いつもの送り先
+            いつものお届け先
           </span>
         )}
       </p>
@@ -127,7 +127,7 @@ function AddressItem({ address }: { address: MemberAddress }) {
               type="submit"
               className="min-h-11 text-brand underline hover:text-brand-dark"
             >
-              いつもの送り先にする
+              いつものお届け先にする
             </button>
           </form>
         )}

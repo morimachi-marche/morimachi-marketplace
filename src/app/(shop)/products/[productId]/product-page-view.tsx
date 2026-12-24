@@ -160,7 +160,7 @@ export function ProductPageView({
                     </Row>
                   ) : null}
                   {product.noHokkaidoOkinawa ? (
-                    <Row term="届け先">
+                    <Row term="お届け先">
                       北海道と沖縄には、お届けできません。
                     </Row>
                   ) : null}
@@ -304,7 +304,7 @@ function ShippingText({
         <>
           {yen(shipping.min)}
           {shipping.max > shipping.min ? `〜${yen(shipping.max)}` : ""}
-          (送り先の地域で変わります){" "}
+          (お届け先の地域で変わります){" "}
           <TextLink href={shippingRatesPath}>送料について(運賃表)</TextLink>
         </>
       );

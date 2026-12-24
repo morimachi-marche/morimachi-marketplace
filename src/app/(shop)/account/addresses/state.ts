@@ -24,12 +24,12 @@ export const initialAddressFormState: AddressFormState = { status: "idle" };
 
 // 一覧に戻ったときに示す結果(?result=)。
 export const ADDRESS_RESULTS = {
-  added: "送り先を保存しました。",
-  updated: "送り先を更新しました。",
-  default_set: "いつもの送り先にしました。",
-  deleted: "送り先を消しました。",
+  added: "お届け先を保存しました。",
+  updated: "お届け先を更新しました。",
+  default_set: "いつものお届け先にしました。",
+  deleted: "お届け先を消しました。",
   not_found:
-    "この送り先は見つかりません。ほかの画面で消された可能性があります。",
+    "このお届け先は見つかりません。ほかの画面で消された可能性があります。",
 } as const;
 
 export type AddressResult = keyof typeof ADDRESS_RESULTS;
