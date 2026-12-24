@@ -60,15 +60,15 @@ async function Preview() {
   }
   const state = {
     public: "このページは、公開中です。お客さんに、このとおりに見えています。",
-    preparing:
-      "このページは、まだ公開されていません。お客さんには「準備中」と表示されています。",
+    preparing: "このページは、まだ公開されていません。",
     hidden:
       "このページは、森町マルシェが非公開にしています。お客さんには「準備中」と表示されています。",
   }[producerPageState(page)];
 
   return (
     <>
-      <div className="mx-auto w-full max-w-content px-4 pt-6 pc:px-8">
+      {/* スマートフォンとタブレットの幅では、下のカバー画像が画面の幅いっぱいに出るため、帯との間をあける */}
+      <div className="mx-auto w-full max-w-content px-4 pt-6 pb-4 pc:px-8 pc:pb-0">
         <Notice
           kind="info"
           title="プレビュー(あなただけに見える表示)です"
