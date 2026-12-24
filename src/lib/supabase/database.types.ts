@@ -791,6 +791,11 @@ isOneToOne: true
               "email": string,"producer_id": string,"removed_at": string,"role_granted_at": string
             }[]
                            },
+"producer_list_public":
+{ Args: { "p_limit": number,"p_offset": number }; Returns: {
+              "display_name": string,"introduction_head": string,"offerings": string,"producer_id": string,"profile_photo_path": string,"total_count": number
+            }[]
+                           },
 "producer_list_unused_photos":
 { Args: { "p_limit": number }; Returns: string[]
                            },

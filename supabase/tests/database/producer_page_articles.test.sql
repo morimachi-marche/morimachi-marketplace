@@ -135,7 +135,7 @@ select throws_ok(
 -- P2 の記事の順は、P1 の記事より後ろの値にする(順を変える操作が、ほかの生産者の記事を数に入れず、順も変えないことを確かめるため)。
 update public.producer_profiles set display_name = '外れた生産者' where producer_id = '30000000-0000-0000-0000-000000000003';
 update public.producer_pages
-set introduction = '紹介', offerings = '卵', cover_photo_path = pg_temp.photo(3, 1)
+set introduction = '紹介', offerings = '卵', cover_photo_path = pg_temp.photo(3, 1), profile_photo_path = pg_temp.photo(3, 2)
 where producer_id = '30000000-0000-0000-0000-000000000003';
 insert into public.producer_page_articles (producer_id, sort_order, photo_path, heading, body) values
   ('30000000-0000-0000-0000-000000000003', 1, pg_temp.photo(3, 1), 'PRの記事', '本文'),
@@ -268,7 +268,7 @@ select results_eq($$select heading from public.producer_page_articles$$, $$value
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", "session_id": "10000000-0000-0000-0000-0000000000d1", "role": "authenticated", "aal": "aal1"}';
 select is_empty($$select id from public.producer_page_articles$$, '準備中のページの記事は、会員には読めない');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.producer_save_page_content('見本農園', '野菜', '紹介です。', pg_temp.photo(1, 1)), 'saved', 'P1 が、公開の条件をそろえる');
+select is(public.producer_save_page_content('見本農園', '野菜', '紹介です。', pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'saved', 'P1 が、公開の条件をそろえる');
 set local role anon;
 select results_eq(
   $$select heading, body, photo_path from public.producer_page_articles order by sort_order$$,
@@ -290,13 +290,13 @@ select results_eq(
   '会員は、公開しているページの記事を読める'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.producer_save_page_content(null, '野菜', '紹介です。', pg_temp.photo(1, 1)), 'saved', 'P1 が、表示名を空にする');
+select is(public.producer_save_page_content(null, '野菜', '紹介です。', pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'saved', 'P1 が、表示名を空にする');
 set local role anon;
 select is_empty($$select id from public.producer_page_articles$$, 'ページが準備中に戻ると、記事も、ログインしていない人には読めなくなる');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(public.producer_update_page_article(pg_temp.article('三'), pg_temp.photo(1, 1), '三', '準備中に直した'), 'saved', 'ページが準備中の間も、記事を更新できる(FR-303)');
-select is(public.producer_save_page_content('見本農園', '野菜', '紹介です。', pg_temp.photo(1, 1)), 'saved', 'P1 が、公開の条件をそろえ直す');
+select is(public.producer_save_page_content('見本農園', '野菜', '紹介です。', pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'saved', 'P1 が、公開の条件をそろえ直す');
 
 -- 順を変える。記事を、並びの何番目かに動かす。間の記事は、1つずつずれる。
 select is(public.producer_move_page_article(pg_temp.article('三'), 2), 'moved', '記事を、1つ前に動かせる');
