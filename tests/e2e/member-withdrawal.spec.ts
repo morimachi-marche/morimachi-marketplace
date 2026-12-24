@@ -41,12 +41,12 @@ test("パスワードを入れ直して退会すると、完了のページが�
   await expect(async () => {
     await page.goto("/account/withdraw");
     await markDocument(page);
-    await accountNav.getByRole("link", { name: "注文の履歴" }).click();
+    await accountNav.getByRole("link", { name: "注文履歴" }).click();
     await expect(page).toHaveURL(/\/account\/orders$/, { timeout: 5_000 });
     await expectSameDocument(page);
   }).toPass();
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
   await accountNav.getByRole("link", { name: "退会" }).click();
   await expect(page).toHaveURL(/\/account\/withdraw$/);
@@ -71,7 +71,7 @@ test("パスワードを入れ直して退会すると、完了のページが�
     page.getByRole("heading", { level: 1, name: "退会しました" }),
   ).toBeVisible();
 
-  // 退会したあとに、ヘッダーの「アカウント」を押すと、ログインしていたときの注文の履歴ではなく、
+  // 退会したあとに、ヘッダーの「ログイン」を押すと、ログインしていたときの注文の履歴ではなく、
   // ログインのページが出る(Issue #286)。同じメールアドレスとパスワードでは、ログインできない。
   await clickAccountInHeader(page);
   await expect(

@@ -88,7 +88,23 @@ export async function expectSameDocument(page: Page): Promise<void> {
   ).toBe(true);
 }
 
-// ヘッダーの「アカウント」を押して、ルーターの中で、ログインのページ(ログインの途中の人は、2段階認証の確認)に移る(Issue #284)。
+// ページの上の枠の「ログイン」。ログインしていない人にだけ出る(ページが出たあとに、ログインの状態を確かめてから出る)。
+export function headerLoginLink(page: Page) {
+  return page
+    .getByRole("banner")
+    .getByRole("link", { name: "ログイン", exact: true });
+}
+
+// ページの上の枠のメニューを開き、その中の項目を押す。
+export async function clickInSiteMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "メニュー" }).click();
+  await page
+    .getByRole("dialog", { name: "メニュー" })
+    .getByRole("link", { name, exact: true })
+    .click({ timeout: 5_000 });
+}
+
+// ヘッダーの「ログイン」(ログインしていない人と、ログインの途中の人に出る。先は注文履歴)を押して、ルーターの中で、ログインのページ(ログインの途中の人は、2段階認証の確認)に移る(Issue #284)。
 // 画面のスクリプトが動く前に押すと、ブラウザーがページを読み込み直すため、ルーターの中で移ったときの不具合を確かめられない。
 // 印が消えていたら(ページを読み込み直していたら)、トップページからやり直す。
 export async function openAccountFromHeader(
@@ -98,13 +114,13 @@ export async function openAccountFromHeader(
   await expect(async () => {
     await page.goto("/");
     await markDocument(page);
-    await page.getByRole("link", { name: "アカウント" }).click();
+    await headerLoginLink(page).click();
     await expect(page).toHaveURL(landing, { timeout: 5_000 });
     await expectSameDocument(page);
   }).toPass();
 }
 
-// ログインの Cookie を消す操作(退会、招待への同意)のあとに、ヘッダーの「アカウント」を押して、ログインのページが出ることを
+// ログインの Cookie を消す操作(退会、招待への同意)のあとに、ヘッダーに「ログイン」が出て、それを押して、ログインのページが出ることを
 // 確かめる(Issue #286)。Issue #284 の不具合は、同じページの中で前に開いた結果を、ルーターが使い回して起きた。
 // そのため、呼ぶ側は、操作の前に markDocument で印を置き、ログインした状態の注文の履歴をルーターの中で開いておく。
 // ここでは、操作の前から一度もページを読み込み直していないこと(印が残っていること)も確かめる。
@@ -112,7 +128,7 @@ export async function clickAccountInHeader(
   page: Page,
   landing: RegExp = /\/login\?next=%2Faccount%2Forders$/,
 ): Promise<void> {
-  await page.getByRole("link", { name: "アカウント" }).click();
+  await headerLoginLink(page).click();
   await expect(page).toHaveURL(landing);
   await expectSameDocument(page);
 }

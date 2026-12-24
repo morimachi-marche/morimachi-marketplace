@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "ログイン",
 };
 
-// ログイン(会員の入口。SCR-024)。どのページからも、見出しの「アカウント」から開ける。
+// ログイン(会員の入口。SCR-024)。どのページからも、ページの上の枠の「ログイン」から開ける。
 // ログインのあとに戻るページは、/login?next=… で受け取る。このサイトの中のパスだけを受け付ける。
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (

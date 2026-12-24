@@ -12,6 +12,7 @@ import {
 } from "../support/account-fixtures";
 import {
   clickAccountInHeader,
+  clickInSiteMenu,
   enrollFirstFactor,
   expectSameDocument,
   linkTokenSecret,
@@ -163,10 +164,10 @@ test("会員が招待に同意すると生産者になり、Stripe のアカウ�
   const member = await createMember(db, { password });
   await logInAsMember(page, member.email, password);
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
 
-  // 招待を受ける画面から、ヘッダーの「アカウント」で、ログインした状態の注文の履歴をルーターの中で開き、
+  // 招待を受ける画面から、メニューの「注文履歴」で、ログインした状態の注文の履歴をルーターの中で開き、
   // ブラウザーの「戻る」で招待を受ける画面に戻る(Issue #286)。同意のあとに、ルーターがこの結果を使い回すと、
   // ログインしていたときの注文の履歴が出る。ページを読み込み直したとき(画面のスクリプトが動く前に押したとき)は、
   // 印が消えるため、やり直す。
@@ -174,12 +175,12 @@ test("会員が招待に同意すると生産者になり、Stripe のアカウ�
   await expect(async () => {
     await page.goto(invitationUrl);
     await markDocument(page);
-    await page.getByRole("link", { name: "アカウント" }).click();
+    await clickInSiteMenu(page, "注文履歴");
     await expect(page).toHaveURL(/\/account\/orders$/, { timeout: 5_000 });
     await expectSameDocument(page);
   }).toPass();
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/producer-invitation\?token=/);
@@ -206,7 +207,7 @@ test("会員が招待に同意すると生産者になり、Stripe のアカウ�
   await expect(page).toHaveURL(/\/producer-invitation\/done$/);
   await expectStripeAccountCreatedAndClose(member.memberId);
 
-  // 役割が付くと、このブラウザのログインも終わっている(FR-253)。ヘッダーの「アカウント」を押すと、
+  // 役割が付くと、このブラウザのログインも終わっている(FR-253)。ヘッダーの「ログイン」を押すと、
   // ログインしていたときの注文の履歴ではなく、ログインのページが出る(Issue #286)。
   await clickAccountInHeader(page);
   await expect(

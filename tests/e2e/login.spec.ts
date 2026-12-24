@@ -4,6 +4,7 @@ import { createMember, uniqueEmail } from "../support/account-fixtures";
 import {
   enrollFirstFactor,
   logInAsMember,
+  headerLoginLink,
   openAccountFromHeader,
 } from "../support/e2e-member";
 import { createProducer } from "../support/producer-fixtures";
@@ -33,7 +34,7 @@ test("ログインしていないと、注文の履歴からログインのペ�
 
   await expect(page).toHaveURL(/\/account\/orders$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "ログアウトする" }).click();
@@ -45,7 +46,7 @@ test("ログインしていないと、注文の履歴からログインのペ�
 });
 
 // Issue #284。ルーターの中で移ってきたログインのページから、ページを読み込み直さずにログインする。
-test("ヘッダーの「アカウント」からログインすると、注文の履歴へ移り、ログアウトのあとはログインのページが出る(FR-145、AUTH-006、AUTH-031)", async ({
+test("ヘッダーの「ログイン」からログインすると、注文の履歴へ移り、ログアウトのあとはログインのページが出る(FR-145、AUTH-006、AUTH-031)", async ({
   page,
 }) => {
   const member = await createMember(createTestSupabase(), {
@@ -58,13 +59,13 @@ test("ヘッダーの「アカウント」からログインすると、注文�
 
   await expect(page).toHaveURL(/\/account\/orders$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
 
-  // ログアウトしたあと、ヘッダーの「アカウント」を押すと、ログインしていたときの注文の履歴ではなく、ログインのページが出る。
+  // ログアウトしたあと、ヘッダーの「ログイン」を押すと、ログインしていたときの注文の履歴ではなく、ログインのページが出る。
   await page.getByRole("button", { name: "ログアウトする" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.getByRole("link", { name: "アカウント" }).click();
+  await headerLoginLink(page).click();
   await expect(page).toHaveURL(/\/login\?next=%2Faccount%2Forders$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "ログイン" }),
@@ -96,7 +97,7 @@ test("2段階認証が要らない会員が、ログインせずに2段階認証
 });
 
 // Issue #284。2段階認証が要る会員(生産者の役割)は、2段階目を終えたあとに、注文の履歴へ移る。
-test("2段階認証が要る会員は、最初の手段を登録したあとの「サイトに戻る」で生産者の画面へ移り、ヘッダーの「アカウント」からログインすると、2段階目のあとに注文の履歴へ移る(FR-147、AUTH-007、AUTH-023、AUTH-046)", async ({
+test("2段階認証が要る会員は、最初の手段を登録したあとの「サイトに戻る」で生産者の画面へ移り、ヘッダーの「ログイン」からログインすると、2段階目のあとに注文の履歴へ移る(FR-147、AUTH-007、AUTH-023、AUTH-046)", async ({
   page,
   browser,
 }) => {
@@ -115,11 +116,11 @@ test("2段階認証が要る会員は、最初の手段を登録したあとの�
   // 生産者の画面から、ルーターの中で、注文の履歴へ移る。
   await page
     .getByRole("navigation", { name: "森びとの画面" })
-    .getByRole("link", { name: "注文の履歴(購入者の画面)" })
+    .getByRole("link", { name: "注文履歴(購入者の画面)" })
     .click();
   await expect(page).toHaveURL(/\/account\/orders$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
 
   // 手段を登録したのとは別のブラウザーで、ログインしていない状態から始める。
@@ -139,7 +140,7 @@ test("2段階認証が要る会員は、最初の手段を登録したあとの�
 
   await expect(otherPage).toHaveURL(/\/account\/orders$/);
   await expect(
-    otherPage.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    otherPage.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
   await other.close();
 });
@@ -147,7 +148,7 @@ test("2段階認証が要る会員は、最初の手段を登録したあとの�
 // Issue #284。ログインの途中の会員が、ルーターの中で2段階認証の確認に移ってきたときも、2段階目のあとに、戻るページへ移る。
 // 2段階目を終えると、開いている2段階認証の確認のページも、サーバーが注文の履歴へ移そうとする(requirePendingSecondFactor)。
 // フォームがページを読み込み直すのと重なっても、注文の履歴が出ることを確かめる。
-test("ログインの途中の会員が、ヘッダーの「アカウント」から2段階認証の確認に移ると、2段階目のあとに注文の履歴へ移る(FR-147、AUTH-013、AUTH-023)", async ({
+test("ログインの途中の会員が、ヘッダーの「ログイン」から2段階認証の確認に移ると、2段階目のあとに注文の履歴へ移る(FR-147、AUTH-013、AUTH-023)", async ({
   page,
   browser,
 }) => {
@@ -161,7 +162,7 @@ test("ログインの途中の会員が、ヘッダーの「アカウント」�
   await logInAsMember(otherPage, producer.email, password);
   await expect(otherPage).toHaveURL(/\/second-factor(\?|$)/);
 
-  // ログインの途中のまま、トップページから「アカウント」を押す。注文の履歴は使えず、2段階認証の確認に移る(AUTH-013)。
+  // ログインの途中のまま、トップページから「ログイン」を押す。注文の履歴は使えず、2段階認証の確認に移る(AUTH-013)。
   await openAccountFromHeader(
     otherPage,
     /\/second-factor\?next=%2Faccount%2Forders$/,
@@ -173,7 +174,7 @@ test("ログインの途中の会員が、ヘッダーの「アカウント」�
 
   await expect(otherPage).toHaveURL(/\/account\/orders$/);
   await expect(
-    otherPage.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    otherPage.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
   await other.close();
 });
@@ -197,7 +198,7 @@ test("画面のスクリプトが動く前にログインを送っても、注�
 
   await expect(page).toHaveURL(/\/account\/orders$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
 });
 
