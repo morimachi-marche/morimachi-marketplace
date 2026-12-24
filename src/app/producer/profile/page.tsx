@@ -235,7 +235,7 @@ async function ProducerProfile({
         <FormSection
           id="shipping-origin"
           title="発送元"
-          description="ヤマト運輸の基本料金は、発送元の都道府県と、送り先の都道府県で決まります。発送元を入れるまでは、商品を出品できません。"
+          description="ヤマト運輸の基本料金は、発送元の都道府県と、お届け先の都道府県で決まります。発送元を入れるまでは、商品を出品できません。"
         >
           <ShippingOriginForm
             key={JSON.stringify(shippingOriginInitial)}

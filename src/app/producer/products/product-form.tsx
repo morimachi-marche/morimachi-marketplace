@@ -102,7 +102,7 @@ const SHIPPING_FEE_OPTIONS = [
   {
     value: "regional",
     label: "地域別",
-    description: "ヤマト運輸の料金を、送り先に合わせて自動で計算します",
+    description: "ヤマト運輸の料金を、お届け先に合わせて自動で計算します",
   },
 ] as const;
 
@@ -733,7 +733,7 @@ function PayoutEstimateBox({
       <p className="mt-1 text-note text-text-muted">
         1{unit}を売ったときの、およその額です。
         {isShipping && values.shippingFeeType === "regional"
-          ? "地域別の送料は、送り先で変わるため、入れていません。"
+          ? "地域別の送料は、お届け先で変わるため、入れていません。"
           : null}
         販売手数料について、詳しくは、
         <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>

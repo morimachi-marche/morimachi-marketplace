@@ -10,7 +10,7 @@ import { ADDRESS_RESULTS, ADDRESSES_PATH } from "../state";
 import { BackLink } from "@/components/text-link";
 
 export const metadata: Metadata = {
-  title: "送り先を更新する",
+  title: "お届け先を更新する",
 };
 
 // 送り先の住所(SCR-030)の更新。ほかの会員の住所と、ほかの画面で消された住所は、見つからないと示す。
@@ -19,7 +19,7 @@ export default function EditAddressPage({
 }: PageProps<"/account/addresses/[id]">) {
   return (
     <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">送り先を更新する</h1>
+      <h1 className="font-heading text-title">お届け先を更新する</h1>
       <Suspense>
         <EditAddress params={params} />
       </Suspense>
@@ -40,7 +40,7 @@ async function EditAddress({
       <div className="mt-6 space-y-3">
         <p role="alert">{ADDRESS_RESULTS.not_found}</p>
         <p>
-          <BackLink href={ADDRESSES_PATH}>送り先の一覧に戻る</BackLink>
+          <BackLink href={ADDRESSES_PATH}>お届け先の一覧に戻る</BackLink>
         </p>
       </div>
     );

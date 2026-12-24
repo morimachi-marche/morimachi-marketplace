@@ -9,7 +9,7 @@ import { addressFormLimits } from "../form-limits";
 import { ADDRESSES_PATH } from "../state";
 
 export const metadata: Metadata = {
-  title: "送り先を追加する",
+  title: "お届け先を追加する",
 };
 
 const path = `${ADDRESSES_PATH}/new`;
@@ -18,7 +18,7 @@ const path = `${ADDRESSES_PATH}/new`;
 export default function NewAddressPage() {
   return (
     <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">送り先を追加する</h1>
+      <h1 className="font-heading text-title">お届け先を追加する</h1>
       <Suspense>
         <NewAddress />
       </Suspense>

@@ -44,10 +44,10 @@ async function fillAddress(
 // いつもの送り先かを確かめる。いつもの送り先の行には印(「いつもの送り先」)があり、「いつもの送り先にする」の
 // ボタンはない。ボタンの名前にも「いつもの送り先」が入るため、文字だけでは見分けない。
 async function expectDefault(item: Locator, isDefault: boolean) {
-  const button = item.getByRole("button", { name: "いつもの送り先にする" });
+  const button = item.getByRole("button", { name: "いつものお届け先にする" });
   if (isDefault) {
     await expect(button).toHaveCount(0);
-    await expect(item).toContainText("いつもの送り先");
+    await expect(item).toContainText("いつものお届け先");
   } else {
     await expect(button).toBeVisible();
   }
@@ -67,12 +67,12 @@ test("2つ保存し、1つを更新し、いつもの送り先を替え、1つ�
   await page.getByLabel("パスワード").fill(password);
   await page.getByRole("button", { name: "ログインする" }).click();
   await expect(page).toHaveURL(/\/account\/addresses$/);
-  await expect(page.getByText("保存した送り先はありません。")).toBeVisible();
+  await expect(page.getByText("保存したお届け先はありません。")).toBeVisible();
 
   // 最初の1つは、「いつもの送り先にする」に、はじめからチェックが入っている。
-  await page.getByRole("link", { name: "送り先を追加する" }).click();
+  await page.getByRole("link", { name: "お届け先を追加する" }).click();
   await expect(
-    page.getByRole("checkbox", { name: "いつもの送り先にする" }),
+    page.getByRole("checkbox", { name: "いつものお届け先にする" }),
   ).toBeChecked();
   await fillAddress(page, {
     recipientName: "自宅",
@@ -82,16 +82,16 @@ test("2つ保存し、1つを更新し、いつもの送り先を替え、1つ�
     phone: "03-1234-5678",
   });
   await page.getByRole("button", { name: "保存する" }).click();
-  await expect(page.getByText("送り先を保存しました。")).toBeVisible();
+  await expect(page.getByText("お届け先を保存しました。")).toBeVisible();
   await expectDefault(page.getByRole("listitem", { name: /自宅/ }), true);
   await expect(page.getByRole("listitem", { name: /自宅/ })).toContainText(
     "〒100-0001",
   );
 
   // 2つ目は、チェックが入っていない。
-  await page.getByRole("link", { name: "送り先を追加する" }).click();
+  await page.getByRole("link", { name: "お届け先を追加する" }).click();
   await expect(
-    page.getByRole("checkbox", { name: "いつもの送り先にする" }),
+    page.getByRole("checkbox", { name: "いつものお届け先にする" }),
   ).not.toBeChecked();
   await fillAddress(page, {
     recipientName: "実家",
@@ -101,7 +101,7 @@ test("2つ保存し、1つを更新し、いつもの送り先を替え、1つ�
     phone: "09012345678",
   });
   await page.getByRole("button", { name: "保存する" }).click();
-  await expect(page.getByText("送り先を保存しました。")).toBeVisible();
+  await expect(page.getByText("お届け先を保存しました。")).toBeVisible();
   await expectDefault(page.getByRole("listitem", { name: /実家/ }), false);
 
   // 更新する。
@@ -113,14 +113,14 @@ test("2つ保存し、1つを更新し、いつもの送り先を替え、1つ�
     .getByRole("textbox", { name: "氏名", exact: true })
     .fill("実家(母)");
   await page.getByRole("button", { name: "更新する" }).click();
-  await expect(page.getByText("送り先を更新しました。")).toBeVisible();
+  await expect(page.getByText("お届け先を更新しました。")).toBeVisible();
 
   // いつもの送り先を替えると、一覧の先頭に来る。
   await page
     .getByRole("listitem", { name: /実家\(母\)/ })
-    .getByRole("button", { name: "いつもの送り先にする" })
+    .getByRole("button", { name: "いつものお届け先にする" })
     .click();
-  await expect(page.getByText("いつもの送り先にしました。")).toBeVisible();
+  await expect(page.getByText("いつものお届け先にしました。")).toBeVisible();
   // 一覧はページの本文の中で数える。ページの下の枠のリンクも、一覧の項目である。
   const addresses = page.getByRole("main").getByRole("listitem");
   await expect(addresses.first()).toContainText("実家(母)");
@@ -132,7 +132,7 @@ test("2つ保存し、1つを更新し、いつもの送り先を替え、1つ�
     .getByRole("listitem", { name: /自宅/ })
     .getByRole("button", { name: "消す" })
     .click();
-  await expect(page.getByText("送り先を消しました。")).toBeVisible();
+  await expect(page.getByText("お届け先を消しました。")).toBeVisible();
   await expect(addresses).toHaveCount(1);
 });
 
@@ -158,7 +158,7 @@ test("入力に誤りがあると、項目ごとに示し、入れた値を残�
   // 選択肢とチェックは、画面を開いたときの値から変えておく。誤りのあとに初めの値へ戻ると分かるようにするため。
   const prefecture = page.getByRole("combobox", { name: "都道府県" });
   const makeDefault = page.getByRole("checkbox", {
-    name: "いつもの送り先にする",
+    name: "いつものお届け先にする",
   });
   await makeDefault.uncheck();
   await page.getByRole("button", { name: "保存する" }).click();
