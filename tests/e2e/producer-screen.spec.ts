@@ -63,7 +63,7 @@ test("Stripe のアカウントがまだない生産者は、注文の履歴か�
   // 枠のリンクから、受け取りの登録に移れる。用意するものの案内があり、部品の代わりに準備中と示す。
   const nav = page.getByRole("navigation", { name: "森びとの画面" });
   await expect(
-    nav.getByRole("link", { name: "注文の履歴(購入者の画面)" }),
+    nav.getByRole("link", { name: "注文履歴(購入者の画面)" }),
   ).toBeVisible();
   await expect(
     nav.getByRole("link", { name: "2段階認証の手段" }),
@@ -217,7 +217,7 @@ test("ログインしていない人は、生産者の画面を開くとログ�
   // 注文の履歴に、生産者の画面へのリンクはない(FR-148)。
   await page.goto("/account/orders");
   await expect(
-    page.getByRole("heading", { level: 1, name: "注文の履歴" }),
+    page.getByRole("heading", { level: 1, name: "注文履歴" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "森びとの画面へ" })).toHaveCount(
     0,

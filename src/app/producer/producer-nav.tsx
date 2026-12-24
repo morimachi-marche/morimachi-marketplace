@@ -12,7 +12,7 @@ const LINKS = [
   { href: "/producer/profile", label: "森びとの情報" },
   { href: "/producer/products", label: "商品" },
   { href: "/second-factor/methods", label: "2段階認証の手段" },
-  { href: "/account/orders", label: "注文の履歴(購入者の画面)" },
+  { href: "/account/orders", label: "注文履歴(購入者の画面)" },
 ] as const;
 
 export type ProducerNavPath = (typeof LINKS)[number]["href"];

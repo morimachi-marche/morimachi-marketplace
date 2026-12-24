@@ -63,7 +63,7 @@ test("管理者の入口には、購入者の見出しを出さず、パスワ�
   page,
 }) => {
   await page.goto("/admin/login");
-  await expect(page.getByRole("link", { name: "アカウント" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "メニュー" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "パスワードを忘れたとき" }).click();
   await expect(page).toHaveURL(/\/password-reset\?from=admin$/);
