@@ -89,6 +89,29 @@ function checkRange(limit: number, offset = 0): number {
 type PublicProducerRow =
   Database["public"]["Functions"]["producer_list_public"]["Returns"][number];
 
+// 森びとのカードの項目を作るのに使う、行の列。森びとの一覧、検索、トップページのセクション(Issue #436)の関数が、同じ列を返す。
+export type PublicProducerCardRow = Pick<
+  PublicProducerRow,
+  | "producer_id"
+  | "display_name"
+  | "offerings"
+  | "introduction_head"
+  | "profile_photo_path"
+>;
+
+// データベースの関数が返した森びとの行を、カードの項目にする。
+export function toPublicProducerSummary(
+  row: PublicProducerCardRow,
+): PublicProducerSummary {
+  return {
+    producerId: row.producer_id,
+    displayName: row.display_name,
+    offerings: row.offerings,
+    introductionHead: row.introduction_head,
+    profilePhotoPath: row.profile_photo_path,
+  };
+}
+
 // 一覧の関数と検索の関数の結果(同じ形の行)を、カードの項目と全体の人数にする。
 async function readProducersPage(
   read: (
@@ -111,13 +134,7 @@ async function readProducersPage(
     return { producers: [], total: first.data[0]?.total_count ?? 0 };
   }
   return {
-    producers: data.map((row) => ({
-      producerId: row.producer_id,
-      displayName: row.display_name,
-      offerings: row.offerings,
-      introductionHead: row.introduction_head,
-      profilePhotoPath: row.profile_photo_path,
-    })),
+    producers: data.map(toPublicProducerSummary),
     total: data[0]?.total_count ?? 0,
   };
 }

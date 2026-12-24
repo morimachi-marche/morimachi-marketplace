@@ -211,14 +211,17 @@ export {
 
 export type {
   PublicProduct,
+  PublicProductCardRow,
   PublicProductsPage,
   PublicProductsQuery,
   PublicProductState,
   PublicProductSummary,
 } from "./public-products";
+// toPublicProductSummary は、商品を並べる、ほかのモジュールの読み取り(トップページのセクション)が、商品のカードの項目を作るのに使う。
 export {
   PUBLIC_PRODUCTS_LIMIT_MAX,
   PUBLIC_PRODUCTS_PAGE_SIZE,
+  toPublicProductSummary,
 } from "./public-products";
 export type {
   RegionalParcel,

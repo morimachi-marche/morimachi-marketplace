@@ -148,6 +148,52 @@ function checkRange(limit: number, offset = 0): number {
 type PublicProductRow =
   Database["public"]["Functions"]["product_list_public"]["Returns"][number];
 
+// 商品のカードの項目を作るのに使う、行の列。商品の一覧、検索、トップページのセクション(Issue #436)の関数が、同じ列を返す。
+export type PublicProductCardRow = Pick<
+  PublicProductRow,
+  | "id"
+  | "producer_id"
+  | "name"
+  | "price"
+  | "stock"
+  | "unit_label"
+  | "photo_path"
+  | "fulfillment_method"
+  | "shipping_fee_type"
+  | "flat_shipping_fee"
+  | "regional_size"
+  | "regional_cool"
+  | "sales_stopped"
+  | "producer_accepts_orders"
+>;
+
+// データベースの関数が返した商品の行を、カードの項目にする。商品の状態(FR-034)と、販売停止中の商品の在庫を示さない決まりを、
+// 1か所で決めるため、商品を並べる読み取りは、どれも、これを通す。
+export function toPublicProductSummary(
+  row: PublicProductCardRow,
+): PublicProductSummary {
+  const state = publicProductState({
+    producerAcceptsOrders: row.producer_accepts_orders,
+    salesStopped: row.sales_stopped,
+    stock: row.stock,
+  });
+  return {
+    productId: row.id,
+    producerId: row.producer_id,
+    name: row.name,
+    price: row.price,
+    stock: state === "stopped" ? null : row.stock,
+    unitLabel: row.unit_label,
+    photoPath: row.photo_path,
+    state,
+    fulfillmentMethod: toFulfillmentMethod(row.fulfillment_method),
+    shippingFeeType: toShippingFeeType(row.shipping_fee_type),
+    flatShippingFee: row.flat_shipping_fee,
+    regionalSize: row.regional_size,
+    regionalCool: row.regional_cool,
+  };
+}
+
 // 一覧の関数と検索の関数の結果(同じ形の行)を、カードの項目と全体の件数にする。
 async function readProductsPage(
   read: (
@@ -170,28 +216,7 @@ async function readProductsPage(
     return { products: [], total: first.data[0]?.total_count ?? 0 };
   }
   return {
-    products: data.map((row) => {
-      const state = publicProductState({
-        producerAcceptsOrders: row.producer_accepts_orders,
-        salesStopped: row.sales_stopped,
-        stock: row.stock,
-      });
-      return {
-        productId: row.id,
-        producerId: row.producer_id,
-        name: row.name,
-        price: row.price,
-        stock: state === "stopped" ? null : row.stock,
-        unitLabel: row.unit_label,
-        photoPath: row.photo_path,
-        state,
-        fulfillmentMethod: toFulfillmentMethod(row.fulfillment_method),
-        shippingFeeType: toShippingFeeType(row.shipping_fee_type),
-        flatShippingFee: row.flat_shipping_fee,
-        regionalSize: row.regional_size,
-        regionalCool: row.regional_cool,
-      };
-    }),
+    products: data.map(toPublicProductSummary),
     total: data[0]?.total_count ?? 0,
   };
 }

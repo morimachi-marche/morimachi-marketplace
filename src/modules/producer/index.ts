@@ -128,8 +128,16 @@ export type {
 } from "./page-hide";
 export { PAGE_HIDE_REASON_MAX_LENGTH } from "./page-hide";
 export type { PageLinkField } from "./page-links";
-export type { PublicProducersPage, PublicProducerSummary } from "./public-list";
-export { PUBLIC_PRODUCERS_PAGE_SIZE } from "./public-list";
+export type {
+  PublicProducerCardRow,
+  PublicProducersPage,
+  PublicProducerSummary,
+} from "./public-list";
+// toPublicProducerSummary は、森びとを並べる、ほかのモジュールの読み取り(トップページのセクション)が、森びとのカードの項目を作るのに使う。
+export {
+  PUBLIC_PRODUCERS_PAGE_SIZE,
+  toPublicProducerSummary,
+} from "./public-list";
 export type {
   ProducerInvitationRecipient,
   ProducerPageHideNoticeRecipient,
