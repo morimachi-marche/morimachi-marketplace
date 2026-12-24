@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireSignedInAdmin } from "@/lib/current-admin";
 import { SECOND_FACTOR_METHODS_PATH } from "@/modules/account";
 
+import { HOME_SECTIONS_PATH } from "./home-sections/state";
 import { AdminLogoutButton } from "./logout-button";
 import { PRODUCERS_PATH } from "./producers/state";
 import { SHIPPING_RATES_ADMIN_PATH } from "./shipping-rates/state";
@@ -36,6 +37,10 @@ async function AdminHome() {
       {/* 生産者の一覧(SCR-047)へ移る(基本設計書の画面遷移の図) */}
       <Link href={PRODUCERS_PATH} className="mt-6 block underline">
         森びとの一覧
+      </Link>
+      {/* トップページのセクション(Issue #436)へ移る */}
+      <Link href={HOME_SECTIONS_PATH} className="mt-6 block underline">
+        トップページのセクション
       </Link>
       {/* 運賃表の取り込み(SCR-050)へ移る(基本設計書の画面遷移の図) */}
       <Link href={SHIPPING_RATES_ADMIN_PATH} className="mt-6 block underline">
