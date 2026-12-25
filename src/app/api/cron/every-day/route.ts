@@ -1,4 +1,5 @@
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
+import { deleteUnusedHomeCarouselPhotos } from "@/modules/admin";
 import { sendNotification } from "@/modules/notification";
 import { deleteUnusedProductPhotos } from "@/modules/product";
 import {
@@ -42,11 +43,13 @@ export async function GET(request: Request): Promise<Response> {
     ok = false;
   }
 
-  // どの商品にも使われていない写真と、どの生産者のページにも使われていない画像を消す(OPS-043)。
+  // どの商品にも使われていない写真、どの生産者のページにも使われていない画像、
+  // カルーセルのどの画像にも使われていないファイルを消す(OPS-043)。
   // 1つが失敗しても、残りは行う。
   for (const [name, deleteUnused] of [
     ["使われていない商品の写真の削除", deleteUnusedProductPhotos],
     ["使われていない生産者のページの画像の削除", deleteUnusedProducerPhotos],
+    ["使われていないカルーセルの画像の削除", deleteUnusedHomeCarouselPhotos],
   ] as const) {
     try {
       const result = await deleteUnused();

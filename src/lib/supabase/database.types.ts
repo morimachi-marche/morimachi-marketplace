@@ -39,6 +39,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"home_carousel_slides": {
+                  Row: {
+                    "created_at": string,"heading": string,"id": string,"link_path": string,"note": string,"photo_path": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"heading": string,"id"?: string,"link_path": string,"note"?: string,"photo_path": string,"sort_order": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"heading"?: string,"id"?: string,"link_path"?: string,"note"?: string,"photo_path"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"home_section_items": {
                   Row: {
                     "created_at": string,"id": string,"kind": string,"producer_id": string | null,"product_id": string | null,"section_id": string,"sort_order": number
@@ -671,6 +685,14 @@ isOneToOne: true
 "admin_create_first_owner":
 { Args: { "p_auth_user_id": string }; Returns: string
                            },
+"admin_create_home_carousel_slide":
+{ Args: { "p_auth_user_id": string,"p_heading": string,"p_link_path": string,"p_note": string,"p_photo_path": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["admin_home_carousel_slide_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "admin_home_carousel_slide_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "admin_create_home_section":
 { Args: { "p_auth_user_id": string,"p_heading": string,"p_kind": string,"p_note": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["admin_home_section_result"]
                           SetofOptions: {
@@ -679,6 +701,9 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_delete_home_carousel_slide":
+{ Args: { "p_auth_user_id": string,"p_session_id": string,"p_slide_id": string }; Returns: string
+                           },
 "admin_delete_home_section":
 { Args: { "p_auth_user_id": string,"p_section_id": string,"p_session_id": string }; Returns: string
                            },
@@ -690,6 +715,11 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_list_home_carousel_slides_public":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "heading": string,"link_path": string,"note": string,"photo_path": string,"slide_id": string
+            }[]
+                           },
 "admin_list_home_section_items":
 { Args: { "p_section_id": string }; Returns: {
               "item_id": string,"listed": boolean,"name": string,"photo_path": string,"target_id": string
@@ -715,8 +745,14 @@ isOneToOne: true
               "heading": string,"kind": string,"note": string,"section_id": string
             }[]
                            },
+"admin_list_unused_home_carousel_photos":
+{ Args: { "p_limit": number }; Returns: string[]
+                           },
 "admin_lock_active_account":
 { Args: { "p_auth_user_id": string }; Returns: boolean
+                           },
+"admin_move_home_carousel_slide":
+{ Args: { "p_auth_user_id": string,"p_position": number,"p_session_id": string,"p_slide_id": string }; Returns: string
                            },
 "admin_move_home_section":
 { Args: { "p_auth_user_id": string,"p_position": number,"p_section_id": string,"p_session_id": string }; Returns: string
@@ -726,6 +762,9 @@ isOneToOne: true
                            },
 "admin_remove_home_section_item":
 { Args: { "p_auth_user_id": string,"p_item_id": string,"p_session_id": string }; Returns: string
+                           },
+"admin_update_home_carousel_slide":
+{ Args: { "p_auth_user_id": string,"p_heading": string,"p_link_path": string,"p_note": string,"p_photo_path": string,"p_session_id": string,"p_slide_id": string }; Returns: string
                            },
 "admin_update_home_section":
 { Args: { "p_auth_user_id": string,"p_heading": string,"p_note": string,"p_section_id": string,"p_session_id": string }; Returns: string
@@ -1038,6 +1077,8 @@ isOneToOne: true
                         "status": string | null,"auth_user_id": string | null
                       },"admin_account": {
                         "admin_id": string | null,"role": string | null,"removed_at": string | null
+                      },"admin_home_carousel_slide_result": {
+                        "status": string | null,"slide_id": string | null
                       },"admin_home_section_result": {
                         "status": string | null,"section_id": string | null
                       },"member_address_result": {

@@ -46,11 +46,11 @@ const nextConfig: NextConfig = {
   // (基本設計書の OPS-001)。Next.js の公式の文書のとおり、2つを一緒に設定する
   cacheComponents: true,
   partialPrefetching: true,
-  // 商品の写真と森びとのページの画像は、画面の幅に合う大きさと、軽い形式に変えて出す。
-  // 変換する元は、その2つの置き場所に限る(基本設計書の OPS-002)。
+  // 商品の写真、森びとのページの画像、トップページのカルーセルの画像は、画面の幅に合う大きさと、軽い形式に変えて出す。
+  // 変換する元は、その3つの置き場所に限る(基本設計書の OPS-002)。
   images: {
     remotePatterns: supabaseUrl
-      ? ["product-photos", "producer-photos"].map(
+      ? ["product-photos", "producer-photos", "home-carousel-photos"].map(
           (bucket) =>
             new URL(`/storage/v1/object/public/${bucket}/**`, supabaseUrl),
         )
