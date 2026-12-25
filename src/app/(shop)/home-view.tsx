@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { CardRow } from "@/components/card-row";
 
+import { HomeCarousel, type HomeCarouselSlideData } from "./home-carousel";
 import { HOME_CARD_ITEM_CLASS, HomeSection } from "./home-section";
 import { productListPath } from "./products/paths";
 import { ProductCard } from "./products/product-card";
@@ -10,25 +11,29 @@ import type { ProductCardData } from "./products/product-cards";
 import type { HomeSectionData } from "./sections/home-section-data";
 
 // トップページの中身。読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
-// 上から、管理者が選んだセクション(管理者が決めた順)、「新しい商品」の順に置く。
+// 上から、管理者が登録したカルーセル、管理者が選んだセクション(管理者が決めた順)、「新しい商品」の順に置く。
+// カルーセルは、登録が1枚もないときは出さない。
 // 「新しい商品」は、公開した日時の新しい商品が、自動で並ぶ(管理者は選ばない)。並べ方は、セクションと同じ、1段で横に送る形にする
 // (同じページの中で、並べ方を2種類にしないため)。
 export function HomeView({
+  slides,
   sections,
   products,
 }: {
+  slides: readonly HomeCarouselSlideData[];
   sections: readonly HomeSectionData[];
   products: readonly ProductCardData[];
 }) {
   return (
     <main className="flex-1 pb-12">
       <h1 className="sr-only">森町マルシェ</h1>
+      <HomeCarousel slides={slides} />
       {sections.map((section, index) => (
         <HomeSection
           key={section.sectionId}
           section={section}
-          // ページの最初に見えるのは、最初のセクションの、左の2枚である。
-          preloadCount={index === 0 ? 2 : 0}
+          // カルーセルがないときに、ページの最初に見えるのは、最初のセクションの、左の2枚である。
+          preloadCount={slides.length === 0 && index === 0 ? 2 : 0}
         />
       ))}
       <section
@@ -49,8 +54,10 @@ export function HomeView({
                   key={product.productId}
                   product={product}
                   showSeller
-                  // セクションがあるときは、「新しい商品」は、ページの最初には見えない。
-                  preload={sections.length === 0 && index < 2}
+                  // カルーセルかセクションがあるときは、「新しい商品」は、ページの最初には見えない。
+                  preload={
+                    slides.length === 0 && sections.length === 0 && index < 2
+                  }
                 />
               ))}
             </CardRow>

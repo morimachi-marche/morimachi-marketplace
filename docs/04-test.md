@@ -339,6 +339,10 @@
 | FR-339 | SYS-041、ENT-038、ENT-039、AUTH-039、SCR-061、SCR-065、OPS-001 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、森びとのセクションを追加し、名前で検索して並べ、並べ替え、外し、削除する。トップページには、ページを公開している森びとだけが出る(FR-337〜FR-339、FR-341)」<br>`tests/e2e/home-sections.serial.spec.ts`「商品のセクションは、トップページに8件まで出て、「もっと見る」で、すべてを並べたページに移る。セクションの順は、管理者の画面で変えられる(FR-337〜FR-340)」 |
 | FR-340 | SYS-041、SCR-061、SCR-065 |  |  | `tests/e2e/home-sections.serial.spec.ts`「商品のセクションは、トップページに8件まで出て、「もっと見る」で、すべてを並べたページに移る。セクションの順は、管理者の画面で変えられる(FR-337〜FR-340)」 |
 | FR-341 | SYS-041、SCR-061、SCR-065 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、森びとのセクションを追加し、名前で検索して並べ、並べ替え、外し、削除する。トップページには、ページを公開している森びとだけが出る(FR-337〜FR-339、FR-341)」 |
+| FR-342 | SYS-025、SYS-041、ENT-040、AUTH-039、SCR-068、SCR-069、OPS-043 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
+| FR-343 | SYS-041、ENT-040、SCR-069 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
+| FR-344 | SYS-041、ENT-040、AUTH-039、SCR-061、OPS-001、OPS-002 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
+| FR-345 | SCR-061 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |

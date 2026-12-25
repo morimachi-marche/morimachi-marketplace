@@ -15,7 +15,11 @@ const notificationMocks = vi.hoisted(() => ({
 const productMocks = vi.hoisted(() => ({
   deleteUnusedProductPhotos: vi.fn(),
 }));
+const adminMocks = vi.hoisted(() => ({
+  deleteUnusedHomeCarouselPhotos: vi.fn(),
+}));
 
+vi.mock("@/modules/admin", () => adminMocks);
 vi.mock("@/modules/product", () => productMocks);
 vi.mock("@/modules/producer", () => producerMocks);
 vi.mock("@/modules/notification", () => notificationMocks);
@@ -46,6 +50,10 @@ beforeEach(() => {
     deleted: 0,
     failed: 0,
   });
+  adminMocks.deleteUnusedHomeCarouselPhotos.mockResolvedValue({
+    deleted: 0,
+    failed: 0,
+  });
   notificationMocks.sendNotification.mockResolvedValue("sent");
   vi.stubEnv("CRON_SECRET", secret);
 });
@@ -63,6 +71,7 @@ describe("1日1回の処理の入口", () => {
     expect(producerMocks.checkProducerStripeAccounts).not.toHaveBeenCalled();
     expect(productMocks.deleteUnusedProductPhotos).not.toHaveBeenCalled();
     expect(producerMocks.deleteUnusedProducerPhotos).not.toHaveBeenCalled();
+    expect(adminMocks.deleteUnusedHomeCarouselPhotos).not.toHaveBeenCalled();
   });
 
   it("生産者の Stripe のアカウントを突き合わせ、記録した知らせを送る(OPS-041、IF-083)", async () => {
@@ -109,6 +118,7 @@ describe("1日1回の処理の入口", () => {
   it.each([
     ["商品の写真", productMocks.deleteUnusedProductPhotos],
     ["生産者のページの画像", producerMocks.deleteUnusedProducerPhotos],
+    ["カルーセルの画像", adminMocks.deleteUnusedHomeCarouselPhotos],
   ])(
     "使われていない%sを消し、消せないものがあるときと、例外のときは、500 を返す(OPS-043)",
     async (_, deleteUnused) => {
@@ -119,9 +129,12 @@ describe("1日1回の処理の入口", () => {
       expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
       deleteUnused.mockRejectedValueOnce(new Error("接続できない"));
       expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
-      // 片方が失敗しても、もう片方は行う。
+      // 1つが失敗しても、残りは行う。
       expect(productMocks.deleteUnusedProductPhotos).toHaveBeenCalledTimes(3);
       expect(producerMocks.deleteUnusedProducerPhotos).toHaveBeenCalledTimes(3);
+      expect(adminMocks.deleteUnusedHomeCarouselPhotos).toHaveBeenCalledTimes(
+        3,
+      );
     },
   );
 });

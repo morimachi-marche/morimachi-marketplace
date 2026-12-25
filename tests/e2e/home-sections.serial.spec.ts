@@ -4,7 +4,9 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { type Admin, createStaff } from "../support/account-fixtures";
 import { enrollFirstFactor } from "../support/e2e-member";
+import { deleteAllHomeCarouselSlides } from "../support/home-carousel-fixtures";
 import { createHomeSection } from "../support/home-section-fixtures";
+import { createPhotoWithLocation } from "../support/photo";
 import {
   createProducer,
   setProducerPage,
@@ -20,6 +22,10 @@ import { createTestSupabase } from "../support/supabase";
 // ほかのテストの森びとと商品も、候補に並ぶため、このテストだけの言葉を名前に入れて、名前で検索して選ぶ。
 // 管理者だけが書けること、上限、出してよいものだけを返すことは、pgTAP のテスト
 // (supabase/tests/database/home_sections.test.sql)で確かめる。
+// トップページのカルーセル(Issue #448)も、サイトに1つの並びで、枚数の上限(8枚)があるため、このファイルで確かめる
+// (ほかの E2E テストが終わってから動くファイルは、1つにまとめる。CONTRIBUTING.md の「フォルダ構成」)。
+// カルーセルの、管理者だけが書けること、上限、画像がファイルの保存にあることの確かめは、pgTAP のテスト
+// (supabase/tests/database/home_carousel.test.sql)で確かめる。
 
 test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 10_000 });
@@ -499,4 +505,294 @@ test("記録にないセクションのページは、見つからないと示�
       page.getByRole("heading", { name: "ページが見つかりません" }),
     ).toBeVisible();
   }
+});
+
+// トップページのカルーセル。
+function homeCarousel(page: Page): Locator {
+  return visibleMain(page).getByRole("region", {
+    name: "おすすめ",
+    exact: true,
+  });
+}
+
+test("ログインしていない人は、カルーセルの画面を開けず、管理者の入口へ移る(AUTH-008)", async ({
+  page,
+}) => {
+  for (const path of [
+    "/admin/home-carousel",
+    "/admin/home-carousel/new",
+    `/admin/home-carousel/${randomUUID()}`,
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin\/login$/);
+  }
+});
+
+test("スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)", async ({
+  page,
+  browser,
+}) => {
+  // カルーセルは、サイトに1つの並びである。前の実行で残った画像があると、枚数と順が変わるため、始める前に消す。
+  await deleteAllHomeCarouselSlides();
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  const mark = randomUUID().slice(0, 8);
+  const firstHeading = `とうもろこし${mark}`;
+  const secondHeading = `そば打ち${mark}`;
+
+  // 画像が1枚もない間は、トップページにカルーセルを出さない。
+  const visitorContext = await browser.newContext();
+  const visitor = await visitorContext.newPage();
+  await visitor.goto("/");
+  await expect(
+    visibleMain(visitor).getByRole("heading", { name: "新しい商品" }),
+  ).toBeVisible();
+  await expect(homeCarousel(visitor)).toHaveCount(0);
+
+  await signInAsAdmin(page, staff);
+  await page.getByRole("link", { name: "トップページのカルーセル" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "トップページのカルーセル" }),
+  ).toBeVisible();
+  await expect(
+    visibleMain(page).getByText("画像は、まだありません。", { exact: false }),
+  ).toBeVisible();
+  await visibleMain(page).getByRole("link", { name: "画像を登録する" }).click();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\/new$/);
+
+  // 何も入れずに送ると、登録されず、入れていない項目が示される。
+  const register = visibleMain(page).getByRole("button", {
+    name: "画像を登録する",
+  });
+  await register.click();
+  await expect(
+    visibleMain(page)
+      .getByRole("alert")
+      .filter({ hasText: "入力していない必須の項目が3つあります。" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\/new$/);
+
+  // 写真でないファイルは加えず、理由を示す。
+  const photoInput = visibleMain(page).getByLabel("画像", { exact: true });
+  await photoInput.setInputFiles({
+    name: "memo.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("memo"),
+  });
+  await expect(
+    visibleMain(page).getByText("「memo.txt」は、写真として読み込めません。", {
+      exact: false,
+    }),
+  ).toBeVisible();
+
+  // 画像を選ぶと、その場で送る。見出しと一言を入れると、トップページでの見え方に、すぐに出る。
+  const photo = await createPhotoWithLocation(page, {
+    width: 800,
+    height: 600,
+    color: "#3f7a1d",
+  });
+  await photoInput.setInputFiles({
+    name: "corn.jpg",
+    mimeType: "image/jpeg",
+    buffer: photo,
+  });
+  await expect(
+    visibleMain(page).getByText("別の画像に差し替える"),
+  ).toBeVisible();
+  await visibleMain(page)
+    .getByLabel("見出し", { exact: true })
+    .fill(firstHeading);
+  await visibleMain(page).getByLabel("見出しの下の一言").fill("朝どれです");
+  const preview = visibleMain(page).getByRole("group", {
+    name: "トップページでの見え方",
+  });
+  await expect(preview).toContainText(firstHeading);
+  await expect(preview).toContainText("朝どれです");
+
+  // ほかのサイトのページは、移る先に指定できない。
+  const link = visibleMain(page).getByLabel("押したときに開くページ");
+  await link.fill("https://example.com/products");
+  await register.click();
+  await expect(
+    visibleMain(page).getByText(
+      "このサイトの中のページのアドレスを入れてください。",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\/new$/);
+
+  await link.fill("/products");
+  await register.click();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\?result=created$/);
+  await expect(
+    visibleMain(page).getByText("画像を登録しました。"),
+  ).toBeVisible();
+
+  // 2枚目を登録する。
+  await visibleMain(page).getByRole("link", { name: "画像を登録する" }).click();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\/new$/);
+  await visibleMain(page).getByLabel("画像", { exact: true }).setInputFiles({
+    name: "soba.jpg",
+    mimeType: "image/jpeg",
+    buffer: photo,
+  });
+  await expect(
+    visibleMain(page).getByText("別の画像に差し替える"),
+  ).toBeVisible();
+  await visibleMain(page)
+    .getByLabel("見出し", { exact: true })
+    .fill(secondHeading);
+  await visibleMain(page)
+    .getByLabel("押したときに開くページ")
+    .fill("/producers");
+  await visibleMain(page)
+    .getByRole("button", { name: "画像を登録する" })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\?result=created$/);
+  const rows = visibleMain(page)
+    .getByRole("list", { name: "カルーセルの画像" })
+    .getByRole("listitem");
+  await expect(rows).toHaveText([
+    new RegExp(`^${firstHeading}`),
+    new RegExp(`^${secondHeading}`),
+  ]);
+
+  // トップページのいちばん上に、登録した順に出る。画像は、ファイルの保存から読めて、押すと、決めたページが開く。
+  await visitor.goto("/");
+  const carousel = homeCarousel(visitor);
+  await expect(carousel).toBeVisible();
+  const slides = carousel.getByRole("link");
+  await expect(slides).toHaveText([
+    new RegExp(`^${firstHeading}朝どれです$`),
+    new RegExp(`^${secondHeading}$`),
+  ]);
+  await expect(slides.first()).toHaveAttribute("href", "/products");
+  await expect(slides.nth(1)).toHaveAttribute("href", "/producers");
+  await expect
+    .poll(() =>
+      slides
+        .first()
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  // カルーセルは、ページの見出しの並び(セクション、新しい商品)より上にある。
+  const carouselTop = (await carousel.boundingBox())!.y;
+  const newProductsTop = (await visibleMain(visitor)
+    .getByRole("heading", { name: "新しい商品" })
+    .boundingBox())!.y;
+  expect(carouselTop).toBeLessThan(newProductsTop);
+  // 流れているときは「止める」、止めたあとは「再生する」と出る。
+  await carousel.getByRole("button", { name: "止める" }).click();
+  await expect(
+    carousel.getByRole("button", { name: "再生する" }),
+  ).toBeVisible();
+  // 点を押すと、その画像が、今の1枚になる。
+  await carousel.getByRole("button", { name: "2枚目の画像を見る" }).click();
+  await expect(
+    carousel.getByRole("button", { name: "2枚目の画像を見る" }),
+  ).toHaveAttribute("aria-current", "true");
+  await slides.nth(1).click();
+  await expect(visitor).toHaveURL(/\/producers$/);
+
+  // 並べ替えると、トップページの順が変わる。
+  await visibleMain(page)
+    .getByRole("button", { name: `「${secondHeading}」を上へ動かす` })
+    .click();
+  await expect(rows).toHaveText([
+    new RegExp(`^${secondHeading}`),
+    new RegExp(`^${firstHeading}`),
+  ]);
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、並べ替えのボタンを押せないため、押せるようになるのを待つ。
+  await expect(
+    visibleMain(page).getByRole("button", {
+      name: `「${secondHeading}」を下へ動かす`,
+    }),
+  ).toBeEnabled();
+  await visitor.goto("/");
+  await expect(homeCarousel(visitor).getByRole("link")).toHaveText([
+    new RegExp(`^${secondHeading}$`),
+    new RegExp(`^${firstHeading}朝どれです$`),
+  ]);
+
+  // 行を押すと、編集の画面が開く。見出しと移る先を変えて保存すると、トップページに出る。
+  await rows.filter({ hasText: firstHeading }).getByRole("link").click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "カルーセルの画像の編集" }),
+  ).toBeVisible();
+  const editedHeading = `甘いとうもろこし${mark}`;
+  await visibleMain(page)
+    .getByLabel("見出し", { exact: true })
+    .fill(editedHeading);
+  await visibleMain(page)
+    .getByLabel("押したときに開くページ")
+    .fill("/producers?from=carousel");
+  await visibleMain(page)
+    .getByRole("button", { name: "変更を保存する" })
+    .click();
+  await expect(
+    visibleMain(page)
+      .getByRole("status")
+      .filter({ hasText: "変更を保存しました。" }),
+  ).toBeVisible();
+  await visitor.goto("/");
+  const edited = homeCarousel(visitor)
+    .getByRole("link")
+    .filter({ hasText: editedHeading });
+  await expect(edited).toHaveAttribute("href", "/producers?from=carousel");
+
+  // 削除は、確認のあとに行う。キャンセルすると、削除しない。
+  await visibleMain(page)
+    .getByRole("button", { name: "この画像を削除する" })
+    .click();
+  const confirmation = visibleMain(page).getByRole("group", {
+    name: `「${editedHeading}」の削除の確認`,
+  });
+  await confirmation.getByRole("button", { name: "キャンセル" }).click();
+  await expect(confirmation).toHaveCount(0);
+  await visibleMain(page)
+    .getByRole("button", { name: "この画像を削除する" })
+    .click();
+  await confirmation.getByRole("button", { name: "削除する" }).click();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\?result=deleted$/);
+  await expect(
+    visibleMain(page).getByText("画像を削除しました。"),
+  ).toBeVisible();
+  await expect(rows).toHaveText([new RegExp(`^${secondHeading}`)]);
+  await visitor.goto("/");
+  await expect(homeCarousel(visitor).getByRole("link")).toHaveText([
+    new RegExp(`^${secondHeading}$`),
+  ]);
+  // 1枚だけのときは、送る操作(点、「止める」)を出さない。
+  await expect(homeCarousel(visitor).getByRole("button")).toHaveCount(0);
+
+  // 残りの1枚も削除すると、トップページから、カルーセルがなくなる(ほかのテストに、画像を残さない)。
+  await rows.getByRole("link").click();
+  await visibleMain(page)
+    .getByRole("button", { name: "この画像を削除する" })
+    .click();
+  await visibleMain(page)
+    .getByRole("group", { name: `「${secondHeading}」の削除の確認` })
+    .getByRole("button", { name: "削除する" })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/home-carousel\?result=deleted$/);
+  await visitor.goto("/");
+  await expect(
+    visibleMain(visitor).getByRole("heading", { name: "新しい商品" }),
+  ).toBeVisible();
+  await expect(homeCarousel(visitor)).toHaveCount(0);
+
+  await visitorContext.close();
+});
+
+test("記録にないカルーセルの画像の編集の画面は、見つからないと示す", async ({
+  page,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  await signInAsAdmin(page, staff);
+  await page.goto(`/admin/home-carousel/${randomUUID()}`);
+  await expect(
+    page.getByRole("heading", { name: "ページが見つかりません" }),
+  ).toBeVisible();
 });

@@ -1,17 +1,34 @@
 import "server-only";
 
+import { requireEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createUserClient } from "@/lib/supabase/user";
 import { getSignedInAccount } from "@/modules/account";
 import { toPublicProductSummary } from "@/modules/product";
 
+import * as homeCarousel from "./home-carousel";
 import * as homeSections from "./home-sections";
 import * as recipients from "./recipients";
 
-// 管理者の機能(基本設計書の SYS-041)。管理者(ENT-025)と、トップページのセクション(Issue #436)のデータを持つ。
+// 管理者の機能(基本設計書の SYS-041)。管理者(ENT-025)、トップページのセクション(Issue #436)、
+// トップページのカルーセル(Issue #448)のデータを持つ。
 
 export type { AdminRecipient } from "./recipients";
+export type {
+  CreateHomeCarouselSlideResult,
+  DeleteHomeCarouselSlideResult,
+  HomeCarouselField,
+  HomeCarouselInput,
+  HomeCarouselSlide,
+  MoveHomeCarouselSlideResult,
+  UpdateHomeCarouselSlideResult,
+} from "./home-carousel";
+export {
+  HOME_CAROUSEL_HEADING_MAX_LENGTH,
+  HOME_CAROUSEL_NOTE_MAX_LENGTH,
+  HOME_CAROUSEL_SLIDES_MAX,
+} from "./home-carousel";
 export type {
   AddHomeSectionItemResult,
   AdminHomeSection,
@@ -173,4 +190,115 @@ export function getPublicHomeSection(
   sectionId: string,
 ): Promise<homeSections.PublicHomeSection | null> {
   return homeSections.getPublicHomeSection(homeSectionPublicDeps(), sectionId);
+}
+
+// トップページのカルーセルの書き込み。ログインを終えた管理者(オーナーとスタッフ)だけが使える。
+// 入口(Server Action)は、リクエストごとの検証(AUTH-030)のあとに呼ぶ。
+function homeCarouselWriteDeps() {
+  return {
+    db: createAdminClient(),
+    getSignedInAccount,
+    siteUrl: requireEnv("SITE_URL"),
+  };
+}
+
+// カルーセルの画像を1枚送るための URL を出す。ログインを終えた管理者でないときは、null を返す。
+export function createHomeCarouselPhotoUpload(accessToken: string) {
+  return homeCarousel.createHomeCarouselPhotoUpload(
+    { createUserClient, getSignedInAccount },
+    accessToken,
+  );
+}
+
+// カルーセルの画像を見る URL。
+export function homeCarouselPhotoUrl(path: string): string {
+  return homeCarousel.homeCarouselPhotoUrl(requireEnv("SUPABASE_URL"), path);
+}
+
+// カルーセルに、画像を登録する(SCR-061 のいちばん上に出す)。
+export function createHomeCarouselSlide(
+  accessToken: string,
+  input: homeCarousel.HomeCarouselInput,
+): Promise<homeCarousel.CreateHomeCarouselSlideResult> {
+  return homeCarousel.createHomeCarouselSlide(
+    homeCarouselWriteDeps(),
+    accessToken,
+    input,
+  );
+}
+
+// カルーセルの画像の、画像、見出し、一言、移る先を変える。
+export function updateHomeCarouselSlide(
+  accessToken: string,
+  slideId: string,
+  input: homeCarousel.HomeCarouselInput,
+): Promise<homeCarousel.UpdateHomeCarouselSlideResult> {
+  return homeCarousel.updateHomeCarouselSlide(
+    homeCarouselWriteDeps(),
+    accessToken,
+    slideId,
+    input,
+  );
+}
+
+// カルーセルから、画像を削除する。
+export function deleteHomeCarouselSlide(
+  accessToken: string,
+  slideId: string,
+): Promise<homeCarousel.DeleteHomeCarouselSlideResult> {
+  return homeCarousel.deleteHomeCarouselSlide(
+    homeCarouselWriteDeps(),
+    accessToken,
+    slideId,
+  );
+}
+
+// 画像を、並びの position 番目(1 から数える)に動かす。
+export function moveHomeCarouselSlide(
+  accessToken: string,
+  slideId: string,
+  position: number,
+): Promise<homeCarousel.MoveHomeCarouselSlideResult> {
+  return homeCarousel.moveHomeCarouselSlide(
+    homeCarouselWriteDeps(),
+    accessToken,
+    slideId,
+    position,
+  );
+}
+
+// 管理者の画面の、カルーセルの画像の一覧。その人のセッションで読む(AUTH-040)。
+export function listHomeCarouselSlides(
+  accessToken: string,
+): Promise<homeCarousel.HomeCarouselSlide[]> {
+  return homeCarousel.listHomeCarouselSlides({ createUserClient }, accessToken);
+}
+
+// 管理者の画面の、カルーセルの画像1枚。その人のセッションで読む(AUTH-040)。
+export function getHomeCarouselSlide(
+  accessToken: string,
+  slideId: string,
+): Promise<homeCarousel.HomeCarouselSlide | null> {
+  return homeCarousel.getHomeCarouselSlide(
+    { createUserClient },
+    accessToken,
+    slideId,
+  );
+}
+
+// トップページ(SCR-061)に出すカルーセルの画像。ログインしていない人の立場で読む(AUTH-040)。
+export function listPublicHomeCarouselSlides(): Promise<
+  homeCarousel.HomeCarouselSlide[]
+> {
+  return homeCarousel.listPublicHomeCarouselSlides({ createPublicClient });
+}
+
+// どの画像にも使われていないカルーセルのファイルを消す(OPS-043)。1日1回の処理が呼ぶ。
+export function deleteUnusedHomeCarouselPhotos(): Promise<{
+  deleted: number;
+  failed: number;
+}> {
+  return homeCarousel.deleteUnusedHomeCarouselPhotos({
+    db: createAdminClient(),
+  });
 }
