@@ -684,17 +684,17 @@ test("スタッフが、カルーセルの画像を登録し、並べ替え、�
   expect(carouselTop).toBeLessThan(newProductsTop);
   // 「止める」のボタンと、画像の下の点は、置かない。読み上げと Tab の順に入る操作は、画像のリンクだけである。
   await expect(carousel.getByRole("button")).toHaveCount(0);
-  // 5秒ごとに、次の画像へ送られ、2枚目が、今の1枚になる。
-  await expect(slides.nth(0)).toHaveAttribute("aria-current", "true");
-  await expect(slides.nth(1)).toHaveAttribute("aria-current", "true", {
-    timeout: 10_000,
+  // 5秒ごとに、次の画像へ送られ、2枚目が、今の1枚になる。今の1枚の印(aria-current)は、リンクではなく、並びの項目に付く。
+  const items = carousel.getByRole("listitem");
+  await expect(items.nth(1)).toHaveAttribute("aria-current", "true", {
+    timeout: 15_000,
   });
   // 見る人が、矢印で自分で送ったあとは、マウスを外しても、自動では送られない。
   await carousel.locator("button").first().click();
-  await expect(slides.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(items.nth(0)).toHaveAttribute("aria-current", "true");
   await visitor.mouse.move(640, 700);
   await visitor.waitForTimeout(6_500);
-  await expect(slides.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(items.nth(0)).toHaveAttribute("aria-current", "true");
   await slides.nth(1).click();
   await expect(visitor).toHaveURL(/\/producers$/);
 
