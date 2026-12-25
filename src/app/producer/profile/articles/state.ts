@@ -63,18 +63,3 @@ export const ARTICLE_LIST_RESULTS = {
 } as const;
 
 export type ArticleListResult = keyof typeof ARTICLE_LIST_RESULTS;
-
-// 順を変える操作の結果。一覧は、その場で並べ直す。via は、どの操作で動かしたか(動かしたあとに、同じ操作の場所に戻るため)。
-// at は、同じ結果が続いても、知らせ直すための値である。
-export type MoveVia = "up" | "down" | "drag";
-
-export type MoveArticleState =
-  | { status: "idle" }
-  | {
-      status: "moved" | "unchanged" | "missing";
-      articleId: string;
-      via: MoveVia;
-      at: number;
-    };
-
-export const initialMoveArticleState = { status: "idle" } as const;

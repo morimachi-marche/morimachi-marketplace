@@ -188,24 +188,23 @@ describe("deleteArticleAction", () => {
 });
 
 describe("moveArticleAction", () => {
-  const up = form({ articleId: ARTICLE_ID, position: "2", via: "up" });
+  const move = form({ id: ARTICLE_ID, position: "2" });
 
   it("ログインしていないときは、何も変えず、記事の一覧を開き直す", async () => {
     mocks.getLoggedInMember.mockResolvedValue(null);
-    await expect(moveArticleAction(idle, up)).rejects.toThrow(
+    await expect(moveArticleAction(idle, move)).rejects.toThrow(
       `redirect:${LIST}`,
     );
     expect(mocks.moveProducerPageArticle).not.toHaveBeenCalled();
   });
 
   it.each(["moved", "unchanged"])(
-    "%s のときは、ページを移らずに一覧を読み直し、動かした記事と操作を返す",
+    "%s のときは、ページを移らずに一覧を読み直し、動かした記事を返す",
     async (result) => {
       mocks.moveProducerPageArticle.mockResolvedValue(result);
-      expect(await moveArticleAction(idle, up)).toMatchObject({
+      expect(await moveArticleAction(idle, move)).toMatchObject({
         status: result,
-        articleId: ARTICLE_ID,
-        via: "up",
+        id: ARTICLE_ID,
       });
       expect(mocks.moveProducerPageArticle).toHaveBeenCalledWith(
         "access-1",
@@ -216,28 +215,10 @@ describe("moveArticleAction", () => {
     },
   );
 
-  it.each([
-    ["down", "down"],
-    ["drag", "drag"],
-    ["", "drag"],
-    ["other", "drag"],
-  ])("操作の名前 %s は、%s として返す", async (sent, via) => {
-    mocks.moveProducerPageArticle.mockResolvedValue("moved");
-    expect(
-      await moveArticleAction(
-        idle,
-        form({ articleId: ARTICLE_ID, position: "1", via: sent }),
-      ),
-    ).toMatchObject({ status: "moved", via });
-  });
-
   it("数字でない位置は、そのままモジュールに渡し、モジュールが断る", async () => {
     mocks.moveProducerPageArticle.mockResolvedValue("invalid");
     expect(
-      await moveArticleAction(
-        idle,
-        form({ articleId: ARTICLE_ID, position: "x", via: "drag" }),
-      ),
+      await moveArticleAction(idle, form({ id: ARTICLE_ID, position: "x" })),
     ).toMatchObject({ status: "missing" });
     expect(mocks.moveProducerPageArticle).toHaveBeenCalledWith(
       "access-1",
@@ -250,9 +231,9 @@ describe("moveArticleAction", () => {
     "%s のときは、一覧を読み直し、動かせなかったことを返す",
     async (result) => {
       mocks.moveProducerPageArticle.mockResolvedValue(result);
-      expect(await moveArticleAction(idle, up)).toMatchObject({
+      expect(await moveArticleAction(idle, move)).toMatchObject({
         status: "missing",
-        articleId: ARTICLE_ID,
+        id: ARTICLE_ID,
       });
       expect(mocks.refresh).toHaveBeenCalledTimes(1);
     },
@@ -260,7 +241,7 @@ describe("moveArticleAction", () => {
 
   it("森びとでないときは、記事の一覧を開き直す", async () => {
     mocks.moveProducerPageArticle.mockResolvedValue("not_producer");
-    await expect(moveArticleAction(idle, up)).rejects.toThrow(
+    await expect(moveArticleAction(idle, move)).rejects.toThrow(
       `redirect:${LIST}`,
     );
     expect(mocks.refresh).not.toHaveBeenCalled();

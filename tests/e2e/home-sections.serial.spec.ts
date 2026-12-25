@@ -4,6 +4,10 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { type Admin, createStaff } from "../support/account-fixtures";
 import { enrollFirstFactor } from "../support/e2e-member";
+import {
+  dropWithKeyboard,
+  liftAndMoveWithKeyboard,
+} from "../support/e2e-sortable";
 import { deleteAllHomeCarouselSlides } from "../support/home-carousel-fixtures";
 import { createHomeSection } from "../support/home-section-fixtures";
 import { createPhotoWithLocation } from "../support/photo";
@@ -200,23 +204,25 @@ test("スタッフが、森びとのセクションを追加し、名前で検�
     visitor.getByRole("heading", { level: 1, name: firstName }),
   ).toBeVisible();
 
-  // 「↑」で動かすと、順が入れ替わり、同じ行の操作の場所に戻る。開き直しても、動かした順のままである。
-  const moveUp = visibleMain(page).getByRole("button", {
-    name: `「${secondName}」を上へ動かす`,
+  // キーボードで、つまみを持って動かすと、順が入れ替わり、同じ行のつまみに戻る。「↑」「↓」のボタンは、ない。
+  await expect(
+    visibleMain(page).getByRole("button", { name: /へ動かす$/ }),
+  ).toHaveCount(0);
+  const secondHandle = visibleMain(page).getByRole("button", {
+    name: `「${secondName}」の順番を変える`,
   });
-  await moveUp.click();
+  await liftAndMoveWithKeyboard(page, secondHandle, "ArrowUp", [
+    "2件のうち1番目です。",
+  ]);
+  await dropWithKeyboard(page);
   await expect(items).toHaveText([
     new RegExp(`^${secondName}`),
     new RegExp(`^${firstName}`),
   ]);
-  await expect(moveUp).toBeDisabled();
-  await expect(
-    visibleMain(page).getByRole("button", {
-      name: `「${secondName}」を下へ動かす`,
-    }),
-  ).toBeFocused();
+  await expect(secondHandle).toBeEnabled();
+  await expect(secondHandle).toBeFocused();
 
-  // つまみを押したまま動かしても、順が入れ替わる。
+  // つまみを押したまま動かしても、順が入れ替わる。開き直しても、動かした順のままである。
   const handles = visibleMain(page)
     .getByRole("list", { name: "並べる森びと" })
     .locator("[data-drag-handle]");
@@ -235,9 +241,9 @@ test("スタッフが、森びとのセクションを追加し、名前で検�
       { timeout: 3_000 },
     );
   }).toPass();
-  // 動かした順は、保存が終わる前に画面に出る。保存の間は、並べ替えのボタンを押せないため、押せるようになるのを待ってから、開き直す
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、つまみを押せないため、押せるようになるのを待ってから、開き直す
   // (保存が終わる前に開き直すと、前の順が読まれる)。
-  await expect(moveUp).toBeEnabled();
+  await expect(secondHandle).toBeEnabled();
   await page.reload();
   await expect(
     visibleMain(page)
@@ -446,19 +452,27 @@ test("商品のセクションは、トップページに8件まで出て、「�
   await expect(rows.first()).toContainText(
     "1件は、公開されていないため、トップページに出ていません。",
   );
-  await visibleMain(page)
-    .getByRole("button", { name: `「${producerHeading}」を上へ動かす` })
-    .click();
+  const producerHandle = visibleMain(page).getByRole("button", {
+    name: `「${producerHeading}」の順番を変える`,
+  });
+  // ほかのセクションも並ぶため、知らせに出る件数と位置は、今の一覧から数える。
+  const sectionNames = await visibleMain(page)
+    .getByRole("list", { name: "セクション" })
+    .getByRole("listitem")
+    .allTextContents();
+  const producerIndex = sectionNames.findIndex((text) =>
+    text.startsWith(producerHeading),
+  );
+  await liftAndMoveWithKeyboard(page, producerHandle, "ArrowUp", [
+    `${sectionNames.length}件のうち${producerIndex}番目です。`,
+  ]);
+  await dropWithKeyboard(page);
   await expect(rows).toHaveText([
     new RegExp(`^${producerHeading}`),
     new RegExp(`^${productHeading}`),
   ]);
-  // 動かした順は、保存が終わる前に画面に出る。保存の間は、並べ替えのボタンを押せないため、押せるようになるのを待つ。
-  await expect(
-    visibleMain(page).getByRole("button", {
-      name: `「${producerHeading}」を下へ動かす`,
-    }),
-  ).toBeEnabled();
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、つまみを押せないため、押せるようになるのを待つ。
+  await expect(producerHandle).toBeEnabled();
   await visitor.goto("/");
   await expect(homeSection(visitor, productHeading)).toBeVisible();
   const moved = await visibleMain(visitor)
@@ -699,19 +713,19 @@ test("スタッフが、カルーセルの画像を登録し、並べ替え、�
   await expect(visitor).toHaveURL(/\/producers$/);
 
   // 並べ替えると、トップページの順が変わる。
-  await visibleMain(page)
-    .getByRole("button", { name: `「${secondHeading}」を上へ動かす` })
-    .click();
+  const secondHandle = visibleMain(page).getByRole("button", {
+    name: `「${secondHeading}」の順番を変える`,
+  });
+  await liftAndMoveWithKeyboard(page, secondHandle, "ArrowUp", [
+    "2件のうち1番目です。",
+  ]);
+  await dropWithKeyboard(page);
   await expect(rows).toHaveText([
     new RegExp(`^${secondHeading}`),
     new RegExp(`^${firstHeading}`),
   ]);
-  // 動かした順は、保存が終わる前に画面に出る。保存の間は、並べ替えのボタンを押せないため、押せるようになるのを待つ。
-  await expect(
-    visibleMain(page).getByRole("button", {
-      name: `「${secondHeading}」を下へ動かす`,
-    }),
-  ).toBeEnabled();
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、つまみを押せないため、押せるようになるのを待つ。
+  await expect(secondHandle).toBeEnabled();
   await visitor.goto("/");
   await expect(homeCarousel(visitor).getByRole("link")).toHaveText([
     new RegExp(`^${secondHeading}$`),

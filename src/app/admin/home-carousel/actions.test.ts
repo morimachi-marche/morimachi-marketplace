@@ -260,17 +260,16 @@ describe("deleteSlideAction", () => {
 });
 
 describe("moveSlideAction", () => {
-  const data = form({ id: SLIDE_ID, position: "3", via: "down" });
+  const data = form({ id: SLIDE_ID, position: "3" });
 
   it.each(["moved", "unchanged"] as const)(
-    "モジュールが %s を返したら、その場で読み直し、動かした操作とともに返す",
+    "モジュールが %s を返したら、その場で読み直し、動かした画像を返す",
     async (status) => {
       mocks.moveHomeCarouselSlide.mockResolvedValue({ status });
 
       expect(await moveSlideAction(idle, data)).toMatchObject({
         status,
         id: SLIDE_ID,
-        via: "down",
       });
       expect(mocks.moveHomeCarouselSlide).toHaveBeenCalledWith(
         "access",

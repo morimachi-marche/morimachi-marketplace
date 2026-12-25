@@ -3,6 +3,10 @@
 import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 
+import {
+  readMoveForm,
+  type SortableMoveState,
+} from "@/components/sortable-list-state";
 import { getLoggedInMember } from "@/lib/current-member";
 import {
   type ArticleInput,
@@ -17,8 +21,6 @@ import {
   type ArticleFormState,
   type ArticleListResult,
   ARTICLES_PATH,
-  type MoveArticleState,
-  type MoveVia,
 } from "./state";
 
 // 紹介の記事(こだわり)の画面の入口(FR-291)。入力を確かめ、モジュールを呼ぶだけにする(SYS-050)。
@@ -100,32 +102,24 @@ export async function deleteArticleAction(formData: FormData): Promise<void> {
 // 記事を、並びの position 番目に動かす。ページを移らず、その場で一覧を読み直す
 // (ページを移ると、画面がページの上に戻り、続けて動かせないため)。
 export async function moveArticleAction(
-  _previous: MoveArticleState,
+  _previous: SortableMoveState,
   formData: FormData,
-): Promise<MoveArticleState> {
-  const articleId = text(formData.get("articleId"));
-  const position = Number(text(formData.get("position")));
-  const viaInput = text(formData.get("via"));
-  const via: MoveVia =
-    viaInput === "up" || viaInput === "down" ? viaInput : "drag";
+): Promise<SortableMoveState> {
+  const { id, position } = readMoveForm(formData);
   const accessToken = await accessTokenOrReopen();
-  const result = await moveProducerPageArticle(
-    accessToken,
-    articleId,
-    position,
-  );
+  const result = await moveProducerPageArticle(accessToken, id, position);
   switch (result) {
     case "not_producer":
       redirect(ARTICLES_PATH);
     case "moved":
     case "unchanged":
       refresh();
-      return { status: result, articleId, via, at: Date.now() };
+      return { status: result, id, at: Date.now() };
     case "not_found":
     case "invalid":
       // ほかの画面で、記事が削除されたか、記事の数が変わった。一覧を読み直して、今の状態を示す。
       refresh();
-      return { status: "missing", articleId, via, at: Date.now() };
+      return { status: "missing", id, at: Date.now() };
   }
 }
 

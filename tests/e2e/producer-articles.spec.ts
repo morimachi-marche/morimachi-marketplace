@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  dropWithKeyboard,
+  expectSortAnnouncement,
+  liftAndMoveWithKeyboard,
+} from "../support/e2e-sortable";
 import { createPhotoWithLocation } from "../support/photo";
 import {
   addProducerPageArticles,
@@ -103,46 +108,59 @@ test("生産者は、紹介の記事を登録し、更新し、並べ替え、�
     /^画面から入れた記事/,
   ]);
 
-  // 「↑」「↓」で、1つずつ順を変える。ページを移らずに、その場で並べ直し、押したボタンに戻る。端の記事は、端の向きには動かせない。
-  const moveUp = visibleMain(page).getByRole("button", {
-    name: "「画面から入れた記事」を上へ動かす",
-  });
+  // 「↑」「↓」のボタンは、ない。
   await expect(
-    visibleMain(page).getByRole("button", {
-      name: "「画面から入れた記事」を下へ動かす",
-    }),
-  ).toBeDisabled();
-  await moveUp.click();
+    visibleMain(page).getByRole("button", { name: /へ動かす$/ }),
+  ).toHaveCount(0);
+
+  // キーボードで、つまみに移り、スペースキーで持ち、矢印キーで動かし、スペースキーで置く。ページを移らずに、その場で並べ直し、
+  // 動かした記事のつまみに戻る。
+  const entered = visibleMain(page).getByRole("button", {
+    name: "「画面から入れた記事」の順番を変える",
+  });
+  await liftAndMoveWithKeyboard(page, entered, "ArrowUp", [
+    "3件のうち2番目です。",
+    "3件のうち1番目です。",
+  ]);
+  await dropWithKeyboard(page);
   await expect(items).toHaveText([
-    /^二つ目の記事/,
     /^画面から入れた記事/,
+    /^二つ目の記事/,
     /^三つ目の記事/,
   ]);
-  await expect(moveUp).toBeFocused();
+  // 保存の間は、つまみを押せない。保存が終わると、動かした記事のつまみに戻る。
+  await expect(entered).toBeEnabled();
+  await expect(entered).toBeFocused();
   await expect(page).toHaveURL(
     /\/producer\/profile\/articles\?result=created$/,
   );
-  await moveUp.click();
+  // 持ったあとに Esc キーを押すと、順は変わらない。
+  await liftAndMoveWithKeyboard(page, entered, "ArrowDown", [
+    "3件のうち2番目です。",
+  ]);
+  await page.keyboard.press("Escape");
+  await expectSortAnnouncement(
+    page,
+    "「画面から入れた記事」を動かすのを、やめました。",
+  );
   await expect(items).toHaveText([
     /^画面から入れた記事/,
     /^二つ目の記事/,
     /^三つ目の記事/,
   ]);
-  // いちばん前に着くと、「上へ」は押せなくなり、同じ記事の「下へ」に移る。
-  await expect(moveUp).toBeDisabled();
-  await expect(
-    visibleMain(page).getByRole("button", {
-      name: "「画面から入れた記事」を下へ動かす",
-    }),
-  ).toBeFocused();
-  await visibleMain(page)
-    .getByRole("button", { name: "「三つ目の記事」を上へ動かす" })
-    .click();
+  const third = visibleMain(page).getByRole("button", {
+    name: "「三つ目の記事」の順番を変える",
+  });
+  await liftAndMoveWithKeyboard(page, third, "ArrowUp", [
+    "3件のうち2番目です。",
+  ]);
+  await dropWithKeyboard(page);
   await expect(items).toHaveText([
     /^画面から入れた記事/,
     /^三つ目の記事/,
     /^二つ目の記事/,
   ]);
+  await expect(third).toBeEnabled();
 
   // つまみを押したまま動かすと、間の記事がずれる。開き直しても、動かした順のままである。
   const handles = visibleMain(page).locator("[data-drag-handle]");
@@ -161,6 +179,8 @@ test("生産者は、紹介の記事を登録し、更新し、並べ替え、�
       { timeout: 3_000 },
     );
   }).toPass();
+  // 動かした順は、保存が終わる前に画面に出る。保存の間は、つまみを押せないため、押せるようになるのを待ってから、開き直す。
+  await expect(handles.first()).toBeEnabled();
   await page.reload();
   const reloaded = visibleMain(page)
     .getByRole("list", { name: "記事" })

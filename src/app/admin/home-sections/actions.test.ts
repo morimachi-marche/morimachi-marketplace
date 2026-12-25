@@ -232,17 +232,16 @@ describe.each([
   ["moveSectionAction", moveSectionAction, "moveHomeSection", SECTION_ID],
   ["moveItemAction", moveItemAction, "moveHomeSectionItem", ITEM_ID],
 ] as const)("%s", (_name, action, moduleName, id) => {
-  const data = form({ id, position: "3", via: "down" });
+  const data = form({ id, position: "3" });
 
   it.each(["moved", "unchanged"] as const)(
-    "%s のときは、その場で読み直し、動かした行と操作を返す",
+    "%s のときは、その場で読み直し、動かした行を返す",
     async (status) => {
       mocks[moduleName].mockResolvedValue({ status });
 
       expect(await action(idle, data)).toMatchObject({
         status,
         id,
-        via: "down",
       });
       expect(mocks[moduleName]).toHaveBeenCalledWith("access", id, 3);
       expect(mocks.refresh).toHaveBeenCalledTimes(1);
