@@ -682,16 +682,19 @@ test("スタッフが、カルーセルの画像を登録し、並べ替え、�
     .getByRole("heading", { name: "新しい商品" })
     .boundingBox())!.y;
   expect(carouselTop).toBeLessThan(newProductsTop);
-  // 流れているときは「止める」、止めたあとは「再生する」と出る。
-  await carousel.getByRole("button", { name: "止める" }).click();
-  await expect(
-    carousel.getByRole("button", { name: "再生する" }),
-  ).toBeVisible();
-  // 点を押すと、その画像が、今の1枚になる。
-  await carousel.getByRole("button", { name: "2枚目の画像を見る" }).click();
-  await expect(
-    carousel.getByRole("button", { name: "2枚目の画像を見る" }),
-  ).toHaveAttribute("aria-current", "true");
+  // 「止める」のボタンと、画像の下の点は、置かない。読み上げと Tab の順に入る操作は、画像のリンクだけである。
+  await expect(carousel.getByRole("button")).toHaveCount(0);
+  // 5秒ごとに、次の画像へ送られ、2枚目が、今の1枚になる。
+  await expect(slides.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(slides.nth(1)).toHaveAttribute("aria-current", "true", {
+    timeout: 10_000,
+  });
+  // 見る人が、矢印で自分で送ったあとは、マウスを外しても、自動では送られない。
+  await carousel.locator("button").first().click();
+  await expect(slides.nth(0)).toHaveAttribute("aria-current", "true");
+  await visitor.mouse.move(640, 700);
+  await visitor.waitForTimeout(6_500);
+  await expect(slides.nth(0)).toHaveAttribute("aria-current", "true");
   await slides.nth(1).click();
   await expect(visitor).toHaveURL(/\/producers$/);
 
@@ -763,8 +766,8 @@ test("スタッフが、カルーセルの画像を登録し、並べ替え、�
   await expect(homeCarousel(visitor).getByRole("link")).toHaveText([
     new RegExp(`^${secondHeading}$`),
   ]);
-  // 1枚だけのときは、送る操作(点、「止める」)を出さない。
-  await expect(homeCarousel(visitor).getByRole("button")).toHaveCount(0);
+  // 1枚だけのときは、送る操作(矢印)を出さない。
+  await expect(homeCarousel(visitor).locator("button")).toHaveCount(0);
 
   // 残りの1枚も削除すると、トップページから、カルーセルがなくなる(ほかのテストに、画像を残さない)。
   await rows.getByRole("link").click();
