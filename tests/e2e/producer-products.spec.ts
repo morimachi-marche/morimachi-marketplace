@@ -3,6 +3,11 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { PRODUCT_PHOTO_BUCKET } from "@/modules/product/photo-limits";
 
 import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  dropWithKeyboard,
+  expectSortAnnouncement,
+  liftAndMoveWithKeyboard,
+} from "../support/e2e-sortable";
 import { createPhotoWithLocation, readJpegSize } from "../support/photo";
 import {
   createProducer,
@@ -170,21 +175,36 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await page.mouse.up();
   await expect.poll(() => photoPaths(form)).toEqual([paths[1], paths[0]]);
 
-  // 動かす操作をしなくても、写真を選んで「後ろへ」「前へ」で、順番を変えられる。
-  // 並べ替えの部品は、離したことを押したことと取り違えないように、離してから 0.05 秒の間は、押す操作を無視する。
-  // テストの操作はそれより速いことがあるため、選べるまで押し直す。
-  const first = form.getByRole("button", { name: "1枚目の写真", exact: true });
-  await expect(async () => {
-    await first.click();
-    await expect(first).toHaveAttribute("aria-pressed", "true", {
-      timeout: 500,
-    });
-  }).toPass();
-  await form.getByRole("button", { name: "後ろへ" }).click();
+  // キーボードでは、写真に移り、スペースキーで持ち、矢印キーで動かし、スペースキーで置く。「前へ」「後ろへ」のボタンは、ない。
+  await expect(
+    form.getByRole("button", { name: /^(前へ|後ろへ)$/ }),
+  ).toHaveCount(0);
+  await liftAndMoveWithKeyboard(
+    page,
+    form.getByRole("button", { name: "1枚目の写真の順番を変える" }),
+    "ArrowRight",
+    ["2枚のうち2枚目です。"],
+  );
+  await dropWithKeyboard(page);
+  await expect.poll(() => photoPaths(form)).toEqual([paths[0], paths[1]]);
+  // 持ったあとに Esc キーを押すと、順番は変わらない。
+  await liftAndMoveWithKeyboard(
+    page,
+    form.getByRole("button", { name: "1枚目の写真の順番を変える" }),
+    "ArrowRight",
+    ["2枚のうち2枚目です。"],
+  );
+  await page.keyboard.press("Escape");
+  await expectSortAnnouncement(page, "写真を動かすのを、やめました。");
   expect(await photoPaths(form)).toEqual([paths[0], paths[1]]);
-  await expect(form.getByText("2枚目の写真を選んでいます")).toBeVisible();
-  await form.getByRole("button", { name: "前へ" }).click();
-  expect(await photoPaths(form)).toEqual([paths[1], paths[0]]);
+  await liftAndMoveWithKeyboard(
+    page,
+    form.getByRole("button", { name: "2枚目の写真の順番を変える" }),
+    "ArrowLeft",
+    ["2枚のうち1枚目です。"],
+  );
+  await dropWithKeyboard(page);
+  await expect.poll(() => photoPaths(form)).toEqual([paths[1], paths[0]]);
 
   // 価格を入れると、その場で、手数料と受け取る額を示す(FR-320)。
   await form

@@ -118,12 +118,12 @@ function moved(
     case "moved":
     case "unchanged":
       refresh();
-      return { status, id: move.id, via: move.via, at: Date.now() };
+      return { status, id: move.id, at: Date.now() };
     case "not_found":
     case "invalid":
       // ほかの画面で、削除されたか、数が変わった。一覧を読み直して、今の状態を示す。
       refresh();
-      return { status: "missing", id: move.id, via: move.via, at: Date.now() };
+      return { status: "missing", id: move.id, at: Date.now() };
   }
 }
 

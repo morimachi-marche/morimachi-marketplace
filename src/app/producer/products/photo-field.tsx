@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  type Announcements,
   closestCenter,
   DndContext,
   type DragEndEvent,
+  KeyboardSensor,
   MouseSensor,
   TouchSensor,
   useSensor,
@@ -13,12 +15,12 @@ import {
   arrayMove,
   rectSortingStrategy,
   SortableContext,
+  sortableKeyboardCoordinates,
   useSortable,
 } from "@dnd-kit/sortable";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-import { buttonClass } from "@/components/button";
 import { FieldError, RequiredBadge } from "@/components/field";
 import {
   PHOTO_SIGNED_OUT_MESSAGE,
@@ -31,8 +33,8 @@ import {
 // 商品の写真の欄(SCR-038。FR-328、FR-330)。選んだ写真を、その場で1枚ずつ送り、送り終えた写真の場所をフォームに入れる。
 // 商品に付くのは、フォームを保存したときである。保存しなかった写真は、1日を過ぎると消える(OPS-043)。
 // 枠は、いつも上限の数だけ並べ、空の枠は灰色のままにする(あと何枚入るかが、見て分かるようにする)。
-// 順番は、写真を押したまま動かして変える。動かす操作が難しい人のために、写真を押して選び、「前へ」「後ろへ」でも動かせる
-// (WCAG 2.2 の 2.5.7「ドラッグ動作」。動かす操作だけにしない)。削除は、写真の右上の × で行う。
+// 順番は、写真を押したまま動かして変える。キーボードでは、写真に移り、スペースキー(か Enter キー)で持ち、矢印キーで動かし、
+// もう一度押して置く。Esc キーでやめる。削除は、写真の右上の × で行う。
 
 // path は、写真の場所。url は、画面に示す画像の URL(選んだばかりの写真は、手元の画像の URL)。
 export type FormPhoto = { path: string; url: string };
@@ -61,26 +63,38 @@ export function PhotoField({
   } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState("");
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const localUrls = useRef<string[]>([]);
   useEffect(() => {
     const urls = localUrls.current;
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, []);
-  // マウスは、少し動かしたら動かし始める(押しただけのときは、選ぶ操作にする)。
+  // マウスは、少し動かしたら動かし始める。
   // 指は、押したまま少し待ったら動かし始める(すぐに動かしたときは、画面の送りにする)。
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, {
       activationConstraint: { delay: 200, tolerance: 8 },
     }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   const uploading = progress !== null;
   const full = photos.length >= maxCount;
-  const selectedIndex = photos.findIndex(
-    (photo) => photo.path === selectedPath,
-  );
+  // 動かしている間の、読み上げの文。置いたあとの位置は、move の知らせ(role="status")で伝える。
+  const position = (path: string | number) =>
+    photos.findIndex((photo) => photo.path === path) + 1;
+  const announcements: Announcements = {
+    // 持った直後にも、今の位置で onDragOver が呼ばれるため、持ったことは、この文で伝える。
+    onDragStart: () => undefined,
+    onDragOver: ({ over }) =>
+      over
+        ? `写真を動かしています。${photos.length}枚のうち${position(over.id)}枚目です。`
+        : undefined,
+    onDragEnd: () => "写真を置きました。",
+    onDragCancel: () => "写真を動かすのを、やめました。",
+  };
 
   async function add(files: File[]) {
     const accepted = files.slice(0, maxCount - photos.length);
@@ -205,7 +219,10 @@ export function PhotoField({
         sensors={sensors}
         collisionDetection={closestCenter}
         onDragEnd={onDragEnd}
-        accessibility={{ announcements: NO_ANNOUNCEMENTS }}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: SCREEN_READER_INSTRUCTIONS,
+        }}
       >
         <SortableContext
           items={photos.map((photo) => photo.path)}
@@ -220,11 +237,7 @@ export function PhotoField({
                 key={photo.path}
                 photo={photo}
                 index={index}
-                selected={index === selectedIndex}
                 disabled={uploading}
-                onSelect={() =>
-                  setSelectedPath(index === selectedIndex ? null : photo.path)
-                }
                 onRemove={() => remove(index)}
               />
             ))}
@@ -247,61 +260,41 @@ export function PhotoField({
           順番を変えるには、写真を押したまま動かします。
         </p>
       ) : null}
-      {selectedIndex >= 0 && photos.length >= 2 ? (
-        <div className="flex flex-col gap-2 rounded-card bg-brand-surface p-3">
-          <p className="text-card font-bold">
-            {selectedIndex + 1}枚目の写真を選んでいます
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={uploading || selectedIndex === 0}
-              onClick={() => move(selectedIndex, selectedIndex - 1)}
-              className={buttonClass({ variant: "outline", fullWidth: true })}
-            >
-              前へ
-            </button>
-            <button
-              type="button"
-              disabled={uploading || selectedIndex === photos.length - 1}
-              onClick={() => move(selectedIndex, selectedIndex + 1)}
-              className={buttonClass({ variant: "outline", fullWidth: true })}
-            >
-              後ろへ
-            </button>
-          </div>
-        </div>
-      ) : null}
     </fieldset>
   );
 }
 
-// 並べ替えの読み上げは、この欄の知らせ(role="status")で行うため、部品の既定の英語の読み上げは出さない。
-const NO_ANNOUNCEMENTS = {
-  onDragStart: () => undefined,
-  onDragOver: () => undefined,
-  onDragEnd: () => undefined,
-  onDragCancel: () => undefined,
+// 写真に移ったときに、読み上げで伝える操作の説明(部品の英語の説明の代わり)。
+const SCREEN_READER_INSTRUCTIONS = {
+  draggable:
+    "順番を変えるには、スペースキーを押して持ち、矢印キーで動かし、もう一度スペースキーを押して置きます。やめるときは、Esc キーを押します。",
 };
 
-// 写真の入った枠。枠の全体をつかんで動かせる。押すと選び、右上の × で削除する。
+// 写真の入った枠。枠の全体をつかんで動かせる。右上の × で削除する。
 function PhotoTile({
   photo,
   index,
-  selected,
   disabled,
-  onSelect,
   onRemove,
 }: {
   photo: FormPhoto;
   index: number;
-  selected: boolean;
   disabled: boolean;
-  onSelect: () => void;
   onRemove: () => void;
 }) {
-  const { setNodeRef, listeners, transform, transition, isDragging } =
-    useSortable({ id: photo.path, disabled });
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: photo.path,
+    disabled,
+    attributes: { roleDescription: "並べ替えられる写真" },
+  });
   return (
     <li
       ref={setNodeRef}
@@ -315,11 +308,13 @@ function PhotoTile({
       className={`relative aspect-photo touch-manipulation select-none [-webkit-touch-callout:none] ${isDragging ? "z-10 opacity-80" : ""}`}
     >
       <input type="hidden" name="photoPaths" value={photo.path} />
+      {/* 写真。キーボードでは、ここに移って、スペースキーと矢印キーで動かす(× のボタンでは、動かす操作を始めない) */}
       <button
+        ref={setActivatorNodeRef}
         type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        className={`absolute inset-0 cursor-grab overflow-hidden rounded-input bg-photo ${selected ? "outline-3 outline-offset-2 outline-info" : ""} ${index === 0 ? "border-2 border-brand" : ""}`}
+        {...attributes}
+        aria-label={`${index + 1}枚目の写真の順番を変える`}
+        className={`absolute inset-0 cursor-grab overflow-hidden rounded-input bg-photo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-info ${index === 0 ? "border-2 border-brand" : ""}`}
       >
         <Image
           src={photo.url}

@@ -10,7 +10,7 @@ import { moveSlideAction } from "./actions";
 import { HOME_CAROUSEL_NEW_PATH, homeCarouselEditPath } from "./state";
 
 // カルーセルの画像の一覧の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、ログインなしに画面を確かめるため)。
-// 画像を、カルーセルに並ぶ順に並べる。行を押すと、編集の画面を開く。順は、つまみか「↑」「↓」で変える。
+// 画像を、カルーセルに並ぶ順に並べる。行を押すと、編集の画面を開く。順は、つまみを押したまま動かして変える。
 // 削除は、押し間違いを防ぐため、編集の画面に置く。
 
 export type SlideRow = {
