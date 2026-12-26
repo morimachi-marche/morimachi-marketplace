@@ -76,20 +76,30 @@ test("ログインしていない人が、商品の一覧から商品ページ�
     main.getByRole("heading", { level: 1, name: "地域別の送料のとうもろこし" }),
   ).toBeVisible();
   await expect(main.getByText("販売中", { exact: true })).toBeVisible();
-  await expect(main.getByText("¥1,000", { exact: true })).toBeVisible();
+  // 価格は、名前の下と、数量と合計の枠の、2か所に出る。
+  await expect(main.getByText("¥1,000", { exact: true }).first()).toBeVisible();
   await expect(main.getByText("税込/送料別")).toBeVisible();
   await expect(main.getByText("在庫 5箱")).toBeVisible();
+  // お届け先を選ぶ前は、送料を額の幅で示し、合計の額は示さない(FR-287、FR-032)。
+  const purchase = main.getByRole("region", { name: "数量と合計" });
+  await expect(purchase).toContainText("¥940〜¥1,610");
+  await expect(purchase).toContainText("お届け先を選ぶと表示されます");
+  await expect(
+    purchase.getByRole("link", { name: "送料について(運賃表)" }),
+  ).toHaveAttribute("href", "/shipping-rates");
   const delivery = main.locator("dl").filter({ hasText: "発送の目安" });
-  await expect(delivery).toContainText("¥940〜¥1,610");
   await expect(delivery).toContainText("注文から3日以内");
   await expect(delivery).toContainText(
     "お客様の都合による返品は、受け付けていません。",
   );
-  await expect(
-    delivery.getByRole("link", { name: "送料について(運賃表)" }),
-  ).toHaveAttribute("href", "/shipping-rates");
   await expect(main.getByText("テストの商品です。")).toBeVisible();
-  await expect(main.getByText("静岡県", { exact: true })).toBeVisible();
+  // 発送元の都道府県(お届け先を選ぶ欄の選択肢にも「静岡県」があるため、「商品について」の表の中で確かめる)。
+  await expect(
+    main
+      .locator("dl")
+      .filter({ hasText: "発送元" })
+      .getByText("静岡県", { exact: true }),
+  ).toBeVisible();
 
   // SNS で共有したときの題名と画像を設定する(FR-310)。「シェアする」を示す(FR-308)。
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
@@ -186,6 +196,75 @@ test("森びとのページに、その森びとの商品が、今買える商�
   }
 });
 
+test("商品ページで、お届け先と数量を選ぶと、送料と合計が出る。選んだ都道府県は、次の商品ページでも選ばれている(FR-026、FR-032)", async ({
+  page,
+}) => {
+  const producer = await createSellingProducer("合計のテスト農園");
+  // 価格は 1,000円。在庫が2のため、選べる数量は2まで(1回の注文で買える数は5)。
+  const regionalId = await createProduct(producer.producerId, {
+    name: "合計を確かめる地域別の商品",
+    status: "published",
+    delivery: "regional",
+    unitLabel: "箱",
+    stock: 2,
+  });
+  const flatId = await createProduct(producer.producerId, {
+    name: "合計を確かめる全国一律の商品",
+    status: "published",
+    delivery: "flat",
+  });
+
+  await page.goto(`/products/${regionalId}`);
+  const main = page.getByRole("main");
+  const purchase = main.getByRole("region", { name: "数量と合計" });
+  const bar = main.getByRole("region", { name: "合計", exact: true });
+  const prefecture = purchase.getByLabel("お届け先");
+  await expect(prefecture).toHaveValue("");
+  await expect(bar).toContainText("お届け先を選ぶと、合計が表示されます");
+
+  // 静岡県から60サイズで送る額(最初の運賃表)。東京都は 940円、北海道は 1,610円。
+  await prefecture.selectOption({ label: "東京都" });
+  await expect(purchase).toContainText("送料(東京都)");
+  await expect(purchase).toContainText("¥940");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥1,940");
+  await expect(bar).toContainText("¥1,940");
+  await expect(bar).toContainText("合計(税込・送料込み)");
+
+  // 数量を増やすと、商品の額だけが増え、送料は変わらない。在庫の数を超える数は選べない。
+  const increase = purchase.getByRole("button", { name: "数量を1つ増やす" });
+  const decrease = purchase.getByRole("button", { name: "数量を1つ減らす" });
+  await expect(decrease).toBeDisabled();
+  await increase.click();
+  await expect(purchase).toContainText("商品(¥1,000 × 2)");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥2,940");
+  await expect(bar).toContainText("¥2,940");
+  await expect(increase).toBeDisabled();
+  await expect(purchase).toContainText("1回の注文で買えるのは、2箱までです。");
+
+  await prefecture.selectOption({ label: "北海道" });
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥3,610");
+  await decrease.click();
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥2,610");
+
+  // 開き直しても、選んだ都道府県が選ばれている。数量は1に戻る。
+  await page.reload();
+  await expect(prefecture).toHaveValue("1");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥2,610");
+
+  // 全国一律の商品は、お届け先を選ぶ欄がなく、最初から合計が出る(800円)。
+  await page.goto(`/products/${flatId}`);
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "合計を確かめる全国一律の商品",
+    }),
+  ).toBeVisible();
+  await expect(purchase.getByLabel("お届け先")).toHaveCount(0);
+  await expect(purchase).toContainText("送料(全国一律)");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
+  await expect(bar).toContainText("¥1,800");
+});
+
 test("店で受け取る商品の商品ページは、送料の代わりに、受け取る場所とキャンセル料を示す(FR-315、FR-318)", async ({
   page,
 }) => {
@@ -202,7 +281,7 @@ test("店で受け取る商品の商品ページは、送料の代わりに、�
   await expect(
     main.getByRole("heading", { level: 1, name: "店で受け取るおにぎり" }),
   ).toBeVisible();
-  await expect(main.getByText("税込", { exact: true })).toBeVisible();
+  await expect(main.getByText("税込", { exact: true }).first()).toBeVisible();
   await expect(
     main.getByRole("heading", { name: "受け取りについて" }),
   ).toBeVisible();
@@ -212,6 +291,15 @@ test("店で受け取る商品の商品ページは、送料の代わりに、�
   await expect(pickup).toContainText("代金の20%がかかります。");
   await expect(main.getByText("発送の目安")).toHaveCount(0);
   await expect(main.getByText("発送元")).toHaveCount(0);
+  // 店で受け取る商品は、お届け先と送料を示さず、数量と合計(税込)を示す(FR-032)。
+  const purchase = main.getByRole("region", { name: "数量と合計" });
+  await expect(purchase.getByLabel("お届け先")).toHaveCount(0);
+  await expect(purchase.getByText("送料")).toHaveCount(0);
+  await purchase.getByRole("button", { name: "数量を1つ増やす" }).click();
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥2,000");
+  await expect(
+    main.getByRole("region", { name: "合計", exact: true }),
+  ).toContainText("合計(税込)");
   await expect(main.getByRole("link", { name: /山田 太郎/ })).toHaveAttribute(
     "href",
     `/producers/${producer.producerId}`,
@@ -240,6 +328,11 @@ test("注文を受け付けられない森びとの商品は、販売停止中�
   ).toBeVisible();
   await expect(main.getByText("販売停止中", { exact: true })).toBeVisible();
   await expect(main.getByText("この一言は出さない")).toHaveCount(0);
+  // 今買えない商品には、数量と合計の枠と、合計の帯を出さない(FR-032)。
+  await expect(main.getByRole("region", { name: "数量と合計" })).toHaveCount(0);
+  await expect(
+    main.getByRole("region", { name: "合計", exact: true }),
+  ).toHaveCount(0);
 
   await removeProducerRole(producer.producerId);
   await page.goto(`/products/${productId}`);

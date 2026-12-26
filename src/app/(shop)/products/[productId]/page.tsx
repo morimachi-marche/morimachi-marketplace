@@ -24,6 +24,7 @@ import {
 import { productPagePath } from "../paths";
 import { shippingOriginOf, toProductCards } from "../product-cards";
 import { ProductPageView } from "./product-page-view";
+import { purchaseDeliveryOf } from "./purchase-delivery";
 
 // 商品ページ(SCR-009)。だれでも開ける(FR-031)。下書き、保管中の商品、役割が外れた森びとの商品は、見つからないと示す
 // (FR-163、FR-311、FR-325)。販売停止中と在庫切れの商品ページは開けるままにし、同じ森びとの今買える商品を下に並べる(議事録_2026_1221)。
@@ -86,19 +87,22 @@ async function Product({
   ]);
   const seller = sellers.get(product.producerId);
   const origin = shippingOriginOf(seller);
+  const rateContent = rateTable?.content ?? {
+    rates: [],
+    intraPrefectureRates: [],
+    coolFees: [],
+  };
+  const shipping = summarizeShippingFee(product, origin, rateContent);
   return (
     <ProductPageView
       product={product}
       photoUrls={product.photoPaths.map(productPhotoUrl)}
-      shipping={summarizeShippingFee(
-        product,
-        origin,
-        rateTable?.content ?? {
-          rates: [],
-          intraPrefectureRates: [],
-          coolFees: [],
-        },
-      )}
+      shipping={shipping}
+      purchase={
+        product.state === "available"
+          ? purchaseDeliveryOf(shipping, product, origin, rateContent)
+          : null
+      }
       shippingFrom={
         product.fulfillmentMethod === "shipping" && origin
           ? (PREFECTURES[origin.prefectureCode - 1] ?? null)
