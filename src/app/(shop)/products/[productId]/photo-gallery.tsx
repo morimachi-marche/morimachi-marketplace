@@ -16,20 +16,23 @@ export function PhotoGallery({
   const total = photoUrls.length;
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative aspect-photo w-full overflow-hidden bg-photo pc:rounded-card">
-        <Image
-          key={photoUrls[selected]}
-          src={photoUrls[selected]}
-          alt={
-            total > 1
-              ? `${productName}の写真(${selected + 1}枚目)`
-              : `${productName}の写真`
-          }
-          fill
-          preload={selected === 0}
-          sizes="(min-width: 1024px) 512px, 100vw"
-          className="object-cover"
-        />
+      {/* スマートフォンとタブレットの幅でも、左右をほかの中身とそろえ、角を丸くする(写真だけが、画面の端まで広がらないようにする)。 */}
+      <div className="px-4 pt-4 tablet:px-6 pc:px-0 pc:pt-0">
+        <div className="relative aspect-photo w-full overflow-hidden rounded-card bg-photo">
+          <Image
+            key={photoUrls[selected]}
+            src={photoUrls[selected]}
+            alt={
+              total > 1
+                ? `${productName}の写真(${selected + 1}枚目)`
+                : `${productName}の写真`
+            }
+            fill
+            preload={selected === 0}
+            sizes="(min-width: 1024px) 512px, (min-width: 600px) calc(100vw - 48px), calc(100vw - 32px)"
+            className="object-cover"
+          />
+        </div>
       </div>
       {total > 1 ? (
         <ul

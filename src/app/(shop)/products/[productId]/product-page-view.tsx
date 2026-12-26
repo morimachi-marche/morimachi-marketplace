@@ -13,6 +13,11 @@ import { ProductGrid, yen } from "../product-card";
 import type { ProductCardData } from "../product-cards";
 import { DetailTabs } from "./detail-tabs";
 import { PhotoGallery } from "./photo-gallery";
+import { PurchaseBar, PurchaseBox, PurchaseProvider } from "./purchase";
+import {
+  maxSelectableQuantity,
+  type PurchaseDelivery,
+} from "./purchase-amounts";
 
 // 商品ページ(SCR-009)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
 // 配置は、見た目の案(Issue #371)の「商品ページ」のとおり。
@@ -40,6 +45,8 @@ export function ProductPageView({
   pageUrl,
   shippingRatesPath,
   moreProducts,
+  purchase,
+  purchaseAction,
 }: {
   product: PublicProduct;
   photoUrls: readonly string[];
@@ -51,10 +58,14 @@ export function ProductPageView({
   shippingRatesPath: string;
   // 販売停止中と在庫切れの商品ページの下に並べる、同じ森びとの、今買える商品(議事録_2026_1221)。
   moreProducts: readonly ProductCardData[];
+  // お届け先と数量を選んで、送料と合計を示す枠と帯(FR-032)に渡す、送料。今買える商品のときだけ渡す。
+  purchase: PurchaseDelivery | null;
+  // 帯に置く、「購入手続きに進む」のボタン(購入手続きを作る作業で渡す)。
+  purchaseAction?: ReactNode;
 }) {
   const pickup = product.fulfillmentMethod === "pickup";
-  return (
-    <main className="flex-1 pb-12">
+  const view = (
+    <main className="flex-1">
       <Breadcrumb
         items={[
           { label: "トップ", href: "/" },
@@ -124,6 +135,9 @@ export function ProductPageView({
               {product.unitLabel}までです)
             </p>
           ) : null}
+          {purchase ? (
+            <PurchaseBox shippingRatesPath={shippingRatesPath} />
+          ) : null}
           <div className="flex flex-col gap-2 rounded-card bg-brand-surface p-4">
             <h2 className="font-bold text-brand">
               {pickup ? "受け取りについて" : "お届けについて"}
@@ -148,12 +162,14 @@ export function ProductPageView({
                 </>
               ) : (
                 <>
-                  <Row term="送料">
-                    <ShippingText
-                      shipping={shipping}
-                      shippingRatesPath={shippingRatesPath}
-                    />
-                  </Row>
+                  {purchase ? null : (
+                    <Row term="送料">
+                      <ShippingText
+                        shipping={shipping}
+                        shippingRatesPath={shippingRatesPath}
+                      />
+                    </Row>
+                  )}
                   {product.deliveryDays !== null ? (
                     <Row term="発送の目安">
                       注文から{product.deliveryDays}日以内
@@ -270,7 +286,26 @@ export function ProductPageView({
           <ProductGrid products={moreProducts} showSeller={false} />
         </section>
       ) : null}
+      {purchase ? (
+        <PurchaseBar action={purchaseAction} />
+      ) : (
+        <div className="pb-12" />
+      )}
     </main>
+  );
+  return purchase ? (
+    <PurchaseProvider
+      product={{
+        price: product.price,
+        unitLabel: product.unitLabel,
+        maxSelectable: maxSelectableQuantity(product),
+        delivery: purchase,
+      }}
+    >
+      {view}
+    </PurchaseProvider>
+  ) : (
+    view
   );
 }
 
