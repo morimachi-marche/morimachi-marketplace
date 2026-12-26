@@ -24,6 +24,10 @@ export async function createProduct(
     // 受け渡しの方法と送料の決め方。渡さないときは、送料無料の発送する商品。
     // flat: 全国一律 800円。regional: 地域別(60サイズ、通常の宅急便)。pickup: 店で受け取る(キャンセル料 20%)。
     delivery?: "free" | "flat" | "regional" | "pickup";
+    // 1回の注文で買える数量の上限(FR-025)。渡さないときは 5。null は、上限なし(在庫の数まで買える)。
+    maxQuantity?: number | null;
+    // まとめて買うと送料無料になる数(FR-346)。全国一律と地域別の商品で渡す。
+    freeShippingMinQuantity?: number;
     // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
     photoPaths?: string[];
   },
@@ -38,7 +42,8 @@ export async function createProduct(
         producer_id, status, name, description, price, stock, unit_label, tax_rate, max_quantity,
         fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, delivery_days,
         accepts_delivery_date, preparation_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns,
-        license_confirmed_at, published_at, sales_stopped, sales_stop_note, created_at, photo_paths
+        license_confirmed_at, published_at, sales_stopped, sales_stop_note, created_at, photo_paths,
+        free_shipping_min_quantity
       )
       values (
         ${producerId},
@@ -49,7 +54,7 @@ export async function createProduct(
         ${published ? (options.stock ?? 5) : (options.stock ?? null)},
         ${options.unitLabel ?? "個"},
         ${published ? "reduced" : null},
-        ${published ? 5 : null},
+        ${published ? (options.maxQuantity === undefined ? 5 : options.maxQuantity) : null},
         ${published ? (pickup ? "pickup" : "shipping") : null},
         ${published && !pickup ? delivery : null},
         ${published && delivery === "flat" ? 800 : null},
@@ -66,7 +71,8 @@ export async function createProduct(
         ${options.salesStopped ?? options.status === "archived"},
         ${options.salesStopNote ?? null},
         ${options.createdAt ?? new Date()},
-        ${options.photoPaths ?? (published ? [`${producerId}/${randomUUID()}.jpg`] : [])}
+        ${options.photoPaths ?? (published ? [`${producerId}/${randomUUID()}.jpg`] : [])},
+        ${published ? (options.freeShippingMinQuantity ?? null) : null}
       )
       returning id
     `;

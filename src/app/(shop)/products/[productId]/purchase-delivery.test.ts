@@ -70,7 +70,7 @@ describe("商品ページの枠に渡す送料(FR-032、FR-285)", () => {
     expect(delivery.max).toBe(Math.max(...fees));
   });
 
-  it("すべての大きさ、クール宅急便の有無、都道府県、数量で、合計は、価格と数量の積に、その都道府県への送料を足した額になる", () => {
+  it("すべての大きさ、クール宅急便の有無、都道府県、送料無料になる数、数量で、合計は、価格と数量の積に、送料(送料無料になる数からは0円)を足した額になる", () => {
     const price = 1234;
     let checked = 0;
     for (const size of [60, 80, 100, 120]) {
@@ -84,21 +84,34 @@ describe("商品ページの枠に渡す送料(FR-032、FR-285)", () => {
             origin,
             code,
           );
-          for (let quantity = 1; quantity <= 5; quantity += 1) {
-            const amounts = purchaseAmounts(
-              { price, unitLabel: "箱", maxSelectable: 5, delivery },
-              quantity,
-              code,
-            );
-            expect(fee).not.toBeNull();
-            expect(amounts.shipping).toBe(fee);
-            expect(amounts.total).toBe(price * quantity + (fee ?? 0));
-            checked += 1;
+          expect(fee).not.toBeNull();
+          // 送料無料になる数: 使わない(null)と、2から5。
+          for (const freeShippingFrom of [null, 2, 3, 4, 5]) {
+            for (let quantity = 1; quantity <= 5; quantity += 1) {
+              const amounts = purchaseAmounts(
+                {
+                  price,
+                  unitLabel: "箱",
+                  maxSelectable: 5,
+                  limitedBy: "stock",
+                  freeShippingFrom,
+                  delivery,
+                },
+                quantity,
+                code,
+              );
+              const free =
+                freeShippingFrom !== null && quantity >= freeShippingFrom;
+              const shipping = free ? 0 : (fee ?? 0);
+              expect(amounts.shipping).toBe(shipping);
+              expect(amounts.total).toBe(price * quantity + shipping);
+              checked += 1;
+            }
           }
         }
       }
     }
-    expect(checked).toBe(4 * 2 * 47 * 5);
+    expect(checked).toBe(4 * 2 * 47 * 5 * 5);
   });
 
   it("発送元の都道府県が分からないときは、額を渡さず、合計を決めない", () => {
@@ -112,7 +125,14 @@ describe("商品ページの枠に渡す送料(FR-032、FR-285)", () => {
     expect(delivery).toEqual({ kind: "unknown" });
     expect(
       purchaseAmounts(
-        { price: 1000, unitLabel: "箱", maxSelectable: 3, delivery },
+        {
+          price: 1000,
+          unitLabel: "箱",
+          maxSelectable: 3,
+          limitedBy: "stock",
+          freeShippingFrom: null,
+          delivery,
+        },
         1,
         TOKYO,
       ).total,

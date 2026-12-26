@@ -229,8 +229,10 @@ export type PublicProduct = PublicProductSummary & {
   // 写真の場所(1枚から8枚。FR-328)。
   photoPaths: string[];
   taxRate: TaxRate;
-  // 1回の注文で買える数量の上限(FR-025)。
-  maxQuantity: number;
+  // 1回の注文で買える数量の上限(FR-025)。入れていない商品は null(在庫の数まで買える)。
+  maxQuantity: number | null;
+  // まとめて買うと送料無料になる数(FR-346)。使わない商品は null。
+  freeShippingMinQuantity: number | null;
   // 「北海道と沖縄には送らない」(FR-283)。
   noHokkaidoOkinawa: boolean;
   // 引渡時期(注文から何日以内に発送するか。FR-281)。発送する商品だけ。
@@ -246,7 +248,7 @@ export type PublicProduct = PublicProductSummary & {
 };
 
 const PUBLIC_PRODUCT_COLUMNS =
-  "id, producer_id, name, description, price, stock, unit_label, labeling, photo_paths, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns, sales_stopped, sales_stop_note";
+  "id, producer_id, name, description, price, stock, unit_label, labeling, photo_paths, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns, sales_stopped, sales_stop_note";
 
 // 購入者に見せる商品を1つ読む。読めないとき(記録にない、下書き、保管中、役割が外れた森びとの商品、id の形でない値)は、null を返す。
 export async function getPublicProduct(
@@ -281,7 +283,6 @@ export async function getPublicProduct(
     data.description === null ||
     data.price === null ||
     data.stock === null ||
-    data.max_quantity === null ||
     data.accepts_buyer_returns === null ||
     data.photo_paths.length === 0
   ) {
@@ -306,6 +307,7 @@ export async function getPublicProduct(
     state,
     taxRate: toTaxRate(data.tax_rate),
     maxQuantity: data.max_quantity,
+    freeShippingMinQuantity: data.free_shipping_min_quantity,
     fulfillmentMethod: toFulfillmentMethod(data.fulfillment_method),
     shippingFeeType: toShippingFeeType(data.shipping_fee_type),
     flatShippingFee: data.flat_shipping_fee,

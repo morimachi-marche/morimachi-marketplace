@@ -136,6 +136,7 @@ function readInput(formData: FormData): ProductInput {
     fulfillmentMethod: text(formData.get("fulfillmentMethod")),
     shippingFeeType: text(formData.get("shippingFeeType")),
     flatShippingFee: text(formData.get("flatShippingFee")),
+    freeShippingMinQuantity: text(formData.get("freeShippingMinQuantity")),
     regionalSize: text(formData.get("regionalSize")),
     regionalCool: text(formData.get("regionalCool")),
     noHokkaidoOkinawa: text(formData.get("noHokkaidoOkinawa")),

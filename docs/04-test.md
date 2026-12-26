@@ -30,8 +30,8 @@
 | FR-022 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-023 | SYS-035、SCR-009 |  |  |  |
 | FR-024 | SYS-035、ENT-009、SCR-038 |  |  |  |
-| FR-025 | SYS-035、ENT-009、SCR-038 |  |  |  |
-| FR-026 | SYS-035、TRN-002、SCR-018 |  |  | `tests/e2e/public-products.spec.ts`「商品ページで、お届け先と数量を選ぶと、送料と合計が出る。選んだ都道府県は、次の商品ページでも選ばれている(FR-026、FR-032)」 |
+| FR-025 | SYS-035、ENT-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-346)」 |
+| FR-026 | SYS-035、TRN-002、SCR-018 |  |  | `tests/e2e/public-products.spec.ts`「商品ページで、お届け先と数量を選ぶと、送料と合計が出る。選んだ都道府県は、次の商品ページでも選ばれている(FR-026、FR-032)」<br>`tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-346)」 |
 | FR-027 | SYS-035、SCR-038 |  |  |  |
 | FR-028 | SYS-035、ENT-005、SCR-039 | `supabase/tests/database/producer_profiles.test.sql`「発送元の都道府県を保存できる」<br>`supabase/tests/database/producer_profiles.test.sql`「発送元の都道府県は、空にできない」<br>`supabase/tests/database/producer_profiles.test.sql`「都道府県の番号でない値は、保存しない(0)」<br>`supabase/tests/database/producer_profiles.test.sql`「都道府県の番号でない値は、保存しない(48)」<br>`src/modules/producer/profile.test.ts`「都道府県の番号を受け付ける」<br>`src/modules/producer/profile.test.ts`「空のときは断る」<br>`src/app/producer/profile/actions.test.ts`「都道府県の番号を保存し、結果を示すページへ移る」 |  | `tests/e2e/producer-profile.spec.ts`「生産者は、生産者の情報の画面で、表記、発送元、掛売り契約の有無を登録し、更新できる(FR-012、FR-028、FR-286)」 |
 | FR-029 | SYS-035、SYS-048、ENT-010、ENT-011、ENT-035、AUTH-039、AUTH-041、SCR-050 | `src/modules/product/shipping-rate-csv.test.ts`「最初の運賃の CSV を読むと、発送元の地域、サイズ、送り先の地域ごとの運賃になる(FR-029)」<br>`src/modules/product/shipping-rate-csv.test.ts`「運賃が欠けた行は、取り込まない(行の番号を示す)」<br>`src/modules/product/shipping-rate-table.test.ts`「この画面の管理者のログインの状態とともに、運賃1,152件、同一都道府県内運賃88件、クール宅急便の料金4件を渡す(FR-029)」<br>`src/modules/product/shipping-rate-table.test.ts`「運賃は、CSV の発送元、送り先、サイズのとおりの組で渡す(発送元と送り先を取り違えない)」<br>`src/modules/product/initial-shipping-rates.test.ts`「最初の運賃表のマイグレーションの行は、リポジトリの CSV と同じである」<br>`src/app/admin/shipping-rates/actions.test.ts`「ファイルを文字に直して確かめ、中身と、取り込むときに送り直す CSV を返す(FR-029)」<br>`supabase/tests/database/shipping_rate_table.test.sql`「スタッフは、運賃表を取り込める(FR-029)」<br>`supabase/tests/database/shipping_rate_table.test.sql`「運賃が1件欠けているときは、取り込まない」<br>`supabase/tests/database/shipping_rate_table.test.sql`「会員の画面からは、取り込めない」<br>`supabase/tests/database/shipping_rate_table.test.sql`「2段階目を終えた生産者は、取り込めない(管理者でないため)」 |  | `tests/e2e/producer-detail.serial.spec.ts`「スタッフは、運賃表を CSV でダウンロードし、直した CSV の中身を確かめてから取り込める(FR-029)」 |
@@ -343,6 +343,7 @@
 | FR-343 | SYS-041、ENT-040、SCR-069 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
 | FR-344 | SYS-041、ENT-040、AUTH-039、SCR-061、OPS-001、OPS-002 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
 | FR-345 | SCR-061 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
+| FR-346 | SYS-035、ENT-009、SCR-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-346)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |

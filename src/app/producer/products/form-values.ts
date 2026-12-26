@@ -40,7 +40,7 @@ export const productFormLimits: ProductFormLimits = {
   photosMaxCount: PHOTOS_MAX_COUNT,
 };
 
-// 新しい商品の最初の値。説明には、見出しのひな形を入れる(FR-321)。1回の注文で買える数は、1にしておく。
+// 新しい商品の最初の値。説明には、見出しのひな形を入れる(FR-321)。1回の注文で買える数の上限は、空にしておく(在庫の数まで買える)。
 export const newProductInput: ProductInput = {
   name: "",
   description: DESCRIPTION_TEMPLATE,
@@ -49,10 +49,11 @@ export const newProductInput: ProductInput = {
   labeling: "",
   unitLabel: DEFAULT_UNIT_LABEL,
   taxRate: "",
-  maxQuantity: "1",
+  maxQuantity: "",
   fulfillmentMethod: "",
   shippingFeeType: "",
   flatShippingFee: "",
+  freeShippingMinQuantity: "",
   regionalSize: "",
   regionalCool: "",
   noHokkaidoOkinawa: "",
@@ -82,6 +83,7 @@ export function productToInput(product: Product): ProductInput {
     fulfillmentMethod: product.fulfillmentMethod ?? "",
     shippingFeeType: product.shippingFeeType ?? "",
     flatShippingFee: numberText(product.flatShippingFee),
+    freeShippingMinQuantity: numberText(product.freeShippingMinQuantity),
     regionalSize: numberText(product.regionalSize),
     regionalCool: product.regionalCool ? "on" : "",
     noHokkaidoOkinawa: product.noHokkaidoOkinawa ? "on" : "",

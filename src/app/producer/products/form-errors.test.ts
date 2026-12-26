@@ -16,6 +16,7 @@ const empty: ProductInput = {
   fulfillmentMethod: "",
   shippingFeeType: "",
   flatShippingFee: "",
+  freeShippingMinQuantity: "",
   regionalSize: "",
   regionalCool: "",
   noHokkaidoOkinawa: "",

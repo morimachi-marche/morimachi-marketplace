@@ -224,6 +224,13 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
     form.getByText("送料は含めません(お客さんが、別に払います)。"),
   ).toBeVisible();
   await form.getByRole("textbox", { name: "送料の額(税込)" }).fill("500");
+  // 数量の上限は、最初は空で、入れなくても公開できる(FR-025、FR-036)。まとめて買うと送料無料になる数を入れる(FR-346)。
+  await expect(
+    form.getByRole("textbox", { name: "1回の注文で買える数の上限" }),
+  ).toHaveValue("");
+  await form
+    .getByRole("textbox", { name: "まとめて買うと送料無料になる数" })
+    .fill("3");
   const payout = form.getByRole("region", { name: "受け取る額の内訳" });
   await form.getByRole("textbox", { name: "価格(税込)" }).fill("1000");
   // 税率が「対象外」のときは、消費税の額を示さない。
@@ -288,6 +295,12 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
     "朝どりの とうもろこし",
   );
   await expect(edit.getByRole("textbox", { name: "数え方" })).toHaveValue("本");
+  await expect(
+    edit.getByRole("textbox", { name: "1回の注文で買える数の上限" }),
+  ).toHaveValue("");
+  await expect(
+    edit.getByRole("textbox", { name: "まとめて買うと送料無料になる数" }),
+  ).toHaveValue("3");
   // 保存した写真を、並べた順のまま示す。画像は、Next.js の画像の変換を通して出す(OPS-002)。
   expect(await photoPaths(edit)).toEqual([paths[1], paths[0]]);
   await expect
