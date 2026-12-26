@@ -25,9 +25,6 @@ export type PurchaseProduct = {
   unitLabel: string;
   // 選べる数量の上限(在庫の数。数量の上限を入れた商品では、上限との小さいほう)。
   maxSelectable: number;
-  // 選べる数量を決めているもの。cap は、森びとが入れた数量の上限。stock は、在庫の数。
-  // ceiling は、どの商品にもある、1回の注文の上限(ORDER_QUANTITY_MAX)。
-  limitedBy: QuantityLimit;
   // まとめて買うと送料無料になる数。使わない商品は null。
   freeShippingFrom: number | null;
   delivery: PurchaseDelivery;
@@ -113,25 +110,44 @@ export function untilFreeShipping(
   return from - quantity;
 }
 
-export type QuantityLimit = "cap" | "stock" | "ceiling";
-
-// どの商品にもある、1回の注文の数量の上限。森びとが入れられる上限の最大(モジュールの MAX_QUANTITY_MAX)と同じにする。
-// 在庫が多い商品で、桁の違う数量の注文と、支払いの額の上限を超える注文を作らせないためである。
-export const ORDER_QUANTITY_MAX = 99;
-
 // 選べる数量の上限。在庫の数まで(FR-026)。数量の上限(FR-025)を入れた商品では、上限との小さいほう。
-// どちらも、ORDER_QUANTITY_MAX を超えない。
+// 支払いの額が、決済の上限を超えないことは、ここでは確かめない(購入手続きで、合計の額に対して確かめる)。
 export function maxSelectableQuantity(product: {
   stock: number | null;
   maxQuantity: number | null;
-}): { maxSelectable: number; limitedBy: QuantityLimit } {
+}): number {
   const cap = product.maxQuantity;
   const stock = product.stock ?? 1;
   if (cap !== null && cap <= stock) {
-    return { maxSelectable: Math.max(1, cap), limitedBy: "cap" };
+    return Math.max(1, cap);
   }
-  if (stock > ORDER_QUANTITY_MAX) {
-    return { maxSelectable: ORDER_QUANTITY_MAX, limitedBy: "ceiling" };
+  return Math.max(1, stock);
+}
+
+// 数量の一覧に並べる数(FR-032)。これより多く買える商品では、一覧の最後に「6+」を置き、選ぶと、数を入れる欄に変える。
+// 一覧に、買える数だけ行を作ると、在庫の多い商品(在庫は 99,999 まで登録できる)で、ページが重くなり、選びにくいためである。
+export const QUANTITY_LIST_MAX = 5;
+
+// 数量の一覧に並べる数と、「6+」(数を入れる欄に変える行)を置くか。
+export function quantityChoices(maxSelectable: number): {
+  listed: number[];
+  more: boolean;
+} {
+  const count = Math.min(maxSelectable, QUANTITY_LIST_MAX);
+  return {
+    listed: Array.from({ length: count }, (_, index) => index + 1),
+    more: maxSelectable > QUANTITY_LIST_MAX,
+  };
+}
+
+// 数を入れる欄の文字を、数量にする。1から、買える数までに収める。数として読めないときは null(前の数量のままにする)。
+export function quantityFromText(
+  text: string,
+  maxSelectable: number,
+): number | null {
+  const trimmed = text.trim();
+  if (!/^[0-9]{1,9}$/.test(trimmed)) {
+    return null;
   }
-  return { maxSelectable: Math.max(1, stock), limitedBy: "stock" };
+  return Math.min(Math.max(Number(trimmed), 1), maxSelectable);
 }

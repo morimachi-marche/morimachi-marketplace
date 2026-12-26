@@ -79,7 +79,8 @@ test("ログインしていない人が、商品の一覧から商品ページ�
   // 価格は、名前の下と、数量と合計の枠の、2か所に出る。
   await expect(main.getByText("¥1,000", { exact: true }).first()).toBeVisible();
   await expect(main.getByText("税込/送料別")).toBeVisible();
-  await expect(main.getByText("在庫 5箱")).toBeVisible();
+  // 在庫が5以下のため、残りの数を示す(FR-034)。
+  await expect(main.getByText("残り5箱 ご注文はお早めに")).toBeVisible();
   // お届け先を選ぶ前は、送料を額の幅で示し、合計の額は示さない(FR-287、FR-032)。
   const purchase = main.getByRole("region", { name: "数量と合計" });
   await expect(purchase).toContainText("¥940〜¥1,610");
@@ -180,7 +181,7 @@ test("森びとのページに、その森びとの商品が、今買える商�
   const main = page.getByRole("main");
   await expect(main.getByText("販売停止中", { exact: true })).toBeVisible();
   await expect(main.getByText("次は6月ごろに販売します")).toBeVisible();
-  await expect(main.getByText(/^在庫 /)).toHaveCount(0);
+  await expect(main.getByText(/在庫あり|ご注文はお早めに/)).toHaveCount(0);
   const more = main.getByRole("region", {
     name: "この森びとの、今買える商品",
   });
@@ -230,20 +231,19 @@ test("商品ページで、お届け先と数量を選ぶと、送料と合計�
   await expect(bar).toContainText("¥1,940");
   await expect(bar).toContainText("合計(税込・送料込み)");
 
-  // 数量を増やすと、商品の額だけが増え、送料は変わらない。在庫の数を超える数は選べない。
-  const increase = purchase.getByRole("button", { name: "数量を1つ増やす" });
-  const decrease = purchase.getByRole("button", { name: "数量を1つ減らす" });
-  await expect(decrease).toBeDisabled();
-  await increase.click();
+  // 数量を増やすと、商品の額だけが増え、送料は変わらない。数量の一覧は、在庫の数(2箱)までで、それを超える数は選べない。
+  const quantity = purchase.getByLabel("数量");
+  await expect(quantity).toHaveValue("1");
+  await expect(quantity.getByRole("option")).toHaveText(["1箱", "2箱"]);
+  await quantity.selectOption("2");
   await expect(purchase).toContainText("商品(¥1,000 × 2)");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,940");
   await expect(bar).toContainText("¥2,940");
-  await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText("在庫は、2箱です。");
+  await expect(main.getByText("残り2箱 ご注文はお早めに")).toBeVisible();
 
   await prefecture.selectOption({ label: "北海道" });
   await expect(purchase.getByRole("definition").last()).toHaveText("¥3,610");
-  await decrease.click();
+  await quantity.selectOption("1");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,610");
 
   // 開き直しても、選んだ都道府県が選ばれている。数量は1に戻る。
@@ -265,17 +265,17 @@ test("商品ページで、お届け先と数量を選ぶと、送料と合計�
   await expect(bar).toContainText("¥1,800");
 });
 
-test("数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-346)", async ({
+test("数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-034、FR-346)", async ({
   page,
 }) => {
   const producer = await createSellingProducer("まとめ買いのテスト農園");
-  // 価格は 1,000円、全国一律の送料は 800円。在庫は4で、数量の上限はない。3袋以上で送料無料。
+  // 価格は 1,000円、全国一律の送料は 800円。在庫は8で、数量の上限はない。3袋以上で送料無料。
   const bulkId = await createProduct(producer.producerId, {
     name: "まとめて買うと送料無料の商品",
     status: "published",
     delivery: "flat",
     unitLabel: "袋",
-    stock: 4,
+    stock: 8,
     maxQuantity: null,
     freeShippingMinQuantity: 3,
   });
@@ -291,32 +291,49 @@ test("数量の上限のない商品は、在庫の数まで選べ、まとめ�
   const main = page.getByRole("main");
   const purchase = main.getByRole("region", { name: "数量と合計" });
   const bar = main.getByRole("region", { name: "合計", exact: true });
-  const increase = purchase.getByRole("button", { name: "数量を1つ増やす" });
+  const quantity = purchase.getByLabel("数量");
   await expect(purchase).toContainText("3袋以上で送料無料。あと2袋です");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
-  await increase.click();
+  await quantity.selectOption("2");
   await expect(purchase).toContainText("3袋以上で送料無料。あと1袋です");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,800");
   // 3袋から、送料が無料になり、合計に送料を足さない。
-  await increase.click();
+  await quantity.selectOption("3");
   await expect(purchase).toContainText("3袋以上のため、送料無料です");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥3,000");
   await expect(bar).toContainText("¥3,000");
-  // 在庫の数(4袋)まで選べる。
-  await increase.click();
-  await expect(purchase.getByRole("definition").last()).toHaveText("¥4,000");
-  await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText("在庫は、4袋です。");
+  // 在庫が6以上のため、在庫の数は示さず、「在庫あり」と示す(FR-034)。
+  await expect(main.getByText("在庫あり")).toBeVisible();
+  await expect(main.getByText(/残り/)).toHaveCount(0);
+  // 買える数(8袋)が5より多いため、数量の一覧は、5袋までと「6+」である。
+  await expect(quantity.getByRole("option")).toHaveText([
+    "1袋",
+    "2袋",
+    "3袋",
+    "4袋",
+    "5袋",
+    "6+",
+  ]);
+  // 「6+」を選ぶと、数を入れる欄に変わり、数量は6になる。
+  await quantity.selectOption({ label: "6+" });
+  const typed = purchase.getByRole("textbox", { name: "数量" });
+  await expect(typed).toHaveValue("6");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥6,000");
+  await typed.fill("7");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥7,000");
+  // 在庫の数(8袋)より大きい数を入れると、8袋に収め、欄を離れると、欄の数も8に直す。
+  await typed.fill("20");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥8,000");
+  await expect(bar).toContainText("¥8,000");
+  await typed.blur();
+  await expect(typed).toHaveValue("8");
 
-  // 数量の上限のある商品は、上限まで選べ、数を限っていることを示す。送料無料になる数の案内は出さない。
+  // 数量の上限のある商品は、数量の一覧が、上限(1個)までである。送料無料になる数の案内は出さない。
   await page.goto(`/products/${limitedId}`);
   await expect(
     main.getByRole("heading", { level: 1, name: "数を限って売る商品" }),
   ).toBeVisible();
-  await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText(
-    "数を限って販売しています。1回の注文で、1個までです。",
-  );
+  await expect(quantity.getByRole("option")).toHaveText(["1個"]);
   await expect(purchase.getByText(/送料無料/)).toHaveCount(0);
   await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
 });
@@ -351,7 +368,7 @@ test("店で受け取る商品の商品ページは、送料の代わりに、�
   const purchase = main.getByRole("region", { name: "数量と合計" });
   await expect(purchase.getByLabel("お届け先")).toHaveCount(0);
   await expect(purchase.getByText("送料")).toHaveCount(0);
-  await purchase.getByRole("button", { name: "数量を1つ増やす" }).click();
+  await purchase.getByLabel("数量").selectOption("2");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,000");
   await expect(
     main.getByRole("region", { name: "合計", exact: true }),
