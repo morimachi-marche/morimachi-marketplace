@@ -48,8 +48,10 @@ import {
   productErrorMessage,
 } from "./state";
 
-// 商品の登録と更新の画面(SCR-038)のフォーム。追加の案の「商品の登録(直した案)」の順(写真、商品のこと、受け渡し、
-// お客さんに書いてもらうこと、食品や化粧品の表示、確認)で欄を置き、選んだ受け渡しの方法と送料の決め方に要る欄だけを示す。
+// 商品の登録と更新の画面(SCR-038)のフォーム。写真、商品のこと、受け渡し、価格と受け取る額、お客さんに書いてもらうこと、
+// 食品や化粧品の表示、確認の順で欄を置き、選んだ受け渡しの方法と送料の決め方に要る欄だけを示す。
+// 価格を、受け渡しのあとに置くのは、受け取る額が送料の決め方で変わるためである(上から順に入れると、価格を入れた時点で、
+// 受け取る額の内訳がそろう)。
 // 入力は、状態(useState)で持つ。誤りを返したときに、入れた値を消さないためである。
 // 隠れた欄の値は、送らない(モジュールが、合わない値を捨てるが、送る値を画面に見えるものと同じにするため)。
 // 「お客さんからの見え方を確かめる」は「商品の一覧と商品ページ」の作業で足す。
@@ -87,7 +89,7 @@ const FULFILLMENT_OPTIONS = [
   { value: "shipping", label: "発送する", description: "運送会社で送ります" },
   {
     value: "pickup",
-    label: "店で受け取る",
+    label: "店頭で渡す",
     description: "お客さんが、店に取りに来ます。送料はかかりません",
   },
 ] as const;
@@ -238,34 +240,6 @@ export function ProductForm({
           onChange={(value) => update("description", value)}
         />
         <TextField
-          id="product-price"
-          name="price"
-          label={label("price")}
-          required
-          hint="消費税を含めた、お客さんが払う額です。50円から入れられます。"
-          inputMode="numeric"
-          prefix="¥"
-          widthClass="tablet:max-w-field-phone"
-          value={values.price}
-          error={error("price")}
-          onChange={(value) => update("price", value)}
-        />
-        <PayoutEstimateBox
-          values={values}
-          unit={unit}
-          applicationFeePercent={applicationFeePercent}
-        />
-        <RadioGroup
-          id="product-taxRate"
-          name="taxRate"
-          legend={label("taxRate")}
-          options={TAX_RATE_OPTIONS}
-          value={values.taxRate}
-          onChange={(value) => update("taxRate", value)}
-          required
-          error={error("taxRate")}
-        />
-        <TextField
           id="product-unitLabel"
           name="unitLabel"
           label={label("unitLabel")}
@@ -312,7 +286,7 @@ export function ProductForm({
           hint={
             published
               ? "公開した商品の受け渡しの方法は、変えられません。変えるときは、商品をコピーして、別の商品として登録してください。"
-              : "両方で売るときは、商品をコピーして、もう1つ登録します。"
+              : "「発送する」と「店頭で渡す」の両方で販売するときは、商品をコピーして、もう1つ登録してください。"
           }
           error={error("fulfillmentMethod")}
         />
@@ -556,8 +530,44 @@ export function ProductForm({
       </FormSection>
 
       <FormSection
-        id="product-question"
+        id="product-price-section"
         number={4}
+        title="価格と受け取る額"
+      >
+        <RadioGroup
+          id="product-taxRate"
+          name="taxRate"
+          legend={label("taxRate")}
+          options={TAX_RATE_OPTIONS}
+          value={values.taxRate}
+          onChange={(value) => update("taxRate", value)}
+          hint="価格に含まれる消費税の率です。"
+          required
+          error={error("taxRate")}
+        />
+        <TextField
+          id="product-price"
+          name="price"
+          label={label("price")}
+          required
+          hint={priceHint(values)}
+          inputMode="numeric"
+          prefix="¥"
+          widthClass="tablet:max-w-field-phone"
+          value={values.price}
+          error={error("price")}
+          onChange={(value) => update("price", value)}
+        />
+        <PayoutEstimateBox
+          values={values}
+          unit={unit}
+          applicationFeePercent={applicationFeePercent}
+        />
+      </FormSection>
+
+      <FormSection
+        id="product-question"
+        number={5}
         title="お客さんに書いてもらうこと"
       >
         <TextAreaField
@@ -583,7 +593,7 @@ export function ProductForm({
         ) : null}
       </FormSection>
 
-      <FormSection id="product-labeling" number={5} title="食品や化粧品の表示">
+      <FormSection id="product-labeling" number={6} title="食品や化粧品の表示">
         <TextAreaField
           id="product-labelingText"
           name="labeling"
@@ -597,7 +607,7 @@ export function ProductForm({
         />
       </FormSection>
 
-      <FormSection id="product-confirm" number={6} title="確認">
+      <FormSection id="product-confirm" number={7} title="確認">
         {published ? null : (
           <div className="flex flex-col gap-1.5 rounded-input border border-border-strong px-4 py-3">
             <Checkbox
@@ -668,6 +678,19 @@ export function ProductForm({
   );
 }
 
+// 価格の欄の説明。送料をだれが払うかで、価格に入れるものが変わるため、選んだ受け渡しに合わせて示す。
+function priceHint(values: ProductInput): string {
+  const base = "消費税を含めた、商品の価格です。";
+  const min = "50円から入れられます。";
+  if (values.fulfillmentMethod === "pickup") {
+    return `${base}${min}`;
+  }
+  if (values.shippingFeeType === "free") {
+    return `${base}送料無料のため、送料の分も、この価格に含めてください。${min}`;
+  }
+  return `${base}送料は含めません(お客さんが、別に払います)。${min}`;
+}
+
 function submitLabel(
   pending: boolean,
   uploading: boolean,
@@ -695,6 +718,12 @@ function PayoutEstimateBox({
   const isShipping = values.fulfillmentMethod === "shipping";
   const isFlat = isShipping && values.shippingFeeType === "flat";
   const flatFee = isFlat ? parseInteger(values.flatShippingFee) : null;
+  const taxPercent =
+    values.taxRate === "standard"
+      ? 10
+      : values.taxRate === "reduced"
+        ? 8
+        : null;
   const estimate =
     price !== null && price >= 50
       ? estimatePayout({
@@ -710,13 +739,28 @@ function PayoutEstimateBox({
       className="flex flex-col gap-1 rounded-card bg-brand-surface px-4 py-3"
     >
       <h3 id="payout-heading" className="font-bold">
-        あなたが受け取る額
+        受け取る額の内訳
       </h3>
       {estimate ? (
         <dl className="flex flex-col gap-1 tabular-nums" aria-live="polite">
           <Row label="価格(税込)" value={yen(estimate.price)} />
+          {taxPercent !== null ? (
+            <div className="flex justify-between gap-4 pl-4 text-note text-text-muted">
+              <dt>うち消費税({taxPercent}%)</dt>
+              <dd className="shrink-0">
+                {yen(
+                  Math.floor(
+                    (estimate.price * taxPercent) / (100 + taxPercent),
+                  ),
+                )}
+              </dd>
+            </div>
+          ) : null}
           {isFlat && flatFee !== null ? (
-            <Row label="送料(全国一律)" value={yen(estimate.shippingFee)} />
+            <Row
+              label="送料(お客さんが払う額)"
+              value={`+ ${yen(estimate.shippingFee)}`}
+            />
           ) : null}
           <Row
             label="販売手数料"
@@ -732,6 +776,10 @@ function PayoutEstimateBox({
       )}
       <p className="mt-1 text-note text-text-muted">
         1{unit}を売ったときの、およその額です。
+        {isShipping && values.shippingFeeType === "free"
+          ? "送料無料のため、運送会社に払う送料は、この額から、あなたが払います。"
+          : null}
+        {isFlat ? "運送会社に払う送料は、この額から、あなたが払います。" : null}
         {isShipping && values.shippingFeeType === "regional"
           ? "地域別の送料は、お届け先で変わるため、入れていません。"
           : null}
