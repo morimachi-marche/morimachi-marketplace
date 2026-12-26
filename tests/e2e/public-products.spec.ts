@@ -306,6 +306,33 @@ test("店で受け取る商品の商品ページは、送料の代わりに、�
   );
 });
 
+test("在庫切れの商品ページには、数量と合計の枠と、合計の帯を出さない(FR-032、FR-034)", async ({
+  page,
+}) => {
+  const producer = await createSellingProducer("在庫切れのテスト農園");
+  const productId = await createProduct(producer.producerId, {
+    name: "在庫が0の地域別の商品",
+    status: "published",
+    delivery: "regional",
+    stock: 0,
+  });
+
+  await page.goto(`/products/${productId}`);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { level: 1, name: "在庫が0の地域別の商品" }),
+  ).toBeVisible();
+  await expect(main.getByText("在庫切れ", { exact: true })).toBeVisible();
+  // 買えない商品の合計を示さない。送料は、今までどおり、「お届けについて」に額の幅で示す(FR-287)。
+  await expect(main.getByRole("region", { name: "数量と合計" })).toHaveCount(0);
+  await expect(
+    main.getByRole("region", { name: "合計", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    main.locator("dl").filter({ hasText: "発送の目安" }),
+  ).toContainText("¥940〜¥1,610");
+});
+
 test("注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)", async ({
   page,
 }) => {
