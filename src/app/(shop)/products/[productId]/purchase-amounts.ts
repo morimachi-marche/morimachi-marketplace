@@ -25,8 +25,6 @@ export type PurchaseProduct = {
   unitLabel: string;
   // 選べる数量の上限(在庫の数。数量の上限を入れた商品では、上限との小さいほう)。
   maxSelectable: number;
-  // 選べる数量を決めているもの。cap は、森びとが入れた数量の上限。stock は、在庫の数。
-  limitedBy: QuantityLimit;
   // まとめて買うと送料無料になる数。使わない商品は null。
   freeShippingFrom: number | null;
   delivery: PurchaseDelivery;
@@ -112,18 +110,16 @@ export function untilFreeShipping(
   return from - quantity;
 }
 
-export type QuantityLimit = "cap" | "stock";
-
 // 選べる数量の上限。在庫の数まで(FR-026)。数量の上限(FR-025)を入れた商品では、上限との小さいほう。
 // 支払いの額が、決済の上限を超えないことは、ここでは確かめない(購入手続きで、合計の額に対して確かめる)。
 export function maxSelectableQuantity(product: {
   stock: number | null;
   maxQuantity: number | null;
-}): { maxSelectable: number; limitedBy: QuantityLimit } {
+}): number {
   const cap = product.maxQuantity;
   const stock = product.stock ?? 1;
   if (cap !== null && cap <= stock) {
-    return { maxSelectable: Math.max(1, cap), limitedBy: "cap" };
+    return Math.max(1, cap);
   }
-  return { maxSelectable: Math.max(1, stock), limitedBy: "stock" };
+  return Math.max(1, stock);
 }

@@ -231,21 +231,19 @@ test("商品ページで、お届け先と数量を選ぶと、送料と合計�
   await expect(bar).toContainText("¥1,940");
   await expect(bar).toContainText("合計(税込・送料込み)");
 
-  // 数量を増やすと、商品の額だけが増え、送料は変わらない。在庫の数を超える数は選べない。
-  const increase = purchase.getByRole("button", { name: "数量を1つ増やす" });
-  const decrease = purchase.getByRole("button", { name: "数量を1つ減らす" });
-  await expect(decrease).toBeDisabled();
-  await increase.click();
+  // 数量を増やすと、商品の額だけが増え、送料は変わらない。数量の一覧は、在庫の数(2箱)までで、それを超える数は選べない。
+  const quantity = purchase.getByLabel("数量");
+  await expect(quantity).toHaveValue("1");
+  await expect(quantity.getByRole("option")).toHaveText(["1箱", "2箱"]);
+  await quantity.selectOption("2");
   await expect(purchase).toContainText("商品(¥1,000 × 2)");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,940");
   await expect(bar).toContainText("¥2,940");
-  await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText("ご用意できるのは、ここまでです。");
   await expect(main.getByText("残り2箱 ご注文はお早めに")).toBeVisible();
 
   await prefecture.selectOption({ label: "北海道" });
   await expect(purchase.getByRole("definition").last()).toHaveText("¥3,610");
-  await decrease.click();
+  await quantity.selectOption("1");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,610");
 
   // 開き直しても、選んだ都道府県が選ばれている。数量は1に戻る。
@@ -293,37 +291,32 @@ test("数量の上限のない商品は、在庫の数まで選べ、まとめ�
   const main = page.getByRole("main");
   const purchase = main.getByRole("region", { name: "数量と合計" });
   const bar = main.getByRole("region", { name: "合計", exact: true });
-  const increase = purchase.getByRole("button", { name: "数量を1つ増やす" });
+  const quantity = purchase.getByLabel("数量");
   await expect(purchase).toContainText("3袋以上で送料無料。あと2袋です");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
-  await increase.click();
+  await quantity.selectOption("2");
   await expect(purchase).toContainText("3袋以上で送料無料。あと1袋です");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,800");
   // 3袋から、送料が無料になり、合計に送料を足さない。
-  await increase.click();
+  await quantity.selectOption("3");
   await expect(purchase).toContainText("3袋以上のため、送料無料です");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥3,000");
   await expect(bar).toContainText("¥3,000");
   // 在庫が6以上のため、在庫の数は示さず、「在庫あり」と示す(FR-034)。
   await expect(main.getByText("在庫あり")).toBeVisible();
   await expect(main.getByText(/残り/)).toHaveCount(0);
-  // 在庫の数(6袋)まで選べる。届いたときの文は、在庫の数を示さない。
-  await increase.click();
-  await increase.click();
-  await increase.click();
+  // 数量の一覧は、在庫の数(6袋)までで、終わりが、買える数の上限である。
+  await expect(quantity.getByRole("option")).toHaveCount(6);
+  await expect(quantity.getByRole("option").last()).toHaveText("6袋");
+  await quantity.selectOption("6");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥6,000");
-  await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText("ご用意できるのは、ここまでです。");
 
-  // 数量の上限のある商品は、上限まで選べ、数を限っていることを示す。送料無料になる数の案内は出さない。
+  // 数量の上限のある商品は、数量の一覧が、上限(1個)までである。送料無料になる数の案内は出さない。
   await page.goto(`/products/${limitedId}`);
   await expect(
     main.getByRole("heading", { level: 1, name: "数を限って売る商品" }),
   ).toBeVisible();
-  await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText(
-    "数を限って販売しています。1回の注文で、1個までです。",
-  );
+  await expect(quantity.getByRole("option")).toHaveText(["1個"]);
   await expect(purchase.getByText(/送料無料/)).toHaveCount(0);
   await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
 });
@@ -358,7 +351,7 @@ test("店で受け取る商品の商品ページは、送料の代わりに、�
   const purchase = main.getByRole("region", { name: "数量と合計" });
   await expect(purchase.getByLabel("お届け先")).toHaveCount(0);
   await expect(purchase.getByText("送料")).toHaveCount(0);
-  await purchase.getByRole("button", { name: "数量を1つ増やす" }).click();
+  await purchase.getByLabel("数量").selectOption("2");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,000");
   await expect(
     main.getByRole("region", { name: "合計", exact: true }),

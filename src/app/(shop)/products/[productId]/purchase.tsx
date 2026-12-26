@@ -194,50 +194,26 @@ export function PurchaseBox({
           </Select>
         </div>
       ) : null}
+      {/* 数量は、一覧から選ぶ。一覧は、買える数(在庫の数。数量の上限を入れた商品では上限)までで、
+          一覧の終わりが、買える数の上限であることを示す(説明の文を読ませない)。 */}
       <div className="flex items-center justify-between gap-3">
-        <span id={quantityId} className="text-card font-bold">
+        <label htmlFor={quantityId} className="text-card font-bold">
           数量
-        </span>
-        <div
-          role="group"
-          aria-labelledby={quantityId}
-          className="flex items-center gap-2"
+        </label>
+        <Select
+          id={quantityId}
+          value={quantity}
+          onChange={(event) => state.setQuantity(Number(event.target.value))}
+          className="max-w-field-phone"
         >
-          <StepButton
-            label="数量を1つ減らす"
-            disabled={quantity <= 1}
-            onClick={() => state.setQuantity(quantity - 1)}
-          >
-            −
-          </StepButton>
-          <output
-            aria-live="polite"
-            className="min-w-16 text-center text-price font-bold"
-          >
-            {quantity}
-            <span className="pl-1 text-card font-normal">
+          {Array.from({ length: product.maxSelectable }, (_, index) => (
+            <option key={index + 1} value={index + 1}>
+              {index + 1}
               {product.unitLabel}
-            </span>
-          </output>
-          <StepButton
-            label="数量を1つ増やす"
-            disabled={quantity >= product.maxSelectable}
-            onClick={() => state.setQuantity(quantity + 1)}
-          >
-            +
-          </StepButton>
-        </div>
+            </option>
+          ))}
+        </Select>
       </div>
-      {product.limitedBy === "cap" ? (
-        <p className="-mt-2 text-right text-note text-text-muted">
-          数を限って販売しています。1回の注文で、{product.maxSelectable}
-          {product.unitLabel}までです。
-        </p>
-      ) : quantity >= product.maxSelectable ? (
-        <p className="-mt-2 text-right text-note text-text-muted">
-          ご用意できるのは、ここまでです。
-        </p>
-      ) : null}
       <FreeShippingNote product={product} quantity={quantity} />
       <dl className="flex flex-col gap-2 border-t border-border pt-4">
         <AmountRow term={`商品(${yen(product.price)} × ${quantity})`}>
@@ -358,30 +334,6 @@ function AmountRow({ term, children }: { term: string; children: ReactNode }) {
       <dt className="text-card text-text-muted">{term}</dt>
       <dd className="text-right">{children}</dd>
     </div>
-  );
-}
-
-function StepButton({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex size-11 items-center justify-center rounded-full border-2 border-brand bg-white text-heading leading-none font-bold text-brand hover:bg-brand-surface focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-info disabled:cursor-not-allowed disabled:border-disabled disabled:text-text-muted"
-    >
-      {children}
-    </button>
   );
 }
 

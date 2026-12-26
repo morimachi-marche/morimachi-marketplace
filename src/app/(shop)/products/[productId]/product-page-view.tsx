@@ -301,7 +301,7 @@ export function ProductPageView({
       product={{
         price: product.price,
         unitLabel: product.unitLabel,
-        ...maxSelectableQuantity(product),
+        maxSelectable: maxSelectableQuantity(product),
         freeShippingFrom: product.freeShippingMinQuantity,
         delivery: purchase,
       }}

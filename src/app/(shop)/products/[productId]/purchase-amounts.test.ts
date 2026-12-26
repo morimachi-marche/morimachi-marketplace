@@ -23,7 +23,6 @@ const product = (
   price: 1000,
   unitLabel: "箱",
   maxSelectable,
-  limitedBy: "stock",
   freeShippingFrom,
   delivery,
 });
@@ -165,46 +164,22 @@ describe("まとめて買うと送料無料(FR-346)", () => {
 
 describe("選べる数量の上限(FR-025、FR-026)", () => {
   it("数量の上限のない商品は、在庫の数まで選べる", () => {
-    expect(maxSelectableQuantity({ stock: 20, maxQuantity: null })).toEqual({
-      maxSelectable: 20,
-      limitedBy: "stock",
-    });
+    expect(maxSelectableQuantity({ stock: 20, maxQuantity: null })).toBe(20);
   });
 
   it("数量の上限を入れた商品は、上限と在庫の数の、小さいほうまで選べる", () => {
-    expect(maxSelectableQuantity({ stock: 5, maxQuantity: 3 })).toEqual({
-      maxSelectable: 3,
-      limitedBy: "cap",
-    });
-    expect(maxSelectableQuantity({ stock: 3, maxQuantity: 3 })).toEqual({
-      maxSelectable: 3,
-      limitedBy: "cap",
-    });
-    expect(maxSelectableQuantity({ stock: 2, maxQuantity: 3 })).toEqual({
-      maxSelectable: 2,
-      limitedBy: "stock",
-    });
+    expect(maxSelectableQuantity({ stock: 5, maxQuantity: 3 })).toBe(3);
+    expect(maxSelectableQuantity({ stock: 3, maxQuantity: 3 })).toBe(3);
+    expect(maxSelectableQuantity({ stock: 2, maxQuantity: 3 })).toBe(2);
   });
 
   it("在庫が多い商品も、在庫の数まで選べる", () => {
-    expect(maxSelectableQuantity({ stock: 500, maxQuantity: null })).toEqual({
-      maxSelectable: 500,
-      limitedBy: "stock",
-    });
-    expect(maxSelectableQuantity({ stock: 500, maxQuantity: 99 })).toEqual({
-      maxSelectable: 99,
-      limitedBy: "cap",
-    });
+    expect(maxSelectableQuantity({ stock: 500, maxQuantity: null })).toBe(500);
+    expect(maxSelectableQuantity({ stock: 500, maxQuantity: 99 })).toBe(99);
   });
 
   it("1より小さくはしない", () => {
-    expect(maxSelectableQuantity({ stock: 0, maxQuantity: null })).toEqual({
-      maxSelectable: 1,
-      limitedBy: "stock",
-    });
-    expect(maxSelectableQuantity({ stock: null, maxQuantity: 4 })).toEqual({
-      maxSelectable: 1,
-      limitedBy: "stock",
-    });
+    expect(maxSelectableQuantity({ stock: 0, maxQuantity: null })).toBe(1);
+    expect(maxSelectableQuantity({ stock: null, maxQuantity: 4 })).toBe(1);
   });
 });
