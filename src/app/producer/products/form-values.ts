@@ -41,6 +41,7 @@ export const productFormLimits: ProductFormLimits = {
 };
 
 // 新しい商品の最初の値。説明には、見出しのひな形を入れる(FR-321)。1回の注文で買える数の上限は、空にしておく(在庫の数まで買える)。
+// 購入者の都合の返品は、「受けない」を選んでおく(森びとが何もしなくても、購入者の都合の返品を断れる。受ける森びとが、選び直す)。
 export const newProductInput: ProductInput = {
   name: "",
   description: DESCRIPTION_TEMPLATE,
@@ -63,7 +64,8 @@ export const newProductInput: ProductInput = {
   sameDayOrderDeadline: "",
   pickupPlace: "",
   cancellationFeePercent: "",
-  acceptsBuyerReturns: "",
+  acceptsBuyerReturns: "no",
+  returnFee: "",
   orderQuestion: "",
   orderAnswerRequired: "",
   photoPaths: [],
@@ -99,6 +101,7 @@ export function productToInput(product: Product): ProductInput {
         : product.acceptsBuyerReturns
           ? "yes"
           : "no",
+    returnFee: numberText(product.returnFee),
     orderQuestion: product.orderQuestion ?? "",
     orderAnswerRequired: product.orderAnswerRequired ? "on" : "",
     photoPaths: product.photoPaths,

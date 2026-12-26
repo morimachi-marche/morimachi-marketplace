@@ -112,6 +112,8 @@ export function productErrorMessage(
       return "クール宅急便は、120 サイズまでです。";
     case "above_max_quantity":
       return "1回の注文で買える数の上限より、大きい数です。上限以下の数にするか、上限を空にしてください。";
+    case "above_price":
+      return "価格より大きい額です。価格以下の額にしてください。";
   }
 }
 
@@ -130,6 +132,8 @@ function outOfRangeMessage(field: ProductField): string {
       return "1円から99,999円までで入れてください。";
     case "freeShippingMinQuantity":
       return "2から99までで入れてください。";
+    case "returnFee":
+      return "0円から、価格までの額で入れてください。";
     case "deliveryDays":
       return "1日から30日までで入れてください。";
     case "preparationDays":

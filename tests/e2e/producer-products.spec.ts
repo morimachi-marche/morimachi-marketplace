@@ -57,6 +57,13 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
     /^▼ どんな商品か\n\n▼ 量、大きさ\n\n▼ こだわり\n\n▼ 注文の前に知ってほしいこと/,
   );
 
+  // お客さんの都合の返品は、初めから「受けない」を選んである(何もしなくても、お客さんの都合の返品を断れる)。
+  await expect(
+    main
+      .getByRole("group", { name: "お客さんの都合の返品" })
+      .getByRole("radio", { name: "受けない" }),
+  ).toBeChecked();
+
   // 項目が空でも、下書きに保存できる(FR-311)。
   await main.getByRole("button", { name: "下書きに保存する" }).click();
   await expect(page).toHaveURL(
@@ -112,7 +119,7 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await publish.click();
   await expect(
     form.getByText(
-      "公開するには、入力していない項目が7つあります。赤い文字の欄を入れてください。",
+      "公開するには、入力していない項目が6つあります。赤い文字の欄を入れてください。",
     ),
   ).toBeVisible();
   await expect(
@@ -122,8 +129,8 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(form.getByText("公開するには、入力してください。")).toHaveCount(
     3,
   );
-  // 消費税の税率、受け渡しの方法、お客さんの都合の返品
-  await expect(form.getByText("公開するには、選んでください。")).toHaveCount(3);
+  // 消費税の税率、受け渡しの方法
+  await expect(form.getByText("公開するには、選んでください。")).toHaveCount(2);
 
   // 写真を選ぶと、その場で送る(FR-328、SYS-025)。読めないファイルは加えず、理由を示す。
   const landscape = await createPhotoWithLocation(page, {
@@ -262,10 +269,20 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
     .getByRole("group", { name: "日時の指定" })
     .getByRole("radio", { name: "受けない" })
     .check();
-  await form
-    .getByRole("group", { name: "お客さんの都合の返品" })
-    .getByRole("radio", { name: "受けない" })
-    .check();
+  // 返品の手数料の欄は、返品を「受ける」にした、送料が0円の注文がありうる商品にだけ出る(FR-347)。
+  // この商品は、全国一律で、3本以上の注文が送料無料になる。
+  const returns = form.getByRole("group", { name: "お客さんの都合の返品" });
+  const returnFee = form.getByRole("textbox", { name: "返品の手数料" });
+  await expect(returnFee).toHaveCount(0);
+  await returns.getByRole("radio", { name: "受ける" }).check();
+  await expect(returnFee).toBeVisible();
+  // 価格(1,000円)より大きい額は、保存しない。
+  await returnFee.fill("1001");
+  await publish.click();
+  await expect(
+    form.getByText("価格より大きい額です。価格以下の額にしてください。"),
+  ).toBeVisible();
+  await returnFee.fill("800");
   await publish.click();
 
   // 公開した直後の画面に、「シェアする」と URL のコピーを示す(FR-309)。
@@ -301,6 +318,9 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(
     edit.getByRole("textbox", { name: "まとめて買うと送料無料になる数" }),
   ).toHaveValue("3");
+  await expect(edit.getByRole("textbox", { name: "返品の手数料" })).toHaveValue(
+    "800",
+  );
   // 保存した写真を、並べた順のまま示す。画像は、Next.js の画像の変換を通して出す(OPS-002)。
   expect(await photoPaths(edit)).toEqual([paths[1], paths[0]]);
   await expect
@@ -408,7 +428,6 @@ for (const { device, viewport } of [
       "商品の名前",
       "在庫の数",
       "受け渡しの方法",
-      "お客さんの都合の返品",
       "消費税の税率",
       "価格(税込)",
     ]);
@@ -434,7 +453,6 @@ for (const { device, viewport } of [
       "商品の名前",
       "在庫の数",
       "受け渡しの方法",
-      "お客さんの都合の返品",
     ]);
 
     // 改行のある説明が長すぎるときも、保存していないことを示す。

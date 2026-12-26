@@ -147,6 +147,7 @@ function readInput(formData: FormData): ProductInput {
     pickupPlace: text(formData.get("pickupPlace")),
     cancellationFeePercent: text(formData.get("cancellationFeePercent")),
     acceptsBuyerReturns: text(formData.get("acceptsBuyerReturns")),
+    returnFee: text(formData.get("returnFee")),
     orderQuestion: text(formData.get("orderQuestion")),
     orderAnswerRequired: text(formData.get("orderAnswerRequired")),
     photoPaths: formData.getAll("photoPaths").map(text),

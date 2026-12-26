@@ -108,10 +108,12 @@ test("ログインしていない人が、生産者のページと表記のペ�
   ]) {
     await expect(terms.getByText(label, { exact: true })).toBeVisible();
   }
-  await expect(terms.getByRole("link", { name: "利用規約" })).toHaveAttribute(
-    "href",
-    "/terms",
-  );
+  // 返品の条件は、このページに書く(商品ページには、返品を受けるかどうかだけを示す。FR-013)。
+  await expect(
+    terms.getByText(
+      /送料\(送料が無料のご注文では返品の手数料\)と販売手数料を引いた額です。送り返す送料は、お客様のご負担です。/,
+    ),
+  ).toBeVisible();
 
   // 生産者のページに戻れる。
   await notice.getByRole("link", { name: "テスト農園に戻る" }).click();

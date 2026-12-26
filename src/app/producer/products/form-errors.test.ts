@@ -27,6 +27,7 @@ const empty: ProductInput = {
   pickupPlace: "",
   cancellationFeePercent: "",
   acceptsBuyerReturns: "",
+  returnFee: "",
   orderQuestion: "",
   orderAnswerRequired: "",
   photoPaths: [],
@@ -146,6 +147,31 @@ describe("visibleProductFields", () => {
     expect(order("acceptsBuyerReturns")).toBeLessThan(order("taxRate"));
     expect(order("taxRate")).toBeLessThan(order("price"));
     expect(order("price")).toBeLessThan(order("orderQuestion"));
+  });
+
+  it("返品の手数料の欄は、返品を受ける、送料無料の商品と、送料無料になる数を入れた商品にだけ出す", () => {
+    const shown = (change: Partial<ProductInput>) =>
+      visibleProductFields({
+        ...empty,
+        fulfillmentMethod: "shipping",
+        shippingFeeType: "free",
+        acceptsBuyerReturns: "yes",
+        ...change,
+      }).map(({ field }) => field);
+    expect(shown({})).toContain("returnFee");
+    expect(shown({}).indexOf("returnFee")).toBe(
+      shown({}).indexOf("acceptsBuyerReturns") + 1,
+    );
+    expect(
+      shown({ shippingFeeType: "flat", freeShippingMinQuantity: "3" }),
+    ).toContain("returnFee");
+    expect(
+      shown({ shippingFeeType: "regional", freeShippingMinQuantity: "2" }),
+    ).toContain("returnFee");
+    expect(shown({ shippingFeeType: "flat" })).not.toContain("returnFee");
+    expect(shown({ acceptsBuyerReturns: "no" })).not.toContain("returnFee");
+    expect(shown({ acceptsBuyerReturns: "" })).not.toContain("returnFee");
+    expect(shown({ fulfillmentMethod: "pickup" })).not.toContain("returnFee");
   });
 
   it("店で受け取る商品では、発送の欄を出さず、受け取る日の欄の名前を変える", () => {

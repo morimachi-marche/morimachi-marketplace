@@ -68,6 +68,7 @@ const EMPTY_INPUT: ProductInput = {
   pickupPlace: "",
   cancellationFeePercent: "",
   acceptsBuyerReturns: "",
+  returnFee: "",
   orderQuestion: "",
   orderAnswerRequired: "",
   photoPaths: [],
@@ -96,6 +97,7 @@ const EMPTY_VALUE: ProductValue = {
   pickupPlace: null,
   cancellationFeePercent: null,
   acceptsBuyerReturns: null,
+  returnFee: null,
   orderQuestion: null,
   orderAnswerRequired: false,
   photoPaths: [],
@@ -313,6 +315,72 @@ describe("validateProductInput", () => {
       ok: false,
       errors: { freeShippingMinQuantity: "above_max_quantity" },
     });
+  });
+
+  it("返品の手数料は、返品を受ける、送料無料の商品と、送料無料になる数を入れた商品で残し、ほかの商品では捨てる", () => {
+    const value = (change: Partial<ProductInput>) => {
+      const result = validateProductInput({
+        ...SHIPPING_INPUT,
+        maxQuantity: "",
+        shippingFeeType: "free",
+        acceptsBuyerReturns: "yes",
+        returnFee: "800",
+        ...change,
+      });
+      return result.ok && result.value;
+    };
+    expect(value({})).toMatchObject({ returnFee: 800 });
+    expect(
+      value({ shippingFeeType: "flat", freeShippingMinQuantity: "3" }),
+    ).toMatchObject({ returnFee: 800 });
+    expect(
+      value({
+        shippingFeeType: "regional",
+        regionalSize: "60",
+        freeShippingMinQuantity: "2",
+      }),
+    ).toMatchObject({ returnFee: 800 });
+    // 送料をもらう商品(送料無料になる数がない)では、もらった送料を返さないため、持たない。
+    expect(value({ shippingFeeType: "flat" })).toMatchObject({
+      returnFee: null,
+    });
+    expect(value({ acceptsBuyerReturns: "no" })).toMatchObject({
+      returnFee: null,
+    });
+    expect(
+      value({ ...PICKUP_INPUT, acceptsBuyerReturns: "yes", returnFee: "100" }),
+    ).toMatchObject({ returnFee: null });
+    expect(value({ returnFee: "" })).toMatchObject({ returnFee: null });
+  });
+
+  it("返品の手数料は、0円から価格までにする", () => {
+    const check = (price: string, returnFee: string) =>
+      validateProductInput({
+        ...SHIPPING_INPUT,
+        shippingFeeType: "free",
+        acceptsBuyerReturns: "yes",
+        price,
+        returnFee,
+      });
+    expect(check("3000", "0")).toMatchObject({
+      ok: true,
+      value: { returnFee: 0 },
+    });
+    expect(check("3000", "3000")).toMatchObject({ ok: true });
+    expect(check("3000", "3001")).toEqual({
+      ok: false,
+      errors: { returnFee: "above_price" },
+    });
+    expect(check("3000", "-1")).toMatchObject({
+      ok: false,
+      errors: { returnFee: expect.any(String) },
+    });
+    expect(check("3000", "abc")).toEqual({
+      ok: false,
+      errors: { returnFee: "number_invalid" },
+    });
+    // 価格が空の下書きでは、価格と比べない。
+    expect(check("", "800")).toMatchObject({ ok: true });
   });
 
   it("日時の指定を受けない発送する商品では、準備の日数と締め切りの時刻の入力を捨てる", () => {
@@ -675,6 +743,7 @@ const ROW = {
   pickup_place: "森町森1-1 おにぎり屋",
   cancellation_fee_percent: 20,
   accepts_buyer_returns: false,
+  return_fee: null,
   order_question: "種類と数を書いてください",
   order_answer_required: true,
   photo_paths: PHOTO_PATHS,
@@ -1028,6 +1097,26 @@ describe("saveProduct と copyProduct", () => {
       productId: PRODUCT_ID,
       version: 1,
     });
+  });
+
+  it("返品の手数料は、入れたときだけ渡す", async () => {
+    const fake = fakeUserClient({
+      data: { status: "saved", product_id: PRODUCT_ID, version: 1 },
+      error: null,
+    });
+    await saveProduct(fake.deps, ACCESS_TOKEN, null, {
+      ...EMPTY_VALUE,
+      returnFee: 800,
+    });
+    expect(fake.rpc).toHaveBeenCalledWith(
+      "product_save",
+      expect.objectContaining({ p_return_fee: 800 }),
+    );
+    await saveProduct(fake.deps, ACCESS_TOKEN, null, EMPTY_VALUE);
+    expect(fake.rpc).toHaveBeenLastCalledWith(
+      "product_save",
+      expect.not.objectContaining({ p_return_fee: expect.anything() }),
+    );
   });
 
   it("直すときは、商品の id と、画面を開いたときの版の番号を渡す", async () => {

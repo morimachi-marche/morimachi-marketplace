@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、販売を止めた商品に一言を添えられること(FR-326)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(206);
+select plan(225);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -24,7 +24,7 @@ select ok(
   '商品の書き込みの関数は、authenticated だけが呼べる'
 )
 from unnest(array[
-  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text, text[], smallint)',
+  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text, text[], smallint, integer)',
   'public.product_publish(uuid, boolean)',
   'public.product_set_sales_stopped(uuid, boolean, text)',
   'public.product_set_sales_stop_note(uuid, text)',
@@ -135,6 +135,7 @@ as $$
     p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question',
     p_unit_label => coalesce(p ->> 'unit_label', '個'),
     p_free_shipping_min_quantity => (p ->> 'free_shipping_min_quantity')::smallint,
+    p_return_fee => (p ->> 'return_fee')::integer,
     -- 写真は、番号の並び(photos)で渡し、今の森びとの写真の場所に直す。場所をそのまま渡すときは photo_paths を使う。
     p_photo_paths => array(select jsonb_array_elements_text(p -> 'photo_paths')) || array(
       select private.producer_current_producer_id() || '/40000000-0000-0000-0000-00000000000' || number || '.jpg'
@@ -168,7 +169,7 @@ create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') return
     shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days,
     accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent,
     accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at,
-    photo_paths, free_shipping_min_quantity
+    photo_paths, free_shipping_min_quantity, return_fee
   )
   values (
     '30000000-0000-0000-0000-000000000002', p_status, p ->> 'name', p ->> 'description', (p ->> 'price')::integer,
@@ -181,7 +182,7 @@ create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') return
     coalesce((p ->> 'order_answer_required')::boolean, false), coalesce((p ->> 'sales_stopped')::boolean, false),
     case when p_status <> 'draft' then now() end, case when p_status <> 'draft' then now() end,
     array(select pg_temp.photo(2, number::integer) from jsonb_array_elements_text(p -> 'photos') number),
-    (p ->> 'free_shipping_min_quantity')::smallint
+    (p ->> 'free_shipping_min_quantity')::smallint, (p ->> 'return_fee')::integer
   );
 $$;
 
@@ -204,6 +205,35 @@ select throws_ok(
 select throws_ok(
   $$select pg_temp.insert_p2('{"shipping_fee_type": "regional", "max_quantity": 2, "free_shipping_min_quantity": 3}')$$,
   '23514', null, '送料無料になる数は、数量の上限より大きくできない(その数を買えないため。FR-346)');
+select lives_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "free", "accepts_buyer_returns": true, "price": 3000, "return_fee": 3000}')$$,
+  '返品を受ける、送料無料の商品は、価格までの返品の手数料を持てる(FR-347)');
+select lives_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "regional", "free_shipping_min_quantity": 2, "accepts_buyer_returns": true, "return_fee": 0}')$$,
+  '送料無料になる数を入れた商品は、返品の手数料を持てる(0円も。価格のない下書きでも)');
+-- 上の2つの商品は、あとの確かめ(ほかの森びとの商品)に混ざらないよう、消しておく。
+delete from public.products where producer_id = '30000000-0000-0000-0000-000000000002' and return_fee is not null;
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "free", "accepts_buyer_returns": true, "price": 3000, "return_fee": 3001}')$$,
+  '23514', null, '返品の手数料は、価格より大きくできない(FR-347)');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "free", "accepts_buyer_returns": true, "return_fee": -1}')$$,
+  '23514', null, '返品の手数料は、0円より小さくできない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "free", "accepts_buyer_returns": false, "return_fee": 800}')$$,
+  '23514', null, '返品を受けない商品は、返品の手数料を持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "free", "return_fee": 800}')$$,
+  '23514', null, '返品を受けるかを選んでいない商品は、返品の手数料を持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "shipping", "shipping_fee_type": "flat", "flat_shipping_fee": 800, "accepts_buyer_returns": true, "return_fee": 800}')$$,
+  '23514', null, '送料をもらう商品(送料無料になる数がない)は、返品の手数料を持てない(もらった送料を返さないため)');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "accepts_buyer_returns": true, "return_fee": 100}')$$,
+  '23514', null, '店で受け取る商品は、返品の手数料を持てない');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"shipping_fee_type": "free", "accepts_buyer_returns": true, "return_fee": 800}')$$,
+  '23514', null, '受け渡しの方法がない商品は、返品の手数料を持てない');
 select throws_ok($$select pg_temp.insert_p2('{"no_hokkaido_okinawa": true}')$$,
   '23514', null, '送料の決め方がない商品は、「北海道と沖縄には送らない」を選べない');
 select throws_ok(
@@ -832,6 +862,50 @@ select is(
 select is(
   (select free_shipping_min_quantity from public.products where id = (select id from ids where name = 'free-copy')),
   null::smallint, '空に戻した商品は、送料無料になる数を持たない');
+
+-- 返品の手数料(FR-347)。
+insert into ids
+select 'fee', (pg_temp.save(null,
+  pg_temp.shipping() - 'flat_shipping_fee'
+    || '{"shipping_fee_type": "free", "accepts_buyer_returns": true, "return_fee": 800}')).product_id;
+select is(
+  (select return_fee from public.products where id = (select id from ids where name = 'fee')),
+  800, '返品を受ける、送料無料の商品に、返品の手数料を入れて、保存できる');
+select is(
+  (pg_temp.save((select id from ids where name = 'fee'),
+    pg_temp.shipping() - 'flat_shipping_fee'
+      || '{"shipping_fee_type": "free", "accepts_buyer_returns": true, "return_fee": 3001}')).status,
+  'invalid', '返品の手数料を、価格より大きくする保存はできない');
+select is(
+  (pg_temp.save((select id from ids where name = 'fee'),
+    pg_temp.shipping() - 'flat_shipping_fee'
+      || '{"shipping_fee_type": "free", "accepts_buyer_returns": true, "return_fee": 800, "price": 500}')).status,
+  'invalid', '価格を、返品の手数料より小さくする保存はできない');
+select is(
+  (pg_temp.save((select id from ids where name = 'fee'),
+    pg_temp.shipping() - 'flat_shipping_fee' || '{"shipping_fee_type": "free", "return_fee": 800}')).status,
+  'invalid', '返品を受けない商品に、返品の手数料を持たせる保存はできない');
+select is(
+  (pg_temp.save((select id from ids where name = 'fee'),
+    pg_temp.shipping() || '{"accepts_buyer_returns": true, "return_fee": 800}')).status,
+  'invalid', '送料をもらう商品(送料無料になる数がない)に、返品の手数料を持たせる保存はできない');
+select is(
+  (select return_fee from public.products where id = (select id from ids where name = 'fee')),
+  800, '保存できなかった商品の返品の手数料は、前のまま');
+select is(
+  (pg_temp.save((select id from ids where name = 'fee'),
+    pg_temp.shipping() || '{"accepts_buyer_returns": true, "free_shipping_min_quantity": 3, "return_fee": 3000}')).status,
+  'saved', '送料無料になる数を入れた商品は、価格と同じ額の返品の手数料を持てる');
+insert into ids select 'fee-copy', (public.product_copy((select id from ids where name = 'fee'))).product_id;
+select is(
+  (select return_fee from public.products where id = (select id from ids where name = 'fee-copy')),
+  3000, 'コピーした下書きは、返品の手数料を引き継ぐ(FR-313)');
+select is(
+  (pg_temp.save((select id from ids where name = 'fee-copy'), pg_temp.shipping())).status,
+  'saved', '返品の手数料を、空に戻せる');
+select is(
+  (select return_fee from public.products where id = (select id from ids where name = 'fee-copy')),
+  null::integer, '空に戻した商品は、返品の手数料を持たない');
 
 -- すでに持っている写真は、送ってから時間がたっていても、そのまま保存できる。
 reset role;
