@@ -210,16 +210,37 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await form
     .getByRole("textbox", { name: "商品の名前" })
     .fill("朝どりの とうもろこし");
-  await form.getByRole("textbox", { name: "価格(税込)" }).fill("1000");
-  await form.getByRole("radio", { name: "8%" }).check();
   await form.getByRole("textbox", { name: "在庫の数" }).fill("10");
+  // 受け渡しを決めてから、税率と価格を入れる(画面の欄の順。Issue #454)。
+  await expect(form.getByRole("radio", { name: "店頭で渡す" })).toBeVisible();
   await form.getByRole("radio", { name: "発送する" }).check();
+  // 価格の説明は、送料の決め方で変わる。送料無料のときは、送料の分も価格に含めることを示す。
+  await form.getByRole("radio", { name: "送料無料" }).check();
+  await expect(
+    form.getByText("送料無料のため、送料の分も、この価格に含めてください。"),
+  ).toBeVisible();
   await form.getByRole("radio", { name: "全国一律" }).check();
+  await expect(
+    form.getByText("送料は含めません(お客さんが、別に払います)。"),
+  ).toBeVisible();
   await form.getByRole("textbox", { name: "送料の額(税込)" }).fill("500");
-  const payout = form.getByRole("region", { name: "あなたが受け取る額" });
+  const payout = form.getByRole("region", { name: "受け取る額の内訳" });
+  await form.getByRole("textbox", { name: "価格(税込)" }).fill("1000");
+  // 税率が「対象外」のときは、消費税の額を示さない。
+  await form.getByRole("radio", { name: "対象外" }).check();
+  await expect(payout.getByText("¥1,291")).toBeVisible();
+  await expect(payout.getByText(/うち消費税/)).toHaveCount(0);
+  await form.getByRole("radio", { name: "8%" }).check();
+  // 価格に含まれる消費税は、1000 × 8 ÷ 108 = 74.07… を切り捨てた額
+  await expect(payout.getByText("うち消費税(8%)")).toBeVisible();
+  await expect(payout.getByText("¥74", { exact: true })).toBeVisible();
+  await expect(payout.getByText("送料(お客さんが払う額)")).toBeVisible();
   // 販売手数料は、決済手数料 (1000 + 500) × 3.96% = 59.4 と、アプリケーション手数料 1000 × 15% = 150 を足した額
   await expect(payout.getByText("− ¥209")).toBeVisible();
   await expect(payout.getByText("¥1,291")).toBeVisible();
+  await expect(
+    payout.getByText(/運送会社に払う送料は、この額から、あなたが払います。/),
+  ).toBeVisible();
   // 数え方を変えると、数の単位が変わる(FR-322)。
   await form.getByRole("textbox", { name: "数え方" }).fill("本");
   await expect(
@@ -262,9 +283,7 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(
     edit.getByRole("heading", { level: 1, name: "公開中の商品を編集する" }),
   ).toBeVisible();
-  await expect(
-    edit.getByRole("radio", { name: "店で受け取る" }),
-  ).toBeDisabled();
+  await expect(edit.getByRole("radio", { name: "店頭で渡す" })).toBeDisabled();
   await expect(edit.getByRole("textbox", { name: "商品の名前" })).toHaveValue(
     "朝どりの とうもろこし",
   );
@@ -374,11 +393,11 @@ for (const { device, viewport } of [
     await expect(alert.getByRole("link")).toHaveText([
       "商品の写真",
       "商品の名前",
-      "価格(税込)",
-      "消費税の税率",
       "在庫の数",
       "受け渡しの方法",
       "お客さんの都合の返品",
+      "消費税の税率",
+      "価格(税込)",
     ]);
     await alert.getByRole("link", { name: "消費税の税率" }).click();
     const taxRate = main.getByRole("group", { name: "消費税の税率" });

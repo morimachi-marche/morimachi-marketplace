@@ -15,8 +15,6 @@ export function visibleProductFields(values: ProductInput): VisibleField[] {
     ["photoPaths", true],
     ["name", true],
     ["description", true],
-    ["price", true],
-    ["taxRate", true],
     ["unitLabel", true],
     ["stock", true],
     ["fulfillmentMethod", true],
@@ -33,6 +31,8 @@ export function visibleProductFields(values: ProductInput): VisibleField[] {
     ],
     ["cancellationFeePercent", isPickup],
     ["acceptsBuyerReturns", true],
+    ["taxRate", true],
+    ["price", true],
     ["orderQuestion", true],
     ["labeling", true],
   ];

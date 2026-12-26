@@ -129,7 +129,7 @@ function outOfRangeMessage(field: ProductField): string {
     case "deliveryDays":
       return "1日から30日までで入れてください。";
     case "preparationDays":
-      return "店で受け取る商品は0日から、発送する商品は1日から、27日までで入れてください。";
+      return "店頭で渡す商品は0日から、発送する商品は1日から、27日までで入れてください。";
     case "cancellationFeePercent":
       return "0%から100%までで入れてください。";
     default:

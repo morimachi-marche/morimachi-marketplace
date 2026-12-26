@@ -132,6 +132,21 @@ describe("visibleProductFields", () => {
     expect(shown("")).toBe(false);
   });
 
+  it("欄は、画面の順(商品のこと、受け渡し、税率、価格、お客さんに書いてもらうこと)で返す", () => {
+    const fields = visibleProductFields({
+      ...empty,
+      fulfillmentMethod: "shipping",
+      shippingFeeType: "flat",
+    }).map(({ field }) => field);
+    const order = (field: string) => fields.indexOf(field as never);
+    expect(order("description")).toBeLessThan(order("unitLabel"));
+    expect(order("unitLabel")).toBeLessThan(order("stock"));
+    expect(order("stock")).toBeLessThan(order("fulfillmentMethod"));
+    expect(order("acceptsBuyerReturns")).toBeLessThan(order("taxRate"));
+    expect(order("taxRate")).toBeLessThan(order("price"));
+    expect(order("price")).toBeLessThan(order("orderQuestion"));
+  });
+
   it("店で受け取る商品では、発送の欄を出さず、受け取る日の欄の名前を変える", () => {
     const labels = visibleProductFields({
       ...empty,
