@@ -18,6 +18,8 @@ import {
   type PurchaseAmounts,
   purchaseAmounts,
   type PurchaseProduct,
+  reachesFreeShipping,
+  untilFreeShipping,
 } from "./purchase-amounts";
 
 // 商品ページ(SCR-009)の、お届け先と数量を選んで、送料と合計を示す部分(FR-032、FR-026)。
@@ -226,12 +228,19 @@ export function PurchaseBox({
           </StepButton>
         </div>
       </div>
-      {quantity >= product.maxSelectable ? (
+      {product.limitedBy === "cap" ? (
         <p className="-mt-2 text-right text-note text-text-muted">
-          1回の注文で買えるのは、{product.maxSelectable}
+          数を限って販売しています。1回の注文で、{product.maxSelectable}
           {product.unitLabel}までです。
         </p>
+      ) : quantity >= product.maxSelectable ? (
+        <p className="-mt-2 text-right text-note text-text-muted">
+          {product.limitedBy === "ceiling"
+            ? `1回の注文は、${product.maxSelectable}${product.unitLabel}までです。`
+            : `在庫は、${product.maxSelectable}${product.unitLabel}です。`}
+        </p>
       ) : null}
+      <FreeShippingNote product={product} quantity={quantity} />
       <dl className="flex flex-col gap-2 border-t border-border pt-4">
         <AmountRow term={`商品(${yen(product.price)} × ${quantity})`}>
           {yen(amounts.subtotal)}
@@ -294,6 +303,9 @@ function ShippingAmount({
   if (delivery.kind === "free") {
     return <>送料無料</>;
   }
+  if (reachesFreeShipping(state.product, state.quantity)) {
+    return <span className="font-bold text-brand">送料無料</span>;
+  }
   if (amounts.shipping !== null) {
     return <>{yen(amounts.shipping)}</>;
   }
@@ -309,6 +321,37 @@ function ShippingAmount({
     );
   }
   return <>購入手続きで確かめられます</>;
+}
+
+// まとめて買うと送料無料になる商品の案内。届く前は、あと何個かを示す。届いたら、送料無料になったことを示す。
+function FreeShippingNote({
+  product,
+  quantity,
+}: {
+  product: PurchaseProduct;
+  quantity: number;
+}) {
+  const { delivery, freeShippingFrom, unitLabel } = product;
+  if (
+    freeShippingFrom === null ||
+    (delivery.kind !== "flat" && delivery.kind !== "regional")
+  ) {
+    return null;
+  }
+  const until = untilFreeShipping(product, quantity);
+  if (until === null && !reachesFreeShipping(product, quantity)) {
+    return null;
+  }
+  return (
+    <p
+      aria-live="polite"
+      className="rounded-card bg-brand-surface px-3 py-2 text-card font-bold text-brand"
+    >
+      {until === null
+        ? `${freeShippingFrom}${unitLabel}以上のため、送料無料です`
+        : `${freeShippingFrom}${unitLabel}以上で送料無料。あと${until}${unitLabel}です`}
+    </p>
+  );
 }
 
 function AmountRow({ term, children }: { term: string; children: ReactNode }) {

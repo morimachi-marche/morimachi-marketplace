@@ -97,8 +97,9 @@ const FULFILLMENT_OPTIONS = [
 const SHIPPING_FEE_OPTIONS = [
   {
     value: "free",
-    label: "送料無料",
-    description: "送料は、森びとが負担します",
+    label: "送料無料(おすすめ)",
+    description:
+      "送料と梱包の分を、価格に含めます。お客さんは、表示の価格だけで買えます",
   },
   { value: "flat", label: "全国一律", description: "どこに送っても同じ額" },
   {
@@ -352,6 +353,9 @@ export function ProductForm({
                     ))}
                   </Select>
                 </Field>
+                <p className="text-note text-text-muted">
+                  数が増えて箱が大きくなっても、お客さんが払う送料は、このサイズの額のままです。
+                </p>
                 <Checkbox
                   name="regionalCool"
                   label="クール宅急便で送る"
@@ -373,23 +377,33 @@ export function ProductForm({
                 }
               />
             ) : null}
+            {values.shippingFeeType === "flat" ||
+            values.shippingFeeType === "regional" ? (
+              <TextField
+                id="product-freeShippingMinQuantity"
+                name="freeShippingMinQuantity"
+                label={label("freeShippingMinQuantity")}
+                hint="入れると、この数以上の注文は、送料無料になります(送料は、森びとの負担です)。使わないときは、空のままにします。"
+                inputMode="numeric"
+                suffix={`${unit}以上`}
+                widthClass="tablet:max-w-field-postal"
+                value={values.freeShippingMinQuantity}
+                error={error("freeShippingMinQuantity")}
+                onChange={(value) => update("freeShippingMinQuantity", value)}
+              />
+            ) : null}
             <Notice kind="info" role="note">
               販売手数料のうち、決済手数料は、送料を含む支払いの総額にかかります。アプリケーション手数料は、商品の価格にかかり、送料にはかかりません。お客さんの都合で、発送したあとに返金するときは、お客さんが払った送料を引いて返します。
             </Notice>
           </>
         ) : null}
 
-        {/* 受け渡しの方法を選ぶ前から示す。どの商品にも要る項目で、隠すと、公開に足りない項目として示せないため */}
+        {/* 受け渡しの方法を選ぶ前から示す。どの商品でも入れられる欄のため */}
         <TextField
           id="product-maxQuantity"
           name="maxQuantity"
           label={label("maxQuantity")}
-          required
-          hint={
-            isShipping
-              ? "1回の注文で、お客さんが買える数の上限です。1つの箱に入る数までにします。"
-              : "1回の注文で、お客さんが買える数の上限です。"
-          }
+          hint="空のままなら、お客さんは、在庫の数まで買えます。「お一人様1点まで」のように、数を限って売るときだけ入れます。"
           inputMode="numeric"
           suffix={`${unit}まで`}
           widthClass="tablet:max-w-field-postal"

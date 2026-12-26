@@ -57,6 +57,7 @@ const EMPTY_INPUT: ProductInput = {
   fulfillmentMethod: "",
   shippingFeeType: "",
   flatShippingFee: "",
+  freeShippingMinQuantity: "",
   regionalSize: "",
   regionalCool: "",
   noHokkaidoOkinawa: "",
@@ -84,6 +85,7 @@ const EMPTY_VALUE: ProductValue = {
   fulfillmentMethod: null,
   shippingFeeType: null,
   flatShippingFee: null,
+  freeShippingMinQuantity: null,
   regionalSize: null,
   regionalCool: null,
   noHokkaidoOkinawa: false,
@@ -256,6 +258,60 @@ describe("validateProductInput", () => {
       regionalSize: 120,
       regionalCool: true,
       noHokkaidoOkinawa: false,
+    });
+  });
+
+  it("数量の上限は、空にできる(在庫の数まで買える。FR-025)", () => {
+    const result = validateProductInput({ ...SHIPPING_INPUT, maxQuantity: "" });
+    expect(result.ok && result.value).toMatchObject({ maxQuantity: null });
+  });
+
+  it("送料無料になる数は、全国一律と地域別の商品で残し、ほかの商品では捨てる(FR-346)", () => {
+    const value = (change: Partial<ProductInput>) => {
+      const result = validateProductInput({
+        ...SHIPPING_INPUT,
+        maxQuantity: "",
+        freeShippingMinQuantity: "3",
+        ...change,
+      });
+      return result.ok && result.value;
+    };
+    expect(value({})).toMatchObject({ freeShippingMinQuantity: 3 });
+    expect(
+      value({ shippingFeeType: "regional", regionalSize: "60" }),
+    ).toMatchObject({ freeShippingMinQuantity: 3 });
+    expect(value({ shippingFeeType: "free" })).toMatchObject({
+      freeShippingMinQuantity: null,
+    });
+    expect(value({ ...PICKUP_INPUT, maxQuantity: "" })).toMatchObject({
+      freeShippingMinQuantity: null,
+    });
+    expect(value({ freeShippingMinQuantity: "" })).toMatchObject({
+      freeShippingMinQuantity: null,
+    });
+  });
+
+  it("送料無料になる数は、2から99までで、数量の上限以下にする(FR-346)", () => {
+    const check = (maxQuantity: string, freeShippingMinQuantity: string) =>
+      validateProductInput({
+        ...SHIPPING_INPUT,
+        maxQuantity,
+        freeShippingMinQuantity,
+      });
+    expect(check("", "2")).toMatchObject({ ok: true });
+    expect(check("", "99")).toMatchObject({ ok: true });
+    expect(check("3", "3")).toMatchObject({ ok: true });
+    expect(check("", "1")).toEqual({
+      ok: false,
+      errors: { freeShippingMinQuantity: "out_of_range" },
+    });
+    expect(check("", "100")).toEqual({
+      ok: false,
+      errors: { freeShippingMinQuantity: "out_of_range" },
+    });
+    expect(check("2", "3")).toEqual({
+      ok: false,
+      errors: { freeShippingMinQuantity: "above_max_quantity" },
     });
   });
 
@@ -499,10 +555,18 @@ describe("missingForPublish", () => {
       "price",
       "stock",
       "taxRate",
-      "maxQuantity",
       "fulfillmentMethod",
       "acceptsBuyerReturns",
     ]);
+  });
+
+  it("数量の上限がなくても、公開に足りない項目にしない(FR-036)", () => {
+    expect(missingForPublish({ ...shipping.value, maxQuantity: null })).toEqual(
+      [],
+    );
+    expect(missingForPublish({ ...pickup.value, maxQuantity: null })).toEqual(
+      [],
+    );
   });
 
   it("発送する商品では、送料の決め方と引渡時期を求める", () => {
@@ -600,6 +664,7 @@ const ROW = {
   fulfillment_method: "pickup",
   shipping_fee_type: null,
   flat_shipping_fee: null,
+  free_shipping_min_quantity: null,
   regional_size: null,
   regional_cool: null,
   no_hokkaido_okinawa: false,

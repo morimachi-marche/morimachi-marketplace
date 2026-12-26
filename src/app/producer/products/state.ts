@@ -110,6 +110,8 @@ export function productErrorMessage(
       return "時刻を選んでください。";
     case "cool_size_too_large":
       return "クール宅急便は、120 サイズまでです。";
+    case "above_max_quantity":
+      return "1回の注文で買える数の上限より、大きい数です。上限以下の数にするか、上限を空にしてください。";
   }
 }
 
@@ -126,6 +128,8 @@ function outOfRangeMessage(field: ProductField): string {
       return "1から99までで入れてください。";
     case "flatShippingFee":
       return "1円から99,999円までで入れてください。";
+    case "freeShippingMinQuantity":
+      return "2から99までで入れてください。";
     case "deliveryDays":
       return "1日から30日までで入れてください。";
     case "preparationDays":

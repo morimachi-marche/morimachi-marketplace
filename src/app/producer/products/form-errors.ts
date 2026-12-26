@@ -21,6 +21,12 @@ export function visibleProductFields(values: ProductInput): VisibleField[] {
     ["shippingFeeType", isShipping],
     ["flatShippingFee", isShipping && values.shippingFeeType === "flat"],
     ["regionalSize", isShipping && values.shippingFeeType === "regional"],
+    [
+      "freeShippingMinQuantity",
+      isShipping &&
+        (values.shippingFeeType === "flat" ||
+          values.shippingFeeType === "regional"),
+    ],
     ["maxQuantity", true],
     ["deliveryDays", isShipping],
     ["pickupPlace", isPickup],
@@ -75,6 +81,8 @@ export function productFieldLabel(
       return "送料";
     case "flatShippingFee":
       return "送料の額(税込)";
+    case "freeShippingMinQuantity":
+      return "まとめて買うと送料無料になる数";
     case "regionalSize":
       return "荷物のサイズ";
     case "regionalCool":
@@ -82,7 +90,7 @@ export function productFieldLabel(
     case "noHokkaidoOkinawa":
       return "北海道と沖縄には送らない";
     case "maxQuantity":
-      return "1回の注文で買える数";
+      return "1回の注文で買える数の上限";
     case "deliveryDays":
       return "発送までの日数";
     case "acceptsDeliveryDate":
@@ -111,9 +119,11 @@ export function productFieldLabel(
 // ほかの欄の値で、入れられる範囲が変わる欄。その欄を変えたときも、直したものとして扱う(値が正しいかは、送り直したときに確かめる)。
 //   荷物のサイズ: クール宅急便は、120 サイズまで。
 //   受け取れる日(届く日を選べる日): 店で受け取る商品は0日から、発送する商品は1日から。
+//   送料無料になる数: 数量の上限まで。
 const RANGE_DEPENDS_ON: Partial<Record<ProductField, ProductField>> = {
   regionalSize: "regionalCool",
   preparationDays: "fulfillmentMethod",
+  freeShippingMinQuantity: "maxQuantity",
 };
 
 // 誤りになった欄のうち、まだ直していないものを、画面の並びの順に返す。

@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、販売を止めた商品に一言を添えられること(FR-326)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(191);
+select plan(206);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -24,7 +24,7 @@ select ok(
   '商品の書き込みの関数は、authenticated だけが呼べる'
 )
 from unnest(array[
-  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text, text[])',
+  'public.product_save(boolean, boolean, boolean, uuid, integer, text, text, integer, integer, text, text, smallint, text, text, integer, smallint, boolean, smallint, smallint, time, text, smallint, boolean, text, text, text[], smallint)',
   'public.product_publish(uuid, boolean)',
   'public.product_set_sales_stopped(uuid, boolean, text)',
   'public.product_set_sales_stop_note(uuid, text)',
@@ -134,6 +134,7 @@ as $$
     p_cancellation_fee_percent => (p ->> 'cancellation_fee_percent')::smallint,
     p_accepts_buyer_returns => (p ->> 'accepts_buyer_returns')::boolean, p_order_question => p ->> 'order_question',
     p_unit_label => coalesce(p ->> 'unit_label', '個'),
+    p_free_shipping_min_quantity => (p ->> 'free_shipping_min_quantity')::smallint,
     -- 写真は、番号の並び(photos)で渡し、今の森びとの写真の場所に直す。場所をそのまま渡すときは photo_paths を使う。
     p_photo_paths => array(select jsonb_array_elements_text(p -> 'photo_paths')) || array(
       select private.producer_current_producer_id() || '/40000000-0000-0000-0000-00000000000' || number || '.jpg'
@@ -144,10 +145,10 @@ as $$
 $$;
 grant execute on function pg_temp.save(uuid, jsonb, integer) to anon, authenticated;
 
--- 公開の条件を満たす、発送する商品と、店で受け取る商品の値。
+-- 公開の条件を満たす、発送する商品と、店で受け取る商品の値。発送する商品は、数量の上限を持たない(上限がなくても公開できる。FR-036)。
 create function pg_temp.shipping() returns jsonb language sql as $$
   select '{"name": "りんご 5kg", "description": "朝どりのりんごです。", "price": 3000, "stock": 10,
-           "tax_rate": "reduced", "max_quantity": 2, "fulfillment_method": "shipping", "shipping_fee_type": "flat",
+           "tax_rate": "reduced", "fulfillment_method": "shipping", "shipping_fee_type": "flat",
            "flat_shipping_fee": 800, "delivery_days": 3, "accepts_buyer_returns": false, "photos": [1, 2]}'::jsonb;
 $$;
 create function pg_temp.pickup() returns jsonb language sql as $$
@@ -167,7 +168,7 @@ create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') return
     shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days,
     accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent,
     accepts_buyer_returns, order_question, order_answer_required, sales_stopped, license_confirmed_at, published_at,
-    photo_paths
+    photo_paths, free_shipping_min_quantity
   )
   values (
     '30000000-0000-0000-0000-000000000002', p_status, p ->> 'name', p ->> 'description', (p ->> 'price')::integer,
@@ -179,7 +180,8 @@ create function pg_temp.insert_p2(p jsonb, p_status text default 'draft') return
     (p ->> 'cancellation_fee_percent')::smallint, (p ->> 'accepts_buyer_returns')::boolean, p ->> 'order_question',
     coalesce((p ->> 'order_answer_required')::boolean, false), coalesce((p ->> 'sales_stopped')::boolean, false),
     case when p_status <> 'draft' then now() end, case when p_status <> 'draft' then now() end,
-    array(select pg_temp.photo(2, number::integer) from jsonb_array_elements_text(p -> 'photos') number)
+    array(select pg_temp.photo(2, number::integer) from jsonb_array_elements_text(p -> 'photos') number),
+    (p ->> 'free_shipping_min_quantity')::smallint
   );
 $$;
 
@@ -191,6 +193,17 @@ select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "regional", "
   '23514', null, 'クール宅急便は、140以上のサイズを持てない(FR-024)');
 select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "regional", "no_hokkaido_okinawa": true}')$$,
   '23514', null, '地域別の商品は、「北海道と沖縄には送らない」を選べない(FR-284)');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"shipping_fee_type": "flat", "flat_shipping_fee": 800, "free_shipping_min_quantity": 1}')$$,
+  '23514', null, '送料無料になる数は、2から(1個の注文は、まとめて買う注文でない。FR-346)');
+select throws_ok($$select pg_temp.insert_p2('{"shipping_fee_type": "free", "free_shipping_min_quantity": 3}')$$,
+  '23514', null, '送料無料の商品は、送料無料になる数を持てない(FR-346)');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "free_shipping_min_quantity": 3}')$$,
+  '23514', null, '店で受け取る商品は、送料無料になる数を持てない(FR-346)');
+select throws_ok(
+  $$select pg_temp.insert_p2('{"shipping_fee_type": "regional", "max_quantity": 2, "free_shipping_min_quantity": 3}')$$,
+  '23514', null, '送料無料になる数は、数量の上限より大きくできない(その数を買えないため。FR-346)');
 select throws_ok($$select pg_temp.insert_p2('{"no_hokkaido_okinawa": true}')$$,
   '23514', null, '送料の決め方がない商品は、「北海道と沖縄には送らない」を選べない');
 select throws_ok(
@@ -775,6 +788,50 @@ select is(
   (select photo_paths from public.products where id = (select id from ids where name = 'no-photo')),
   array[pg_temp.photo(1, 1), pg_temp.photo(1, 2)],
   'コピーで写真を外しても、もとの商品の写真は残る');
+
+-- 数量の上限のない商品と、まとめて買うと送料無料になる数(FR-025、FR-036、FR-346)。
+insert into ids
+select 'free', (pg_temp.save(null, pg_temp.shipping() || '{"free_shipping_min_quantity": 3}')).product_id;
+select row_eq(
+  $$select max_quantity, free_shipping_min_quantity from public.products where id = (select id from ids where name = 'free')$$,
+  row(null::smallint, 3::smallint),
+  '数量の上限を空にし、送料無料になる数を入れて、保存できる');
+select is(public.product_publish((select id from ids where name = 'free'), true), 'published',
+  '数量の上限のない商品を、公開できる(FR-036)');
+select is(
+  (pg_temp.save((select id from ids where name = 'free'),
+    pg_temp.shipping() || '{"max_quantity": 2, "free_shipping_min_quantity": 3}')).status,
+  'invalid', '送料無料になる数を、数量の上限より大きくする保存はできない');
+select is(
+  (pg_temp.save((select id from ids where name = 'free'),
+    pg_temp.shipping() - 'flat_shipping_fee' || '{"shipping_fee_type": "free", "free_shipping_min_quantity": 3}')).status,
+  'invalid', '送料無料の商品に、送料無料になる数を持たせる保存はできない');
+select is(
+  (pg_temp.save((select id from ids where name = 'free'), pg_temp.shipping() || '{"free_shipping_min_quantity": 1}')).status,
+  'invalid', '送料無料になる数を、1にする保存はできない');
+select is(
+  (select free_shipping_min_quantity from public.products where id = (select id from ids where name = 'free')),
+  3::smallint, '保存できなかった商品の送料無料になる数は、前のまま');
+select is(
+  (pg_temp.save((select id from ids where name = 'free'),
+    pg_temp.shipping() || '{"max_quantity": 3, "free_shipping_min_quantity": 3}')).status,
+  'saved', '送料無料になる数は、数量の上限と同じ数にできる');
+insert into ids select 'free-copy', (public.product_copy((select id from ids where name = 'free'))).product_id;
+select row_eq(
+  $$select max_quantity, free_shipping_min_quantity from public.products where id = (select id from ids where name = 'free-copy')$$,
+  row(3::smallint, 3::smallint),
+  'コピーした下書きは、数量の上限と、送料無料になる数を引き継ぐ(FR-313)');
+select is(
+  (pg_temp.save((select id from ids where name = 'free-copy'),
+    pg_temp.shipping() - 'flat_shipping_fee'
+      || '{"shipping_fee_type": "regional", "regional_size": 60, "regional_cool": false, "free_shipping_min_quantity": 2}')).status,
+  'saved', '地域別の商品も、送料無料になる数を持てる');
+select is(
+  (pg_temp.save((select id from ids where name = 'free-copy'), pg_temp.shipping())).status,
+  'saved', '送料無料になる数を、空に戻せる');
+select is(
+  (select free_shipping_min_quantity from public.products where id = (select id from ids where name = 'free-copy')),
+  null::smallint, '空に戻した商品は、送料無料になる数を持たない');
 
 -- すでに持っている写真は、送ってから時間がたっていても、そのまま保存できる。
 reset role;

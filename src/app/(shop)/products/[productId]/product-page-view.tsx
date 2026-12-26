@@ -131,8 +131,6 @@ export function ProductPageView({
             <p className="text-card text-text-muted">
               在庫 {product.stock.toLocaleString("ja-JP")}
               {product.unitLabel}
-              (1回の注文は、{product.maxQuantity}
-              {product.unitLabel}までです)
             </p>
           ) : null}
           {purchase ? (
@@ -298,7 +296,8 @@ export function ProductPageView({
       product={{
         price: product.price,
         unitLabel: product.unitLabel,
-        maxSelectable: maxSelectableQuantity(product),
+        ...maxSelectableQuantity(product),
+        freeShippingFrom: product.freeShippingMinQuantity,
         delivery: purchase,
       }}
     >

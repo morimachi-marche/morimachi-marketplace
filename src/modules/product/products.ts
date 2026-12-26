@@ -34,6 +34,8 @@ export const PRICE_MIN = 50;
 export const PRICE_MAX = 9_999_999;
 export const STOCK_MAX = 99_999;
 export const MAX_QUANTITY_MAX = 99;
+// まとめて買うと送料無料になる数(FR-346)。1個の注文は「まとめて」でないため、2から。
+export const FREE_SHIPPING_MIN_QUANTITY_MIN = 2;
 export const FLAT_SHIPPING_FEE_MAX = 99_999;
 // 引渡時期の上限は、注文から30日を超えて発送する商品は売れないため(FR-027、FR-280)。
 export const DELIVERY_DAYS_MAX = 30;
@@ -70,11 +72,14 @@ export type ProductValue = {
   labeling: string | null;
   unitLabel: string;
   taxRate: TaxRate | null;
+  // 1回の注文で買える数量の上限(FR-025)。入れない商品は、在庫の数まで買える。
   maxQuantity: number | null;
   fulfillmentMethod: FulfillmentMethod | null;
   // 発送する商品だけ。
   shippingFeeType: ShippingFeeType | null;
   flatShippingFee: number | null;
+  // まとめて買うと送料無料になる数(FR-346)。全国一律と地域別の商品だけ。使わない商品は null。
+  freeShippingMinQuantity: number | null;
   regionalSize: number | null;
   regionalCool: boolean | null;
   noHokkaidoOkinawa: boolean;
@@ -125,6 +130,7 @@ export type ProductInput = {
   fulfillmentMethod: string;
   shippingFeeType: string;
   flatShippingFee: string;
+  freeShippingMinQuantity: string;
   regionalSize: string;
   regionalCool: string;
   noHokkaidoOkinawa: string;
@@ -150,7 +156,9 @@ export type ProductInputError =
   | "out_of_range"
   | "choice_invalid"
   | "time_invalid"
-  | "cool_size_too_large";
+  | "cool_size_too_large"
+  // 送料無料になる数が、数量の上限より大きい(その数を買えない)。
+  | "above_max_quantity";
 
 export type ProductValidation =
   | { ok: true; value: ProductValue }
@@ -207,6 +215,32 @@ export function validateProductInput(input: ProductInput): ProductValidation {
   const sameDayOrderDeadline =
     preparationDays === 0 ? time(input.sameDayOrderDeadline, errors) : null;
 
+  const maxQuantity = integer(
+    input.maxQuantity,
+    1,
+    MAX_QUANTITY_MAX,
+    "maxQuantity",
+    errors,
+  );
+  // 送料無料になる数は、送料がかかる商品(全国一律、地域別)だけが持つ(FR-346)。
+  const freeShippingMinQuantity =
+    shippingFeeType === "flat" || shippingFeeType === "regional"
+      ? integer(
+          input.freeShippingMinQuantity,
+          FREE_SHIPPING_MIN_QUANTITY_MIN,
+          MAX_QUANTITY_MAX,
+          "freeShippingMinQuantity",
+          errors,
+        )
+      : null;
+  if (
+    freeShippingMinQuantity !== null &&
+    maxQuantity !== null &&
+    freeShippingMinQuantity > maxQuantity
+  ) {
+    errors.freeShippingMinQuantity = "above_max_quantity";
+  }
+
   const orderQuestion = text(
     input.orderQuestion,
     ORDER_QUESTION_MAX_LENGTH,
@@ -235,13 +269,7 @@ export function validateProductInput(input: ProductInput): ProductValidation {
       "taxRate",
       errors,
     ),
-    maxQuantity: integer(
-      input.maxQuantity,
-      1,
-      MAX_QUANTITY_MAX,
-      "maxQuantity",
-      errors,
-    ),
+    maxQuantity,
     fulfillmentMethod,
     shippingFeeType,
     flatShippingFee:
@@ -254,6 +282,7 @@ export function validateProductInput(input: ProductInput): ProductValidation {
             errors,
           )
         : null,
+    freeShippingMinQuantity,
     regionalSize,
     regionalCool,
     // 「北海道と沖縄には送らない」は、送料無料と全国一律の商品だけ(FR-284)。
@@ -317,7 +346,6 @@ export function missingForPublish(value: ProductValue): ProductField[] {
   need("price", value.price !== null);
   need("stock", value.stock !== null);
   need("taxRate", value.taxRate !== null);
-  need("maxQuantity", value.maxQuantity !== null);
   need("fulfillmentMethod", value.fulfillmentMethod !== null);
   if (value.fulfillmentMethod === "shipping") {
     need("shippingFeeType", value.shippingFeeType !== null);
@@ -395,6 +423,7 @@ export async function saveProduct(
         p_fulfillment_method: value.fulfillmentMethod,
         p_shipping_fee_type: value.shippingFeeType,
         p_flat_shipping_fee: value.flatShippingFee,
+        p_free_shipping_min_quantity: value.freeShippingMinQuantity,
         p_regional_size: value.regionalSize,
         p_regional_cool: value.regionalCool,
         p_delivery_days: value.deliveryDays,
@@ -594,7 +623,7 @@ export function readSalesStopNote(raw: string): SalesStopNoteReading {
 }
 
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
+  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -611,6 +640,7 @@ type ProductRow = Pick<
   | "fulfillment_method"
   | "shipping_fee_type"
   | "flat_shipping_fee"
+  | "free_shipping_min_quantity"
   | "regional_size"
   | "regional_cool"
   | "no_hokkaido_okinawa"
@@ -920,6 +950,7 @@ function toProduct(row: ProductRow): Product {
     fulfillmentMethod: row.fulfillment_method as FulfillmentMethod | null,
     shippingFeeType: row.shipping_fee_type as ShippingFeeType | null,
     flatShippingFee: row.flat_shipping_fee,
+    freeShippingMinQuantity: row.free_shipping_min_quantity,
     regionalSize: row.regional_size,
     regionalCool: row.regional_cool,
     noHokkaidoOkinawa: row.no_hokkaido_okinawa,

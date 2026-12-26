@@ -244,6 +244,7 @@ const productRow = {
   ],
   tax_rate: "reduced",
   max_quantity: 10,
+  free_shipping_min_quantity: null,
   fulfillment_method: "pickup",
   shipping_fee_type: null,
   flat_shipping_fee: null,
@@ -401,6 +402,7 @@ describe("getPublicProduct", () => {
       state: "available",
       taxRate: "reduced",
       maxQuantity: 10,
+      freeShippingMinQuantity: null,
       fulfillmentMethod: "pickup",
       shippingFeeType: null,
       flatShippingFee: null,
@@ -483,6 +485,30 @@ describe("getPublicProduct", () => {
     );
     expect(await getPublicProduct(fake.deps, "not-a-uuid")).toBeNull();
     expect(fake.from).not.toHaveBeenCalled();
+  });
+
+  it("数量の上限のない商品と、送料無料になる数を持つ商品を読む(FR-025、FR-346)", async () => {
+    const fake = fakeProductClient(
+      {
+        data: {
+          ...productRow,
+          max_quantity: null,
+          fulfillment_method: "shipping",
+          shipping_fee_type: "flat",
+          flat_shipping_fee: 800,
+          free_shipping_min_quantity: 3,
+          delivery_days: 3,
+          pickup_place: null,
+          cancellation_fee_percent: null,
+        },
+        error: null,
+      },
+      { data: true, error: null },
+    );
+    expect(await getPublicProduct(fake.deps, PRODUCT_ID)).toMatchObject({
+      maxQuantity: null,
+      freeShippingMinQuantity: 3,
+    });
   });
 
   it("公開した商品の項目が欠けているときは、誤りにする", async () => {

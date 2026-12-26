@@ -200,7 +200,7 @@ test("商品ページで、お届け先と数量を選ぶと、送料と合計�
   page,
 }) => {
   const producer = await createSellingProducer("合計のテスト農園");
-  // 価格は 1,000円。在庫が2のため、選べる数量は2まで(1回の注文で買える数は5)。
+  // 価格は 1,000円。在庫が2のため、選べる数量は2まで(数量の上限は5)。
   const regionalId = await createProduct(producer.producerId, {
     name: "合計を確かめる地域別の商品",
     status: "published",
@@ -239,7 +239,7 @@ test("商品ページで、お届け先と数量を選ぶと、送料と合計�
   await expect(purchase.getByRole("definition").last()).toHaveText("¥2,940");
   await expect(bar).toContainText("¥2,940");
   await expect(increase).toBeDisabled();
-  await expect(purchase).toContainText("1回の注文で買えるのは、2箱までです。");
+  await expect(purchase).toContainText("在庫は、2箱です。");
 
   await prefecture.selectOption({ label: "北海道" });
   await expect(purchase.getByRole("definition").last()).toHaveText("¥3,610");
@@ -263,6 +263,62 @@ test("商品ページで、お届け先と数量を選ぶと、送料と合計�
   await expect(purchase).toContainText("送料(全国一律)");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
   await expect(bar).toContainText("¥1,800");
+});
+
+test("数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-346)", async ({
+  page,
+}) => {
+  const producer = await createSellingProducer("まとめ買いのテスト農園");
+  // 価格は 1,000円、全国一律の送料は 800円。在庫は4で、数量の上限はない。3袋以上で送料無料。
+  const bulkId = await createProduct(producer.producerId, {
+    name: "まとめて買うと送料無料の商品",
+    status: "published",
+    delivery: "flat",
+    unitLabel: "袋",
+    stock: 4,
+    maxQuantity: null,
+    freeShippingMinQuantity: 3,
+  });
+  // 在庫は5で、数量の上限は1。
+  const limitedId = await createProduct(producer.producerId, {
+    name: "数を限って売る商品",
+    status: "published",
+    delivery: "flat",
+    maxQuantity: 1,
+  });
+
+  await page.goto(`/products/${bulkId}`);
+  const main = page.getByRole("main");
+  const purchase = main.getByRole("region", { name: "数量と合計" });
+  const bar = main.getByRole("region", { name: "合計", exact: true });
+  const increase = purchase.getByRole("button", { name: "数量を1つ増やす" });
+  await expect(purchase).toContainText("3袋以上で送料無料。あと2袋です");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
+  await increase.click();
+  await expect(purchase).toContainText("3袋以上で送料無料。あと1袋です");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥2,800");
+  // 3袋から、送料が無料になり、合計に送料を足さない。
+  await increase.click();
+  await expect(purchase).toContainText("3袋以上のため、送料無料です");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥3,000");
+  await expect(bar).toContainText("¥3,000");
+  // 在庫の数(4袋)まで選べる。
+  await increase.click();
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥4,000");
+  await expect(increase).toBeDisabled();
+  await expect(purchase).toContainText("在庫は、4袋です。");
+
+  // 数量の上限のある商品は、上限まで選べ、数を限っていることを示す。送料無料になる数の案内は出さない。
+  await page.goto(`/products/${limitedId}`);
+  await expect(
+    main.getByRole("heading", { level: 1, name: "数を限って売る商品" }),
+  ).toBeVisible();
+  await expect(increase).toBeDisabled();
+  await expect(purchase).toContainText(
+    "数を限って販売しています。1回の注文で、1個までです。",
+  );
+  await expect(purchase.getByText(/送料無料/)).toHaveCount(0);
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥1,800");
 });
 
 test("店で受け取る商品の商品ページは、送料の代わりに、受け取る場所とキャンセル料を示す(FR-315、FR-318)", async ({
