@@ -95,6 +95,9 @@ export type ProductValue = {
   pickupPlace: string | null;
   cancellationFeePercent: number | null;
   acceptsBuyerReturns: boolean | null;
+  // 返品の手数料(円。FR-347)。購入者の都合の返品で、送料が0円だった注文の返金の額から引く。
+  // 返品を受ける、発送する商品のうち、送料無料の商品と、送料無料になる数を入れた商品だけ。引かない商品は null。
+  returnFee: number | null;
   orderQuestion: string | null;
   orderAnswerRequired: boolean;
   // 写真の場所。並び順のまま持ち、1枚目を一覧に示す(FR-328)。
@@ -141,6 +144,7 @@ export type ProductInput = {
   pickupPlace: string;
   cancellationFeePercent: string;
   acceptsBuyerReturns: string;
+  returnFee: string;
   orderQuestion: string;
   orderAnswerRequired: string;
   // 送り終えた写真の場所。並び順のまま受け取る。
@@ -158,7 +162,9 @@ export type ProductInputError =
   | "time_invalid"
   | "cool_size_too_large"
   // 送料無料になる数が、数量の上限より大きい(その数を買えない)。
-  | "above_max_quantity";
+  | "above_max_quantity"
+  // 返品の手数料が、価格より大きい。
+  | "above_price";
 
 export type ProductValidation =
   | { ok: true; value: ProductValue }
@@ -248,6 +254,23 @@ export function validateProductInput(input: ProductInput): ProductValidation {
     errors,
   );
 
+  const price = integer(input.price, PRICE_MIN, PRICE_MAX, "price", errors);
+  const acceptsBuyerReturns = yesNo(
+    input.acceptsBuyerReturns,
+    "acceptsBuyerReturns",
+    errors,
+  );
+  // 返品の手数料は、返品を受ける、発送する商品のうち、送料が0円の注文がありうる商品だけが持つ(FR-347)。
+  const returnFee =
+    fulfillmentMethod === "shipping" &&
+    acceptsBuyerReturns === true &&
+    (shippingFeeType === "free" || freeShippingMinQuantity !== null)
+      ? integer(input.returnFee, 0, PRICE_MAX, "returnFee", errors)
+      : null;
+  if (returnFee !== null && price !== null && returnFee > price) {
+    errors.returnFee = "above_price";
+  }
+
   const value: ProductValue = {
     name: text(input.name, NAME_MAX_LENGTH, "name", errors),
     description: text(
@@ -256,7 +279,7 @@ export function validateProductInput(input: ProductInput): ProductValidation {
       "description",
       errors,
     ),
-    price: integer(input.price, PRICE_MIN, PRICE_MAX, "price", errors),
+    price,
     stock: integer(input.stock, 0, STOCK_MAX, "stock", errors),
     labeling: text(input.labeling, LABELING_MAX_LENGTH, "labeling", errors),
     // 数え方は、空にできない(データベースの列が空を持たない)。入れないときは「個」にする。
@@ -313,11 +336,8 @@ export function validateProductInput(input: ProductInput): ProductValidation {
           errors,
         )
       : null,
-    acceptsBuyerReturns: yesNo(
-      input.acceptsBuyerReturns,
-      "acceptsBuyerReturns",
-      errors,
-    ),
+    acceptsBuyerReturns,
+    returnFee,
     orderQuestion,
     // 答えを必須にできるのは、質問があるときだけ。
     orderAnswerRequired:
@@ -432,6 +452,7 @@ export async function saveProduct(
         p_pickup_place: value.pickupPlace,
         p_cancellation_fee_percent: value.cancellationFeePercent,
         p_accepts_buyer_returns: value.acceptsBuyerReturns,
+        p_return_fee: value.returnFee,
         p_order_question: value.orderQuestion,
         p_unit_label: value.unitLabel,
       }),
@@ -623,7 +644,7 @@ export function readSalesStopNote(raw: string): SalesStopNoteReading {
 }
 
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
+  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, return_fee, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -651,6 +672,7 @@ type ProductRow = Pick<
   | "pickup_place"
   | "cancellation_fee_percent"
   | "accepts_buyer_returns"
+  | "return_fee"
   | "order_question"
   | "order_answer_required"
   | "photo_paths"
@@ -965,6 +987,7 @@ function toProduct(row: ProductRow): Product {
     pickupPlace: row.pickup_place,
     cancellationFeePercent: row.cancellation_fee_percent,
     acceptsBuyerReturns: row.accepts_buyer_returns,
+    returnFee: row.return_fee,
     orderQuestion: row.order_question,
     orderAnswerRequired: row.order_answer_required,
     photoPaths: row.photo_paths,

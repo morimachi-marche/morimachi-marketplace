@@ -33,6 +33,7 @@ import { estimatePayout } from "@/modules/product/payout";
 
 import { saveProductAction } from "./actions";
 import {
+  hasReturnFeeField,
   parseInteger,
   productFieldLabel,
   remainingErrorFields,
@@ -190,6 +191,7 @@ export function ProductForm({
   const isPickup = values.fulfillmentMethod === "pickup";
   const acceptsDeliveryDate = isPickup || values.acceptsDeliveryDate === "on";
   const preparationDays = parseInteger(values.preparationDays);
+  const hasReturnFee = hasReturnFeeField(values);
   const coolSizeTooLarge = (size: number) =>
     values.regionalCool === "on" && size > limits.coolSizeMax;
 
@@ -538,9 +540,27 @@ export function ProductForm({
           value={values.acceptsBuyerReturns}
           onChange={(value) => update("acceptsBuyerReturns", value)}
           required
-          hint="「受けない」は、商品ページに示します。商品の不具合の申し出は、どちらでも受けます。"
+          hint="「受けない」にすると、お客さんの都合の返品を断れます(商品ページに示します)。商品の不具合の申し出は、どちらでも受けます。"
           error={error("acceptsBuyerReturns")}
         />
+        {hasReturnFee ? (
+          <TextField
+            id="product-returnFee"
+            name="returnFee"
+            label={label("returnFee")}
+            hint={
+              values.shippingFeeType === "free"
+                ? "お客さんの都合の返品のときに、返金の額から引く額です。行きの送料と梱包にかかった分を入れます。空のままなら、引きません。送り返す送料は、お客さんの負担です。"
+                : `${values.freeShippingMinQuantity.trim()}${unit}以上の注文(送料無料)を、お客さんの都合で返品するときに、返金の額から引く額です。行きの送料と梱包にかかった分を入れます。空のままなら、引きません。送料をいただいた注文では、引きません(いただいた送料を返さないため)。`
+            }
+            inputMode="numeric"
+            prefix="¥"
+            widthClass="tablet:max-w-field-phone"
+            value={values.returnFee}
+            error={error("returnFee")}
+            onChange={(value) => update("returnFee", value)}
+          />
+        ) : null}
       </FormSection>
 
       <FormSection

@@ -37,6 +37,7 @@ export function visibleProductFields(values: ProductInput): VisibleField[] {
     ],
     ["cancellationFeePercent", isPickup],
     ["acceptsBuyerReturns", true],
+    ["returnFee", hasReturnFeeField(values)],
     ["taxRate", true],
     ["price", true],
     ["orderQuestion", true],
@@ -49,6 +50,27 @@ export function visibleProductFields(values: ProductInput): VisibleField[] {
       id: FIELD_IDS[field] ?? `product-${field}`,
       label: productFieldLabel(field, values),
     }));
+}
+
+// 返品の手数料の欄を出すか。返品を受ける、発送する商品のうち、送料が0円の注文がありうる商品だけ
+// (送料無料の商品と、まとめて買うと送料無料になる数を入れた商品。FR-347)。
+export function hasReturnFeeField(
+  values: Pick<
+    ProductInput,
+    | "fulfillmentMethod"
+    | "acceptsBuyerReturns"
+    | "shippingFeeType"
+    | "freeShippingMinQuantity"
+  >,
+): boolean {
+  return (
+    values.fulfillmentMethod === "shipping" &&
+    values.acceptsBuyerReturns === "yes" &&
+    (values.shippingFeeType === "free" ||
+      ((values.shippingFeeType === "flat" ||
+        values.shippingFeeType === "regional") &&
+        values.freeShippingMinQuantity.trim() !== ""))
+  );
 }
 
 const FIELD_IDS: Partial<Record<ProductField, string>> = {
@@ -107,6 +129,8 @@ export function productFieldLabel(
       return "キャンセル料";
     case "acceptsBuyerReturns":
       return "お客さんの都合の返品";
+    case "returnFee":
+      return "返品の手数料";
     case "orderQuestion":
       return "注文のときの質問";
     case "orderAnswerRequired":
@@ -120,10 +144,12 @@ export function productFieldLabel(
 //   荷物のサイズ: クール宅急便は、120 サイズまで。
 //   受け取れる日(届く日を選べる日): 店で受け取る商品は0日から、発送する商品は1日から。
 //   送料無料になる数: 数量の上限まで。
+//   返品の手数料: 価格まで。
 const RANGE_DEPENDS_ON: Partial<Record<ProductField, ProductField>> = {
   regionalSize: "regionalCool",
   preparationDays: "fulfillmentMethod",
   freeShippingMinQuantity: "maxQuantity",
+  returnFee: "price",
 };
 
 // 誤りになった欄のうち、まだ直していないものを、画面の並びの順に返す。
