@@ -15,11 +15,10 @@ import {
   summarizeShippingFee,
 } from "@/modules/product";
 
+import { isLowStock } from "./low-stock";
+
 // 商品のカード(商品の一覧、森びとのページ、トップページ、商品ページの下)に示す値を、商品の読み取りの結果から作る。
 // 森びとの名前と発送元は、森びとのモジュールの読み取りで読み、送料は、商品と送料のモジュールの処理で求める(SYS-043)。
-
-// 在庫がこの数以下の、今買える商品に、「残り」の札を示す。
-export const LOW_STOCK_MAX = 5;
 
 export type ProductCardData = {
   productId: string;
@@ -73,7 +72,7 @@ export async function toProductCards(
       lowStock:
         product.state === "available" &&
         product.stock !== null &&
-        product.stock <= LOW_STOCK_MAX
+        isLowStock(product.stock)
           ? { count: product.stock, unitLabel: product.unitLabel }
           : null,
       shipping: summarizeShippingFee(

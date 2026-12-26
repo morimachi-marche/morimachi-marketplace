@@ -10,6 +10,7 @@ import type { PublicProduct, ShippingFeeSummary } from "@/modules/product";
 
 import { productListPath } from "../paths";
 import { ProductGrid, yen } from "../product-card";
+import { isLowStock } from "../low-stock";
 import type { ProductCardData } from "../product-cards";
 import { DetailTabs } from "./detail-tabs";
 import { PhotoGallery } from "./photo-gallery";
@@ -128,10 +129,14 @@ export function ProductPageView({
             </p>
           ) : null}
           {product.state === "available" && product.stock !== null ? (
-            <p className="text-card text-text-muted">
-              在庫 {product.stock.toLocaleString("ja-JP")}
-              {product.unitLabel}
-            </p>
+            isLowStock(product.stock) ? (
+              <p className="text-card font-bold text-error">
+                残り{product.stock.toLocaleString("ja-JP")}
+                {product.unitLabel} ご注文はお早めに
+              </p>
+            ) : (
+              <p className="text-card text-text-muted">在庫あり</p>
+            )
           ) : null}
           {purchase ? (
             <PurchaseBox shippingRatesPath={shippingRatesPath} />

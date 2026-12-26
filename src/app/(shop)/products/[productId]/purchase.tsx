@@ -235,9 +235,7 @@ export function PurchaseBox({
         </p>
       ) : quantity >= product.maxSelectable ? (
         <p className="-mt-2 text-right text-note text-text-muted">
-          {product.limitedBy === "ceiling"
-            ? `1回の注文は、${product.maxSelectable}${product.unitLabel}までです。`
-            : `在庫は、${product.maxSelectable}${product.unitLabel}です。`}
+          ご用意できるのは、ここまでです。
         </p>
       ) : null}
       <FreeShippingNote product={product} quantity={quantity} />

@@ -26,7 +26,6 @@ export type PurchaseProduct = {
   // 選べる数量の上限(在庫の数。数量の上限を入れた商品では、上限との小さいほう)。
   maxSelectable: number;
   // 選べる数量を決めているもの。cap は、森びとが入れた数量の上限。stock は、在庫の数。
-  // ceiling は、どの商品にもある、1回の注文の上限(ORDER_QUANTITY_MAX)。
   limitedBy: QuantityLimit;
   // まとめて買うと送料無料になる数。使わない商品は null。
   freeShippingFrom: number | null;
@@ -113,14 +112,10 @@ export function untilFreeShipping(
   return from - quantity;
 }
 
-export type QuantityLimit = "cap" | "stock" | "ceiling";
-
-// どの商品にもある、1回の注文の数量の上限。森びとが入れられる上限の最大(モジュールの MAX_QUANTITY_MAX)と同じにする。
-// 在庫が多い商品で、桁の違う数量の注文と、支払いの額の上限を超える注文を作らせないためである。
-export const ORDER_QUANTITY_MAX = 99;
+export type QuantityLimit = "cap" | "stock";
 
 // 選べる数量の上限。在庫の数まで(FR-026)。数量の上限(FR-025)を入れた商品では、上限との小さいほう。
-// どちらも、ORDER_QUANTITY_MAX を超えない。
+// 支払いの額が、決済の上限を超えないことは、ここでは確かめない(購入手続きで、合計の額に対して確かめる)。
 export function maxSelectableQuantity(product: {
   stock: number | null;
   maxQuantity: number | null;
@@ -129,9 +124,6 @@ export function maxSelectableQuantity(product: {
   const stock = product.stock ?? 1;
   if (cap !== null && cap <= stock) {
     return { maxSelectable: Math.max(1, cap), limitedBy: "cap" };
-  }
-  if (stock > ORDER_QUANTITY_MAX) {
-    return { maxSelectable: ORDER_QUANTITY_MAX, limitedBy: "ceiling" };
   }
   return { maxSelectable: Math.max(1, stock), limitedBy: "stock" };
 }

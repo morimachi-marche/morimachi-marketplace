@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   maxSelectableQuantity,
-  ORDER_QUANTITY_MAX,
   purchaseAmounts,
   type PurchaseDelivery,
   type PurchaseProduct,
@@ -187,15 +186,10 @@ describe("選べる数量の上限(FR-025、FR-026)", () => {
     });
   });
 
-  it("在庫が多くても、1回の注文の上限までにする", () => {
-    expect(ORDER_QUANTITY_MAX).toBe(99);
-    expect(maxSelectableQuantity({ stock: 99, maxQuantity: null })).toEqual({
-      maxSelectable: 99,
+  it("在庫が多い商品も、在庫の数まで選べる", () => {
+    expect(maxSelectableQuantity({ stock: 500, maxQuantity: null })).toEqual({
+      maxSelectable: 500,
       limitedBy: "stock",
-    });
-    expect(maxSelectableQuantity({ stock: 100, maxQuantity: null })).toEqual({
-      maxSelectable: 99,
-      limitedBy: "ceiling",
     });
     expect(maxSelectableQuantity({ stock: 500, maxQuantity: 99 })).toEqual({
       maxSelectable: 99,
