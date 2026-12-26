@@ -109,11 +109,17 @@ test("ログインしていない人が、生産者のページと表記のペ�
     await expect(terms.getByText(label, { exact: true })).toBeVisible();
   }
   // 返品の条件は、このページに書く(商品ページには、返品を受けるかどうかだけを示す。FR-013)。
-  await expect(
-    terms.getByText(
-      /送料\(送料が無料のご注文では返品の手数料\)と販売手数料を引いた額です。送り返す送料は、お客様のご負担です。/,
-    ),
-  ).toBeVisible();
+  const returns = terms.getByText(/お客様の都合による返品を受け付けるかは/);
+  await expect(returns).toContainText("発送のお知らせの翌日から14日目です。");
+  await expect(returns).toContainText(
+    "送料(送料が無料のご注文では返品の手数料)と販売手数料を引いた額です。",
+  );
+  await expect(returns).toContainText(
+    "返品の手数料の額は、商品ごとに決まり、購入手続きの最後の画面に示します。",
+  );
+  await expect(returns).toContainText(
+    "発送の前の取り消しは、注文の画面のメッセージで、販売者にご連絡ください。",
+  );
 
   // 生産者のページに戻れる。
   await notice.getByRole("link", { name: "テスト農園に戻る" }).click();
