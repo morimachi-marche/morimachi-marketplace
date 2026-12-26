@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   maxSelectableQuantity,
   purchaseAmounts,
+  QUANTITY_LIST_MAX,
+  quantityChoices,
+  quantityFromText,
   type PurchaseDelivery,
   type PurchaseProduct,
   untilFreeShipping,
@@ -181,5 +184,49 @@ describe("選べる数量の上限(FR-025、FR-026)", () => {
   it("1より小さくはしない", () => {
     expect(maxSelectableQuantity({ stock: 0, maxQuantity: null })).toBe(1);
     expect(maxSelectableQuantity({ stock: null, maxQuantity: 4 })).toBe(1);
+  });
+});
+
+describe("数量の一覧と、数を入れる欄(FR-032)", () => {
+  it("買える数が5以下の商品は、買える数までを一覧に並べ、「6+」を置かない", () => {
+    expect(QUANTITY_LIST_MAX).toBe(5);
+    expect(quantityChoices(1)).toEqual({ listed: [1], more: false });
+    expect(quantityChoices(3)).toEqual({ listed: [1, 2, 3], more: false });
+    expect(quantityChoices(5)).toEqual({
+      listed: [1, 2, 3, 4, 5],
+      more: false,
+    });
+  });
+
+  it("買える数が6以上の商品は、5までを一覧に並べ、「6+」を置く", () => {
+    expect(quantityChoices(6)).toEqual({ listed: [1, 2, 3, 4, 5], more: true });
+    expect(quantityChoices(30)).toEqual({
+      listed: [1, 2, 3, 4, 5],
+      more: true,
+    });
+  });
+
+  it("在庫がいちばん多い商品(99,999)でも、一覧は5行のままにする", () => {
+    const choices = quantityChoices(99_999);
+    expect(choices.listed).toHaveLength(5);
+    expect(choices.more).toBe(true);
+  });
+
+  it("入れた数を、1から、買える数までに収める", () => {
+    expect(quantityFromText("6", 30)).toBe(6);
+    expect(quantityFromText(" 12 ", 30)).toBe(12);
+    expect(quantityFromText("30", 30)).toBe(30);
+    expect(quantityFromText("31", 30)).toBe(30);
+    expect(quantityFromText("999999999", 99_999)).toBe(99_999);
+    expect(quantityFromText("0", 30)).toBe(1);
+  });
+
+  it("数として読めない文字は、数量にしない", () => {
+    expect(quantityFromText("", 30)).toBeNull();
+    expect(quantityFromText("abc", 30)).toBeNull();
+    expect(quantityFromText("-3", 30)).toBeNull();
+    expect(quantityFromText("2.5", 30)).toBeNull();
+    expect(quantityFromText("1e3", 30)).toBeNull();
+    expect(quantityFromText("1234567890", 30)).toBeNull();
   });
 });

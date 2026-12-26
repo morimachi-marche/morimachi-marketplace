@@ -123,3 +123,31 @@ export function maxSelectableQuantity(product: {
   }
   return Math.max(1, stock);
 }
+
+// 数量の一覧に並べる数(FR-032)。これより多く買える商品では、一覧の最後に「6+」を置き、選ぶと、数を入れる欄に変える。
+// 一覧に、買える数だけ行を作ると、在庫の多い商品(在庫は 99,999 まで登録できる)で、ページが重くなり、選びにくいためである。
+export const QUANTITY_LIST_MAX = 5;
+
+// 数量の一覧に並べる数と、「6+」(数を入れる欄に変える行)を置くか。
+export function quantityChoices(maxSelectable: number): {
+  listed: number[];
+  more: boolean;
+} {
+  const count = Math.min(maxSelectable, QUANTITY_LIST_MAX);
+  return {
+    listed: Array.from({ length: count }, (_, index) => index + 1),
+    more: maxSelectable > QUANTITY_LIST_MAX,
+  };
+}
+
+// 数を入れる欄の文字を、数量にする。1から、買える数までに収める。数として読めないときは null(前の数量のままにする)。
+export function quantityFromText(
+  text: string,
+  maxSelectable: number,
+): number | null {
+  const trimmed = text.trim();
+  if (!/^[0-9]{1,9}$/.test(trimmed)) {
+    return null;
+  }
+  return Math.min(Math.max(Number(trimmed), 1), maxSelectable);
+}

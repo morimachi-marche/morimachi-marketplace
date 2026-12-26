@@ -10,13 +10,16 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { Select } from "@/components/field";
+import { Select, TextInput } from "@/components/field";
 import { TextLink } from "@/components/text-link";
 import { PREFECTURES } from "@/lib/japanese-address";
 
 import {
   type PurchaseAmounts,
   purchaseAmounts,
+  QUANTITY_LIST_MAX,
+  quantityChoices,
+  quantityFromText,
   type PurchaseProduct,
   reachesFreeShipping,
   untilFreeShipping,
@@ -194,25 +197,11 @@ export function PurchaseBox({
           </Select>
         </div>
       ) : null}
-      {/* 数量は、一覧から選ぶ。一覧は、買える数(在庫の数。数量の上限を入れた商品では上限)までで、
-          一覧の終わりが、買える数の上限であることを示す(説明の文を読ませない)。 */}
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={quantityId} className="text-card font-bold">
           数量
         </label>
-        <Select
-          id={quantityId}
-          value={quantity}
-          onChange={(event) => state.setQuantity(Number(event.target.value))}
-          className="max-w-field-phone"
-        >
-          {Array.from({ length: product.maxSelectable }, (_, index) => (
-            <option key={index + 1} value={index + 1}>
-              {index + 1}
-              {product.unitLabel}
-            </option>
-          ))}
-        </Select>
+        <QuantityField id={quantityId} />
       </div>
       <FreeShippingNote product={product} quantity={quantity} />
       <dl className="flex flex-col gap-2 border-t border-border pt-4">
@@ -295,6 +284,68 @@ function ShippingAmount({
     );
   }
   return <>購入手続きで確かめられます</>;
+}
+
+// 数量を選ぶ欄。一覧から選ぶ。一覧は、買える数(在庫の数。数量の上限を入れた商品では上限)までで、
+// 一覧の終わりが、買える数の上限であることを示す(上限を説明する文を読ませない)。
+// 一覧より多く買える商品では、最後の「6+」を選ぶと、数を入れる欄に変わる。入れた数は、買える数までに収める。
+const MORE = "more";
+
+function QuantityField({ id }: { id: string }) {
+  const { product, quantity, setQuantity } = usePurchase();
+  const { listed, more } = quantityChoices(product.maxSelectable);
+  // 数を入れる欄の文字。null は、一覧から選んでいる状態。
+  const [text, setText] = useState<string | null>(null);
+  if (text === null) {
+    return (
+      <Select
+        id={id}
+        value={quantity}
+        onChange={(event) => {
+          if (event.target.value === MORE) {
+            const next = QUANTITY_LIST_MAX + 1;
+            setQuantity(next);
+            setText(String(next));
+            return;
+          }
+          setQuantity(Number(event.target.value));
+        }}
+        className="max-w-field-phone"
+      >
+        {listed.map((count) => (
+          <option key={count} value={count}>
+            {count}
+            {product.unitLabel}
+          </option>
+        ))}
+        {more ? <option value={MORE}>{QUANTITY_LIST_MAX + 1}+</option> : null}
+      </Select>
+    );
+  }
+  return (
+    <span className="flex items-center gap-2">
+      <TextInput
+        id={id}
+        inputMode="numeric"
+        autoFocus
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+          const next = quantityFromText(
+            event.target.value,
+            product.maxSelectable,
+          );
+          if (next !== null) {
+            setQuantity(next);
+          }
+        }}
+        // 欄を離れたら、買える数までに収めた数量を、欄に書き戻す(入れた数と、合計の数量が食い違わないようにする)。
+        onBlur={() => setText(String(quantity))}
+        className="max-w-field-postal text-right"
+      />
+      <span className="text-card">{product.unitLabel}</span>
+    </span>
+  );
 }
 
 // まとめて買うと送料無料になる商品の案内。届く前は、あと何個かを示す。届いたら、送料無料になったことを示す。

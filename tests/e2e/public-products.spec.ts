@@ -269,13 +269,13 @@ test("数量の上限のない商品は、在庫の数まで選べ、まとめ�
   page,
 }) => {
   const producer = await createSellingProducer("まとめ買いのテスト農園");
-  // 価格は 1,000円、全国一律の送料は 800円。在庫は6で、数量の上限はない。3袋以上で送料無料。
+  // 価格は 1,000円、全国一律の送料は 800円。在庫は8で、数量の上限はない。3袋以上で送料無料。
   const bulkId = await createProduct(producer.producerId, {
     name: "まとめて買うと送料無料の商品",
     status: "published",
     delivery: "flat",
     unitLabel: "袋",
-    stock: 6,
+    stock: 8,
     maxQuantity: null,
     freeShippingMinQuantity: 3,
   });
@@ -305,11 +305,28 @@ test("数量の上限のない商品は、在庫の数まで選べ、まとめ�
   // 在庫が6以上のため、在庫の数は示さず、「在庫あり」と示す(FR-034)。
   await expect(main.getByText("在庫あり")).toBeVisible();
   await expect(main.getByText(/残り/)).toHaveCount(0);
-  // 数量の一覧は、在庫の数(6袋)までで、終わりが、買える数の上限である。
-  await expect(quantity.getByRole("option")).toHaveCount(6);
-  await expect(quantity.getByRole("option").last()).toHaveText("6袋");
-  await quantity.selectOption("6");
+  // 買える数(8袋)が5より多いため、数量の一覧は、5袋までと「6+」である。
+  await expect(quantity.getByRole("option")).toHaveText([
+    "1袋",
+    "2袋",
+    "3袋",
+    "4袋",
+    "5袋",
+    "6+",
+  ]);
+  // 「6+」を選ぶと、数を入れる欄に変わり、数量は6になる。
+  await quantity.selectOption({ label: "6+" });
+  const typed = purchase.getByRole("textbox", { name: "数量" });
+  await expect(typed).toHaveValue("6");
   await expect(purchase.getByRole("definition").last()).toHaveText("¥6,000");
+  await typed.fill("7");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥7,000");
+  // 在庫の数(8袋)より大きい数を入れると、8袋に収め、欄を離れると、欄の数も8に直す。
+  await typed.fill("20");
+  await expect(purchase.getByRole("definition").last()).toHaveText("¥8,000");
+  await expect(bar).toContainText("¥8,000");
+  await typed.blur();
+  await expect(typed).toHaveValue("8");
 
   // 数量の上限のある商品は、数量の一覧が、上限(1個)までである。送料無料になる数の案内は出さない。
   await page.goto(`/products/${limitedId}`);
