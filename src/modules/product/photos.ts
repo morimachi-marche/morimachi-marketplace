@@ -57,16 +57,16 @@ export const HIDDEN_PHOTOS_MAX_BATCHES = 4;
 // 置き換えた結果。replaced: 置き換えを終えた写真の数。failed: 途中で終わった写真の数(次の回に、やり直す)。
 export type ReplaceHiddenPhotosResult = { replaced: number; failed: number };
 
-// 管理者が非公開にした商品の写真を、前の URL で読めなくする(FR-178、TRN-048、OPS-051)。
-// 写真のファイルは公開の置き場所にあり、商品を非公開にしても、共有された URL からは読めたままになる。そのため、
+// 管理者が公開停止にした商品の写真を、前の URL で読めなくする(FR-178、TRN-048、OPS-051)。
+// 写真のファイルは公開の置き場所にあり、商品を公開停止にしても、共有された URL からは読めたままになる。そのため、
 // 写真を新しい名前のファイルにコピーし、商品が指す場所を書き換えてから、前のファイルを消す。
 // コピー、書き換え、削除の順にするのは、途中で失敗しても、森びとの写真を失わないためである。
 // - コピーのあとで止まる: 新しいファイルは、どこからも指されないため、1日1回の処理が消す(OPS-043)。次の回に、やり直す。
 // - 書き換えのあとで止まる: 前のファイルは、どこからも指されないため、1日1回の処理が消す(OPS-043)。
-// コピーした商品は、もとの商品と同じファイルを使う。前のファイルを、非公開でないほかの商品が使っているときは、消さない
+// コピーした商品は、もとの商品と同じファイルを使う。前のファイルを、公開停止でないほかの商品が使っているときは、消さない
 // (書き換えの関数が replaced_in_use を返す)。その商品の表示を変えないためである。
-// 対象は、データベースの関数(product_list_hidden_photos)が、非公開にした日時より前に置かれた写真から選ぶ。
-// productId を渡すと、その商品の写真だけを置き換える(非公開にした直後に呼ぶ)。渡さないときは、すべての商品の残りを置き換える
+// 対象は、データベースの関数(product_list_hidden_photos)が、公開停止にした日時より前に置かれた写真から選ぶ。
+// productId を渡すと、その商品の写真だけを置き換える(公開停止にした直後に呼ぶ)。渡さないときは、すべての商品の残りを置き換える
 // (5分ごとの処理が呼ぶ)。同じ処理が重なって動いても、書き換えの関数が、前の場所を指す写真がないときに断るため、二重には書き換えない(OPS-032)。
 export async function replaceHiddenProductPhotos(
   deps: { db: Pick<Db, "rpc" | "storage">; newId: () => string },
@@ -92,7 +92,7 @@ export async function replaceHiddenProductPhotos(
       const copied = await bucket.copy(photo.path, newPath);
       if (copied.error) {
         console.error(
-          `非公開の商品の写真 ${photo.path} をコピーできなかった`,
+          `公開停止の商品の写真 ${photo.path} をコピーできなかった`,
           copied.error,
         );
         failed += 1;
@@ -112,13 +112,13 @@ export async function replaceHiddenProductPhotos(
       ) {
         // 書き換えなかったときは、コピーしたファイルを消す。消せなくても、1日1回の処理が消す(OPS-043)。
         await bucket.remove([newPath]);
-        // 非公開が解かれた、森びとが写真を差し替えた、ほかの処理が先に書き換えたときは、置き換える必要がなくなっている。
+        // 公開停止が解かれた、森びとが写真を差し替えた、ほかの処理が先に書き換えたときは、置き換える必要がなくなっている。
         if (
           replaceError ||
           (outcome !== "not_hidden" && outcome !== "not_used")
         ) {
           console.error(
-            `非公開の商品の写真 ${photo.path} の場所を書き換えられなかった: ${replaceError ? replaceError.message : outcome}`,
+            `公開停止の商品の写真 ${photo.path} の場所を書き換えられなかった: ${replaceError ? replaceError.message : outcome}`,
           );
           failed += 1;
         }
@@ -129,7 +129,7 @@ export async function replaceHiddenProductPhotos(
         if (removed.error || removed.data.length === 0) {
           // 前のファイルは、もう指されていないため、1日1回の処理が消す(OPS-043)。それまでは、前の URL で読める。
           console.error(
-            `非公開の商品の前の写真 ${photo.path} を消せなかった`,
+            `公開停止の商品の前の写真 ${photo.path} を消せなかった`,
             removed.error,
           );
           failed += 1;

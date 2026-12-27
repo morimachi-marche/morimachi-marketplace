@@ -1,6 +1,6 @@
 -- 生産者が、自分のページを公開し、準備中に戻す操作(Issue #445。FR-294、FR-334、FR-335)を確かめる。
--- 公開できるのは、公開の5つの項目がそろい、管理者が非公開にしていない、自分のページだけであること、公開中は公開の項目を空にできないこと、
--- 準備中に戻しても内容が残ること、管理者が非公開を解くと、非公開にする前の状態に戻ること(FR-305)、役割が外れると公開の状態も外れること(TRN-041)を確かめる。
+-- 公開できるのは、公開の5つの項目がそろい、管理者が公開停止にしていない、自分のページだけであること、公開中は公開の項目を空にできないこと、
+-- 準備中に戻しても内容が残ること、管理者が公開停止を解くと、公開停止にする前の状態に戻ること(FR-305)、役割が外れると公開の状態も外れること(TRN-041)を確かめる。
 begin;
 select plan(82);
 
@@ -21,7 +21,7 @@ select ok(
 )
 from (select 'private.producer_reject_empty_display_name_while_public()'::regprocedure f) t;
 
--- 用意: オーナー O(a1)。生産者 P1(11。5つの項目がそろっている)、P2(21。何も入れていない)、P3(31。そろっている。管理者が非公開にする)、
+-- 用意: オーナー O(a1)。生産者 P1(11。5つの項目がそろっている)、P2(21。何も入れていない)、P3(31。そろっている。管理者が公開停止にする)、
 -- P4(41。そろっている。役割を外す)。会員 M(51。生産者でない)。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
@@ -239,24 +239,24 @@ select is(public.producer_save_page_content('店1', '野菜', '紹介です。',
 select ok(not pg_temp.published(1), '保存しただけでは、公開されない(FR-334)');
 select is((public.producer_publish_page()).status, 'published', '準備中に戻したページを、もう一度公開できる(FR-335)');
 
--- 管理者が非公開にしている間は、公開も、準備中に戻すこともできない。解くと、非公開にする前の状態に戻る(FR-304、FR-305)。
+-- 管理者が公開停止にしている間は、公開も、準備中に戻すこともできない。解くと、公開停止にする前の状態に戻る(FR-304、FR-305)。
 reset role;
-select is(pg_temp.hide(1), 'hidden', '管理者が、公開中の P1 のページを非公開にする');
-select is(pg_temp.hide(3), 'hidden', '管理者が、準備中の P3 のページを非公開にする');
+select is(pg_temp.hide(1), 'hidden', '管理者が、公開中の P1 のページを公開停止にする');
+select is(pg_temp.hide(3), 'hidden', '管理者が、準備中の P3 のページを公開停止にする');
 set local role authenticated;
-select is(public.producer_unpublish_page(), 'hidden', '非公開の間は、準備中に戻す操作を受け付けない');
-select is((public.producer_publish_page()).status, 'hidden', '非公開の間は、公開中だったページも、公開の操作を受け付けない');
-select is(public.producer_save_page_content('店1', null, '紹介です。', pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'public_field_required', '非公開の間も、公開していたページの公開の項目は、空にできない');
+select is(public.producer_unpublish_page(), 'hidden', '公開停止の間は、準備中に戻す操作を受け付けない');
+select is((public.producer_publish_page()).status, 'hidden', '公開停止の間は、公開中だったページも、公開の操作を受け付けない');
+select is(public.producer_save_page_content('店1', null, '紹介です。', pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'public_field_required', '公開停止の間も、公開していたページの公開の項目は、空にできない');
 select pg_temp.sign_in('31');
-select is((public.producer_publish_page()).status, 'hidden', '非公開の間は、準備中だったページを公開できない(FR-304)');
+select is((public.producer_publish_page()).status, 'hidden', '公開停止の間は、準備中だったページを公開できない(FR-304)');
 reset role;
-select ok(pg_temp.published(1) and not pg_temp.published(3), '非公開にしても、断られた操作のあとも、公開の状態(公開した日時)は変わらない');
+select ok(pg_temp.published(1) and not pg_temp.published(3), '公開停止にしても、断られた操作のあとも、公開の状態(公開した日時)は変わらない');
 select ok(
   not private.producer_page_is_public(pg_temp.producer(1)) and not private.producer_page_is_public(pg_temp.producer(3)),
-  '非公開の間は、公開していたページも、公開していない(FR-301)'
+  '公開停止の間は、公開していたページも、公開していない(FR-301)'
 );
-select is(pg_temp.unhide(1), 'unhidden', '管理者が、P1 のページの非公開を解く');
-select is(pg_temp.unhide(3), 'unhidden', '管理者が、P3 のページの非公開を解く');
+select is(pg_temp.unhide(1), 'unhidden', '管理者が、P1 のページの公開停止を解く');
+select is(pg_temp.unhide(3), 'unhidden', '管理者が、P3 のページの公開停止を解く');
 select ok(private.producer_page_is_public(pg_temp.producer(1)), '公開していたページは、解くと公開に戻る(FR-305)');
 select ok(
   not private.producer_page_is_public(pg_temp.producer(3)),
@@ -277,10 +277,10 @@ select throws_ok(
   $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, page_published, notification_id)
     values (pg_temp.producer(1), 'hidden', '理由', '00000000-0000-0000-0000-0000000000a2', true,
       (select notification_id from public.producer_page_hide_records where action = 'hidden' limit 1))$$,
-  '23514', null, '非公開にした記録には、公開していたかを入れられない'
+  '23514', null, '公開停止にした記録には、公開していたかを入れられない'
 );
 set local role authenticated;
-select is((public.producer_publish_page()).status, 'published', '非公開が解かれたあとは、準備中だったページを公開できる');
+select is((public.producer_publish_page()).status, 'published', '公開停止が解かれたあとは、準備中だったページを公開できる');
 
 -- 公開の条件の関数は、公開した日時のほかに、5つの項目も確かめる(2つ目の守り)。表の決まりとトリガーを止めて確かめる。
 reset role;

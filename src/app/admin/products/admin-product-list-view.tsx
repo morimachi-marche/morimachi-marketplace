@@ -26,7 +26,7 @@ export function formatAdminDateTime(value: string): string {
 }
 
 // 商品が、お客さんにどう見えているかを示す札。
-// 非公開(管理者が止めた)を先に示す。保管中は、森びとが自分で下げた商品である。
+// 公開停止(管理者が止めた)を先に示す。保管中は、森びとが自分で下げた商品である。
 export function adminProductBadge(product: {
   hiddenAt: string | null;
   status: "published" | "archived";
@@ -35,7 +35,7 @@ export function adminProductBadge(product: {
   stock: number;
 }): { kind: StatusBadgeKind; label: string } {
   if (product.hiddenAt) {
-    return { kind: "stopped", label: "非公開" };
+    return { kind: "stopped", label: "公開停止" };
   }
   if (product.producerRemoved) {
     return { kind: "archived", label: "役割が外れた森びとの商品" };
@@ -54,7 +54,7 @@ export function adminProductBadge(product: {
 
 // 管理者の「商品」のページ(SCR-049)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
 // (作業環境で、ログインなしに画面を確かめるため)。
-// 上に、管理者が非公開にしている商品を並べる。森びとが修正した商品を、放置せずに確かめて解くためである。
+// 上に、管理者が公開停止にしている商品を並べる。森びとが修正した商品を、放置せずに確かめて解くためである。
 // 下に、商品をさがす欄と、その結果を並べる。苦情を受けた商品に、名前か、商品ページのアドレスで、すぐたどり着くためである。
 // 商品の並びは、言葉を入れてさがしたときと、森びとの詳細から移ってきたときだけ出す。開いたときに、問題のない商品を並べると、
 // 対応が要る商品が目立たなくなるためである。
@@ -69,7 +69,7 @@ export function AdminProductListView({
   producer,
   photoUrl,
 }: {
-  // 管理者が非公開にしている商品(非公開にした日時の新しい順)。
+  // 管理者が公開停止にしている商品(公開停止にした日時の新しい順)。
   hidden: AdminProductSummary[];
   // さがした結果の、このページの商品と、全体の件数。
   products: AdminProductSummary[];
@@ -100,16 +100,16 @@ export function AdminProductListView({
 
       <section aria-labelledby="hidden-heading" className="mt-8">
         <h2 id="hidden-heading" className="font-heading text-heading">
-          非公開にしている商品
+          公開停止にしている商品
         </h2>
         {hidden.length === 0 ? (
-          <p className="mt-4">非公開にしている商品はありません。</p>
+          <p className="mt-4">公開停止にしている商品はありません。</p>
         ) : (
           <>
             <p className="mt-4">
-              森びとが内容を修正したら、確かめてから、非公開を解いてください。
+              森びとが内容を修正したら、確かめてから、公開停止を解いてください。
             </p>
-            <ul aria-label="非公開にしている商品" className="mt-4 space-y-3">
+            <ul aria-label="公開停止にしている商品" className="mt-4 space-y-3">
               {hidden.map((product) => (
                 <li
                   key={product.productId}
@@ -118,14 +118,14 @@ export function AdminProductListView({
                   <ProductRow product={product} photoUrl={photoUrl} />
                   {product.editedAt ? (
                     <Notice kind="info" role="note" className="mt-3">
-                      森びとが、非公開のあとに編集しました(
+                      森びとが、公開停止のあとに編集しました(
                       {formatAdminDateTime(product.editedAt)})
                     </Notice>
                   ) : null}
                   <dl className="mt-3 space-y-2">
                     <div>
                       <dt className="text-note text-text-muted">
-                        非公開にした日時
+                        公開停止にした日時
                       </dt>
                       <dd>
                         {product.hiddenAt
@@ -225,7 +225,7 @@ export function AdminProductListView({
   );
 }
 
-// 商品の1件。行の全体を押すと、商品の詳細(非公開にする、解く操作の入口)へ移る。
+// 商品の1件。行の全体を押すと、商品の詳細(公開停止にする、解く操作の入口)へ移る。
 function ProductRow({
   product,
   photoUrl,

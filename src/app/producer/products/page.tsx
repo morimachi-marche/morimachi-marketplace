@@ -81,7 +81,7 @@ async function ProductList({
   }
   const siteUrl = requireEnv("SITE_URL");
   const message = resultMessage(result, product, products);
-  // 管理者が非公開にした商品があるときだけ、その理由を読む(FR-180)。
+  // 管理者が公開停止にした商品があるときだけ、その理由を読む(FR-180)。
   const hiddenIds = products
     .filter((item) => item.hiddenAt !== null)
     .map((item) => item.productId);

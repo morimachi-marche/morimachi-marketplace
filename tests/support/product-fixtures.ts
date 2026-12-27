@@ -35,7 +35,7 @@ export async function createProduct(
     freeShippingMinQuantity?: number;
     // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
     photoPaths?: string[];
-    // 管理者が非公開にした日時(FR-177)。渡すと、管理者が非公開にした商品になる(非公開の記録は作らない)。
+    // 管理者が公開停止にした日時(FR-177)。渡すと、管理者が公開停止にした商品になる(公開停止の記録は作らない)。
     hiddenAt?: Date;
   },
 ): Promise<string> {
@@ -90,9 +90,9 @@ export async function createProduct(
   }
 }
 
-// 商品の非公開の記録(ENT-012)と、その通知(IF-082)を作る。非公開にする操作は、管理者のログインの状態が要るため、
+// 商品の公開停止の記録(ENT-012)と、その通知(IF-082)を作る。公開停止にする操作は、管理者のログインの状態が要るため、
 // 記録だけが要るテスト(通知の文面、森びとの画面の表示)では、データベースに直接接続して作る。
-// action が hidden のときは、商品の非公開にした日時も入れる。返す値は、通知の id。
+// action が hidden のときは、商品の公開停止にした日時も入れる。返す値は、通知の id。
 export async function addProductHideNotice(
   db: SupabaseClient<Database>,
   product: { productId: string; producerId: string; name: string },

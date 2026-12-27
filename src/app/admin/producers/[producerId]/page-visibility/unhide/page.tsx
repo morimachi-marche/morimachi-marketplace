@@ -14,11 +14,11 @@ import {
 } from "../target";
 
 export const metadata: Metadata = {
-  title: "森びとのページの非公開を解く",
+  title: "森びとのページの公開停止を解く",
   robots: { index: false, follow: false },
 };
 
-// 森びとのページの非公開を解く前の、理由を入れるページ(SCR-048 の操作。FR-304)。
+// 森びとのページの公開停止を解く前の、理由を入れるページ(SCR-048 の操作。FR-304)。
 // 解くと、森びとが公開していたページは、お客さんに見えるようになるため、何が起きるかを示し、理由を入れてから解く。
 // 開いただけでは、何も変えない。解くのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
@@ -27,7 +27,9 @@ export default function PageUnhidePage({
 }: PageProps<"/admin/producers/[producerId]/page-visibility/unhide">) {
   return (
     <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">森びとのページの非公開を解く</h1>
+      <h1 className="font-heading text-title">
+        森びとのページの公開停止を解く
+      </h1>
       {/* セッションは、リクエストのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
         <Confirmation params={params} />
@@ -56,7 +58,7 @@ async function Confirmation({
     );
   }
   const removed = producer.removedAt !== null;
-  // 解くと、ページは、非公開にする前の状態に戻る(FR-305)。森びとが公開していたページだけが、お客さんに見えるようになる。
+  // 解くと、ページは、公開停止にする前の状態に戻る(FR-305)。森びとが公開していたページだけが、お客さんに見えるようになる。
   const ready = page.publishedAt !== null;
 
   return (
@@ -75,7 +77,7 @@ async function Confirmation({
           <>
             <li>
               {ready
-                ? "この森びとのページが、お客さんに見えるようになります。非公開の間に森びとが変えた内容が、そのまま出ます。"
+                ? "この森びとのページが、お客さんに見えるようになります。公開停止の間に森びとが変えた内容が、そのまま出ます。"
                 : "この森びとのページは、森びとが公開していないため、解いても「準備中」のままです。森びとが「ページを公開する」を押すと、公開されます。"}
             </li>
             <li>この森びとに、下に入れた理由が、メールで届きます。</li>

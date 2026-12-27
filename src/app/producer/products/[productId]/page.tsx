@@ -69,7 +69,7 @@ async function EditProduct({
       ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
       : null;
   const copied = result === "copied";
-  // 管理者が非公開にした商品では、非公開であることと理由を示す(FR-180)。
+  // 管理者が公開停止にした商品では、公開停止であることと理由を示す(FR-180)。
   const hideReason =
     product.hiddenAt === null
       ? null
@@ -132,7 +132,7 @@ async function EditProduct({
     <>
       <h1 className="font-heading text-title">
         {product.hiddenAt !== null
-          ? "非公開の商品を編集する"
+          ? "公開停止の商品を編集する"
           : published
             ? "公開中の商品を編集する"
             : "下書きの商品を編集する"}

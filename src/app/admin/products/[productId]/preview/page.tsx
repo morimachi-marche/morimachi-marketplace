@@ -33,8 +33,8 @@ export const metadata: Metadata = {
 };
 
 // 管理者が、商品の内容を、お客さんと同じ表示で確かめるページ(SCR-049 から開く。FR-177、FR-183)。
-// 非公開の商品は、お客さんの商品ページ(SCR-009)を開けない。苦情のあった内容と、森びとが修正した内容を、
-// 管理者が確かめてから、非公開にし、非公開を解くために要る。開いただけでは、何も変えない。
+// 公開停止の商品は、お客さんの商品ページ(SCR-009)を開けない。苦情のあった内容と、森びとが修正した内容を、
+// 管理者が確かめてから、公開停止にし、公開停止を解くために要る。開いただけでは、何も変えない。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。
 export default function AdminProductPreviewPage({
   params,
@@ -76,7 +76,7 @@ async function Preview({
   };
   const shipping = summarizeShippingFee(product, origin, rateContent);
   const state = detail.hiddenAt
-    ? "この商品は、非公開です。お客さんには表示されていません。"
+    ? "この商品は、公開停止です。お客さんには表示されていません。"
     : detail.producerRemoved
       ? "この森びとは、役割が外れています。お客さんは、この商品を開けません。"
       : detail.status === "archived"

@@ -35,7 +35,7 @@ describe("adminProductsPath", () => {
 });
 
 describe("商品ごとの道", () => {
-  it("詳細、内容の確かめ、非公開にするページ、解くページの道を返す", () => {
+  it("詳細、内容の確かめ、公開停止にするページ、解くページの道を返す", () => {
     expect(adminProductPath(PRODUCT_ID)).toBe(`/admin/products/${PRODUCT_ID}`);
     expect(adminProductPreviewPath(PRODUCT_ID)).toBe(
       `/admin/products/${PRODUCT_ID}/preview`,

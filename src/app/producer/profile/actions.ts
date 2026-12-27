@@ -108,7 +108,7 @@ export async function savePageAction(
 // 自分のページを公開する(FR-334)。だれのページかは、データベースが、ログインの状態から決める。
 // 終えたら、この画面を開き直し、ページの状態を示す場所に、結果を示す(結果が画面の外にあれば、見える所まで画面を動かす。SubmitResult)。
 // 項目が足りないとき(画面は、押せないようにしている)は、そのことを示す。
-// 管理者が非公開にしているとき(画面は、ボタンを出していない)と、すでに公開しているときは、今の状態を示すだけにする。
+// 管理者が公開停止にしているとき(画面は、ボタンを出していない)と、すでに公開しているときは、今の状態を示すだけにする。
 export async function publishPageAction(): Promise<void> {
   const accessToken = await accessTokenOrReopen();
   const result = await publishProducerPage(accessToken);

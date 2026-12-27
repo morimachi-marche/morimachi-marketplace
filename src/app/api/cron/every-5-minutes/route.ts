@@ -30,28 +30,28 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   try {
-    // 管理者が非公開にしたページの画像のうち、置き換えが終わっていないものを置き換える(OPS-051)。
+    // 管理者が公開停止にしたページの画像のうち、置き換えが終わっていないものを置き換える(OPS-051)。
     const result = await replaceHiddenProducerPagePhotos();
     if (result.failed > 0) {
       ok = false;
     }
   } catch (error) {
     console.error(
-      "5分ごとの処理に失敗した: 非公開にしたページの画像の置き換え",
+      "5分ごとの処理に失敗した: 公開停止にしたページの画像の置き換え",
       error,
     );
     ok = false;
   }
 
   try {
-    // 管理者が非公開にした商品の写真のうち、置き換えが終わっていないものを置き換える(OPS-051)。
+    // 管理者が公開停止にした商品の写真のうち、置き換えが終わっていないものを置き換える(OPS-051)。
     const result = await replaceHiddenProductPhotos();
     if (result.failed > 0) {
       ok = false;
     }
   } catch (error) {
     console.error(
-      "5分ごとの処理に失敗した: 非公開にした商品の写真の置き換え",
+      "5分ごとの処理に失敗した: 公開停止にした商品の写真の置き換え",
       error,
     );
     ok = false;

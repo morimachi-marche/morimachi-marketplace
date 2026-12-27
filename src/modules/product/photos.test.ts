@@ -173,7 +173,7 @@ describe("deleteUnusedProductPhotos", () => {
   });
 });
 
-// 管理者が非公開にした商品の写真を、前の URL で読めなくする処理(Issue #464。FR-178、OPS-051)。
+// 管理者が公開停止にした商品の写真を、前の URL で読めなくする処理(Issue #464。FR-178、OPS-051)。
 // データベースの関数が、置き換える写真を選ぶ条件と、場所を書き換える条件は、pgTAP のテスト
 // (supabase/tests/database/product_hides.test.sql)で確かめている。
 describe("replaceHiddenProductPhotos", () => {
@@ -248,7 +248,7 @@ describe("replaceHiddenProductPhotos", () => {
       `remove ${OLD}`,
     ]);
     expect(from).toHaveBeenCalledWith(PRODUCT_PHOTO_BUCKET);
-    // 商品を渡したときは、その商品の写真だけを選ぶ(非公開にした直後)。
+    // 商品を渡したときは、その商品の写真だけを選ぶ(公開停止にした直後)。
     expect(rpc).toHaveBeenCalledWith("product_list_hidden_photos", {
       p_limit: HIDDEN_PHOTOS_BATCH_SIZE,
       p_product_id: PRODUCT_ID,
@@ -307,7 +307,7 @@ describe("replaceHiddenProductPhotos", () => {
         replaced: 0,
         failed: 0,
       });
-      // 前のファイルは消さない(非公開を解いた商品と、森びとが差し替えた写真を、失わない)。
+      // 前のファイルは消さない(公開停止を解いた商品と、森びとが差し替えた写真を、失わない)。
       expect(calls).toEqual([
         "list",
         `copy ${OLD} -> ${NEW}`,

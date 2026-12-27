@@ -55,7 +55,7 @@ select is(private.search_text_contains('ab', '\'), false, '「\」は、文に�
 select is(private.search_text_contains('りんご', 'り%ご'), false, '言葉の中の「%」も、文字として探す');
 
 -- 用意: 管理者 A(a1)。森びと P1(公開。支払いの受け付けが有効)、P2(公開。支払いの受け付けが無効)、P3(準備中。5つの項目はそろっているが、公開していない)、
--- P4(公開の条件はそろっているが、管理者が非公開にした)、P5(商品を公開したあとで、役割が外れた)、P6(公開)。
+-- P4(公開の条件はそろっているが、管理者が公開停止にした)、P5(商品を公開したあとで、役割が外れた)、P6(公開)。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
 delete from public.producer_fee_rate_changes;
@@ -129,7 +129,7 @@ where producer_id = '30000000-0000-0000-0000-000000000001';
 -- P2: 紹介文に「コーヒー」。記事の本文に「たまご」。
 update public.producer_pages set introduction = 'コーヒーに合うおにぎりを握ります。'
 where producer_id = '30000000-0000-0000-0000-000000000002';
--- P3(準備中)と P4(非公開): どの欄にも「コーヒー」。P6: 売っているものに「そば粉」。
+-- P3(準備中)と P4(公開停止): どの欄にも「コーヒー」。P6: 売っているものに「そば粉」。
 update public.producer_profiles set display_name = 'コーヒーの店' || right(producer_id::text, 1)
 where producer_id in ('30000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000004');
 update public.producer_pages set offerings = 'コーヒー', introduction = 'コーヒーを売っています。'
@@ -251,9 +251,9 @@ select is(pg_temp.producers('水出し'), '1', '紹介の記事の見出しに�
 select is(pg_temp.producers('たまご'), '2', '紹介の記事の本文にある言葉で見つかる(ほかの森びとの記事では、見つからない)');
 select is(
   pg_temp.producers('コーヒー'), '1,2',
-  '森びとの一覧に出ている森びとだけを返す。準備中のページと、管理者が非公開にしたページの森びとは、言葉が合っても返さない(FR-294、FR-297、FR-301)。支払いの受け付けが無効の森びとは返す'
+  '森びとの一覧に出ている森びとだけを返す。準備中のページと、管理者が公開停止にしたページの森びとは、言葉が合っても返さない(FR-294、FR-297、FR-301)。支払いの受け付けが無効の森びとは返す'
 );
-select is(pg_temp.producers('コーヒーの話'), '', '準備中のページと非公開のページの、記事にしかない言葉では、何も返さない');
+select is(pg_temp.producers('コーヒーの話'), '', '準備中のページと公開停止のページの、記事にしかない言葉では、何も返さない');
 select is(pg_temp.producers('ひだまり 深煎り'), '1', '2つの言葉は、表示名と記事の本文に分かれていても、両方を含む森びとを返す');
 select is(pg_temp.producers('ひだまり たまご'), '', '2つの言葉が、別の森びとに分かれているときは、何も返さない');
 select is(pg_temp.producers('店'), '1,2,6', '公開している森びとの3人に合う言葉は、3人を返す(役割が外れた森びとは返さない。FR-163)');
@@ -310,14 +310,14 @@ select is(
 select is(pg_temp.producers('コーヒー'), '1,2', '準備中のページの森びとが検索しても、自分は結果に出ない');
 select is(pg_temp.producers('コーヒーの話'), '', '準備中のページの森びとが、自分の記事の言葉で検索しても、自分は結果に出ない');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000041", "session_id": "10000000-0000-0000-0000-000000000041", "role": "authenticated", "aal": "aal2"}';
-select is(pg_temp.producers('コーヒー'), '1,2', '非公開にされた森びとが検索しても、自分は結果に出ない(FR-301)');
+select is(pg_temp.producers('コーヒー'), '1,2', '公開停止にされた森びとが検索しても、自分は結果に出ない(FR-301)');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select count(*)::integer from public.producer_page_articles where producer_id in (
     '30000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000004'
-  )), 2, '管理者は、準備中のページと非公開のページの記事を、表からは読める'
+  )), 2, '管理者は、準備中のページと公開停止のページの記事を、表からは読める'
 );
-select is(pg_temp.producers('コーヒーの話'), '', '管理者が検索しても、準備中のページと非公開のページの森びとは、結果に出ない');
+select is(pg_temp.producers('コーヒーの話'), '', '管理者が検索しても、準備中のページと公開停止のページの森びとは、結果に出ない');
 reset role;
 
 select * from finish();

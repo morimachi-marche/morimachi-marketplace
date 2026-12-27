@@ -15,7 +15,7 @@ import {
   unhideProduct,
 } from "./product-hide";
 
-// 管理者が、商品を非公開にし、非公開を解く操作(SCR-049。FR-177〜FR-184、FR-203、FR-221、FR-224)の分岐を確かめる。
+// 管理者が、商品を公開停止にし、公開停止を解く操作(SCR-049。FR-177〜FR-184、FR-203、FR-221、FR-224)の分岐を確かめる。
 // データベースを置き換え、データベースの関数が返した結果を、画面に返す結果へ分ける処理を、1つずつ確かめる。
 // データベースの関数が、実際にその結果を返すこと(管理者だけが変えられること、状態、記録、通知が書かれること、読める範囲)は、
 // pgTAP のテスト(supabase/tests/database/product_hides.test.sql)で確かめている。
@@ -215,8 +215,8 @@ describe.each([
   });
 });
 
-describe("非公開にした商品の写真の置き換え(FR-178)", () => {
-  it("非公開にしたら、その商品の写真を、前の URL で読めなくする処理を呼ぶ", async () => {
+describe("公開停止にした商品の写真の置き換え(FR-178)", () => {
+  it("公開停止にしたら、その商品の写真を、前の URL で読めなくする処理を呼ぶ", async () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("hidden", [NOTIFICATION_ID]),
     });
@@ -225,7 +225,7 @@ describe("非公開にした商品の写真の置き換え(FR-178)", () => {
     expect(replaceHiddenPhotos).toHaveBeenCalledWith(PRODUCT_ID);
   });
 
-  it("写真の置き換えが失敗しても、非公開にした結果と通知の id は、そのまま返す(残りは、5分ごとの処理が置き換える。OPS-051)", async () => {
+  it("写真の置き換えが失敗しても、公開停止にした結果と通知の id は、そのまま返す(残りは、5分ごとの処理が置き換える。OPS-051)", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const { deps: d } = deps({
       db: result("hidden", [NOTIFICATION_ID]),
@@ -242,7 +242,7 @@ describe("非公開にした商品の写真の置き換え(FR-178)", () => {
   });
 
   it.each(["already_hidden", "not_published", "removed", "not_found"] as const)(
-    "非公開にしなかったとき(%s)は、写真を置き換えない",
+    "公開停止にしなかったとき(%s)は、写真を置き換えない",
     async (status) => {
       const { deps: d, replaceHiddenPhotos } = deps({ db: result(status) });
       expect(await hideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由")).toEqual({
@@ -252,7 +252,7 @@ describe("非公開にした商品の写真の置き換え(FR-178)", () => {
     },
   );
 
-  it("非公開を解いたときは、写真を置き換えない", async () => {
+  it("公開停止を解いたときは、写真を置き換えない", async () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("unhidden", [NOTIFICATION_ID]),
     });
@@ -277,7 +277,7 @@ describe("操作ごとの結果", () => {
   });
 
   it.each(["already_hidden", "not_published", "removed"] as const)(
-    "unhideProduct は、非公開にするときだけの結果(%s)が返ったときは、投げる",
+    "unhideProduct は、公開停止にするときだけの結果(%s)が返ったときは、投げる",
     async (status) => {
       const { deps: d } = deps({ db: result(status) });
       await expect(
@@ -365,7 +365,7 @@ describe("listProductHideRecords", () => {
 describe("listOwnProductHideReasons", () => {
   const owner = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
 
-  it("その人のアクセストークンで、自分の商品の「非公開にした」記録を新しい順に読み、商品ごとに、いちばん新しい理由を返す(FR-180)", async () => {
+  it("その人のアクセストークンで、自分の商品の「公開停止にした」記録を新しい順に読み、商品ごとに、いちばん新しい理由を返す(FR-180)", async () => {
     const {
       deps: d,
       from,

@@ -1,7 +1,7 @@
 -- 森びとの一覧の読み取り(Issue #440。FR-296)を確かめる。
--- 返すのは、ページを公開している森びとだけであること(準備中のページ、管理者が非公開にしたページ、役割が外れた森びとは返さない。
+-- 返すのは、ページを公開している森びとだけであること(準備中のページ、管理者が公開停止にしたページ、役割が外れた森びとは返さない。
 -- FR-163、FR-294、FR-301、AUTH-039)、Stripe が支払いの受け付けを有効にしていない森びとも返すこと、ログインした森びとと管理者にも、
--- 準備中のページと非公開のページを返さないこと、日替わりの並び、読む件数と読み飛ばす件数を確かめる。
+-- 準備中のページと公開停止のページを返さないこと、日替わりの並び、読む件数と読み飛ばす件数を確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
 select plan(33);
@@ -21,7 +21,7 @@ from unnest(array[
 ]::regprocedure[]) f;
 
 -- 用意: 管理者 A(a1)。森びと P1(公開。支払いの受け付けが有効)、P2(公開。支払いの受け付けが無効)、P3(準備中。プロフィール画像がない)、
--- P4(公開の条件はそろっているが、管理者が非公開にした)、P5(公開の条件をそろえたあとで、役割が外れた)、P6(公開)。
+-- P4(公開の条件はそろっているが、管理者が公開停止にした)、P5(公開の条件をそろえたあとで、役割が外れた)、P6(公開)。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
 delete from public.producer_fee_rate_changes;
@@ -125,7 +125,7 @@ set local role anon;
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
   '1,2,6',
-  '公開している森びとだけを返す。準備中、管理者が非公開にしたページ、役割が外れた森びとは返さない(FR-163、FR-294、FR-301)。支払いの受け付けが無効の森びとは返す(FR-296)'
+  '公開している森びとだけを返す。準備中、管理者が公開停止にしたページ、役割が外れた森びとは返さない(FR-163、FR-294、FR-301)。支払いの受け付けが無効の森びとは返す(FR-296)'
 );
 select is(
   (select array_agg(distinct total_count) from public.producer_list_public(100, 0)),
@@ -180,7 +180,7 @@ select is(pg_temp.listed(0, 0), left(pg_temp.expected((select day from today)), 
 select is(pg_temp.listed(null, null), left(pg_temp.expected((select day from today)), 1), '読む件数と読み飛ばす件数が空のときは、最初の1件を返す');
 select is(pg_temp.listed(1000, -5), pg_temp.expected((select day from today)), '読む件数は100件まで、読み飛ばす件数は0件からにする');
 
--- ログインしている人にも、準備中のページと非公開のページを返さない。
+-- ログインしている人にも、準備中のページと公開停止のページを返さない。
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000031", "session_id": "10000000-0000-0000-0000-000000000031", "role": "authenticated", "aal": "aal2"}';
 select is(
@@ -194,18 +194,18 @@ select is(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000041", "session_id": "10000000-0000-0000-0000-000000000041", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
-  '1,2,6', '非公開にされた森びとが呼んでも、自分は一覧に出ない(FR-301)'
+  '1,2,6', '公開停止にされた森びとが呼んでも、自分は一覧に出ない(FR-301)'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select count(*)::integer from public.producer_pages where producer_id in (
     '30000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000004'
   )),
-  2, '管理者は、準備中のページと非公開のページの情報を、表からは読める'
+  2, '管理者は、準備中のページと公開停止のページの情報を、表からは読める'
 );
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
-  '1,2,6', '管理者が呼んでも、準備中のページと非公開のページは一覧に出ない'
+  '1,2,6', '管理者が呼んでも、準備中のページと公開停止のページは一覧に出ない'
 );
 
 -- 条件がそろうと並び、外れると並ばない。
@@ -215,7 +215,7 @@ update public.producer_pages set hidden_at = null where producer_id = '30000000-
 set local role anon;
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
-  '1,2,3,4,6', '公開したページと、非公開を解いたページは、並ぶ'
+  '1,2,3,4,6', '公開したページと、公開停止を解いたページは、並ぶ'
 );
 select is(
   (select array_agg(distinct total_count) from public.producer_list_public(100, 0)), array[5::bigint], '全体の人数も増える'

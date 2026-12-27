@@ -58,14 +58,14 @@ export const HIDDEN_PHOTOS_MAX_BATCHES = 4;
 // 置き換えた結果。replaced: 前のファイルを消し終えた画像の数。failed: 途中で終わった画像の数(次の回に、やり直す)。
 export type ReplaceHiddenPhotosResult = { replaced: number; failed: number };
 
-// 管理者が非公開にしたページの画像を、前の URL で読めなくする(FR-301、TRN-065、OPS-051)。
-// 画像のファイルは公開の置き場所にあり、ページを非公開にしても、共有された URL からは読めたままになる。そのため、
+// 管理者が公開停止にしたページの画像を、前の URL で読めなくする(FR-301、TRN-065、OPS-051)。
+// 画像のファイルは公開の置き場所にあり、ページを公開停止にしても、共有された URL からは読めたままになる。そのため、
 // 画像を新しい名前のファイルにコピーし、ページと記事が指す場所を書き換えてから、前のファイルを消す。
 // コピー、書き換え、削除の順にするのは、途中で失敗しても、生産者の画像を失わないためである。
 // - コピーのあとで止まる: 新しいファイルは、どこからも指されないため、1日1回の処理が消す(OPS-043)。次の回に、やり直す。
 // - 書き換えのあとで止まる: 前のファイルは、どこからも指されないため、1日1回の処理が消す(OPS-043)。
-// 対象は、データベースの関数(producer_list_hidden_page_photos)が、非公開にした日時より前に置かれた画像から選ぶ。
-// producerId を渡すと、その生産者の画像だけを置き換える(非公開にした直後に呼ぶ)。渡さないときは、すべての生産者の残りを置き換える
+// 対象は、データベースの関数(producer_list_hidden_page_photos)が、公開停止にした日時より前に置かれた画像から選ぶ。
+// producerId を渡すと、その生産者の画像だけを置き換える(公開停止にした直後に呼ぶ)。渡さないときは、すべての生産者の残りを置き換える
 // (5分ごとの処理が呼ぶ)。同じ処理が重なって動いても、書き換えの関数が、前の場所を指す画像がないときに断るため、二重には書き換えない(OPS-032)。
 export async function replaceHiddenPagePhotos(
   deps: { db: Pick<Db, "rpc" | "storage">; newId: () => string },
@@ -91,7 +91,7 @@ export async function replaceHiddenPagePhotos(
       const copied = await bucket.copy(photo.path, newPath);
       if (copied.error) {
         console.error(
-          `非公開のページの画像 ${photo.path} をコピーできなかった`,
+          `公開停止のページの画像 ${photo.path} をコピーできなかった`,
           copied.error,
         );
         failed += 1;
@@ -108,13 +108,13 @@ export async function replaceHiddenPagePhotos(
       if (replaceError || outcome !== "replaced") {
         // 書き換えなかったときは、コピーしたファイルを消す。消せなくても、1日1回の処理が消す(OPS-043)。
         await bucket.remove([newPath]);
-        // 非公開が解かれた、生産者が画像を差し替えた、ほかの処理が先に書き換えたときは、置き換える必要がなくなっている。
+        // 公開停止が解かれた、生産者が画像を差し替えた、ほかの処理が先に書き換えたときは、置き換える必要がなくなっている。
         if (
           replaceError ||
           (outcome !== "not_hidden" && outcome !== "not_used")
         ) {
           console.error(
-            `非公開のページの画像 ${photo.path} の場所を書き換えられなかった: ${replaceError ? replaceError.message : outcome}`,
+            `公開停止のページの画像 ${photo.path} の場所を書き換えられなかった: ${replaceError ? replaceError.message : outcome}`,
           );
           failed += 1;
         }
@@ -124,7 +124,7 @@ export async function replaceHiddenPagePhotos(
       if (removed.error || removed.data.length === 0) {
         // 前のファイルは、もう指されていないため、1日1回の処理が消す(OPS-043)。それまでは、前の URL で読める。
         console.error(
-          `非公開のページの前の画像 ${photo.path} を消せなかった`,
+          `公開停止のページの前の画像 ${photo.path} を消せなかった`,
           removed.error,
         );
         failed += 1;

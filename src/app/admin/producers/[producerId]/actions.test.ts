@@ -150,7 +150,7 @@ describe("submitSecondFactorRemoval", () => {
   });
 });
 
-// 生産者のページを非公開にする入口と、解く入口(FR-300、FR-304)。理由の形と、管理者かの確かめは、モジュールの単体テスト
+// 生産者のページを公開停止にする入口と、解く入口(FR-300、FR-304)。理由の形と、管理者かの確かめは、モジュールの単体テスト
 // (src/modules/producer/page-hide.test.ts)と pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめる。
 function reasonForm(producerId: string, reason: string): FormData {
   const formData = form(producerId);
@@ -229,7 +229,7 @@ describe.each([
   });
 });
 
-describe("submitPageHide の、非公開にするときだけの結果", () => {
+describe("submitPageHide の、公開停止にするときだけの結果", () => {
   it.each([
     ["already_hidden", "page_already_hidden"],
     ["removed", "page_hide_removed"],

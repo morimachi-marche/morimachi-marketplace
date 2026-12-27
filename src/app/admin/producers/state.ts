@@ -64,7 +64,7 @@ export function secondFactorRemovalPath(producerId: string): string {
   return `${producerDetailPath(producerId)}/second-factors/remove`;
 }
 
-// 森びとのページを非公開にする前と、非公開を解く前の、理由を入れるページ(FR-300、FR-304)。
+// 森びとのページを公開停止にする前と、公開停止を解く前の、理由を入れるページ(FR-300、FR-304)。
 export function pageHidePath(producerId: string): string {
   return `${producerDetailPath(producerId)}/page-visibility/hide`;
 }
@@ -90,16 +90,16 @@ export const PAGE_HIDE_MESSAGES = {
   reason_required: "理由を入力してください。",
   reason_too_long: "長すぎます。短くしてください。",
   removed:
-    "役割が外れた森びとのページは、お客さんが開けないため、非公開にできません。",
+    "役割が外れた森びとのページは、お客さんが開けないため、公開停止にできません。",
 } as const;
 
 // 詳細のページに戻ったときに示す結果(?result=)。
 //   second_factors_removed: 手段の登録をすべて消した(FR-234)。
 //   no_second_factors: 確認済みの手段がないため、何も消さなかった。
 //   second_factors_not_producer: 役割のある生産者でないため、消さなかった。
-//   page_hidden: 森びとのページを非公開にした(FR-300)。page_already_hidden: すでに非公開だったため、何も変えなかった。
-//   page_unhidden: 非公開を解いた(FR-304)。page_not_hidden: 非公開でなかったため、何も変えなかった。
-//   page_hide_removed: 役割が外れた森びとのため、非公開にしなかった。
+//   page_hidden: 森びとのページを公開停止にした(FR-300)。page_already_hidden: すでに公開停止だったため、何も変えなかった。
+//   page_unhidden: 公開停止を解いた(FR-304)。page_not_hidden: 公開停止でなかったため、何も変えなかった。
+//   page_hide_removed: 役割が外れた森びとのため、公開停止にしなかった。
 export const PRODUCER_DETAIL_RESULTS = {
   fee_rate_changed: "アプリケーション手数料の率を変えました。",
   second_factors_removed:
@@ -109,13 +109,13 @@ export const PRODUCER_DETAIL_RESULTS = {
   second_factors_not_producer:
     "役割のある森びとではないため、2段階認証の手段の登録は消していません。",
   page_hidden:
-    "森びとのページを非公開にしました。本人には、理由をメールで知らせます。",
+    "森びとのページを公開停止にしました。本人には、理由をメールで知らせます。",
   page_already_hidden:
-    "この森びとのページは、すでに非公開のため、何も変えていません。",
+    "この森びとのページは、すでに公開停止のため、何も変えていません。",
   page_unhidden:
-    "森びとのページの非公開を解きました。本人には、理由をメールで知らせます。",
+    "森びとのページの公開停止を解きました。本人には、理由をメールで知らせます。",
   page_not_hidden:
-    "この森びとのページは、非公開ではないため、何も変えていません。",
+    "この森びとのページは、公開停止ではないため、何も変えていません。",
   page_hide_removed: PAGE_HIDE_MESSAGES.removed,
 } as const;
 

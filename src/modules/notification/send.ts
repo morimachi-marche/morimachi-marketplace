@@ -54,7 +54,7 @@ export type RecipientReader = {
     deadline: string | null;
     payoutsEnabled: boolean;
   } | null>;
-  // 中身は、非公開の記録(ENT-037)に残した、理由と、解いたときに生産者がページを公開していたか、足りなかった公開の項目である(IF-105)。
+  // 中身は、公開停止の記録(ENT-037)に残した、理由と、解いたときに生産者がページを公開していたか、足りなかった公開の項目である(IF-105)。
   getProducerPageHideNoticeRecipient(notificationId: string): Promise<{
     to: string;
     action: "hidden" | "unhidden";
@@ -62,7 +62,7 @@ export type RecipientReader = {
     pagePublished: boolean;
     missingFields: PageMissingField[];
   } | null>;
-  // 中身は、商品の非公開の記録(ENT-012)に残した、商品の名前、理由、解いたときの商品の状態である(IF-105)。
+  // 中身は、商品の公開停止の記録(ENT-012)に残した、商品の名前、理由、解いたときの商品の状態である(IF-105)。
   getProductHideNoticeRecipient(notificationId: string): Promise<{
     to: string;
     action: "hidden" | "unhidden";

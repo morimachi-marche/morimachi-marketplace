@@ -64,7 +64,7 @@ export function ProductPageView({
   purchase: PurchaseDelivery | null;
   // 帯に置く、「購入手続きに進む」のボタン(購入手続きを作る作業で渡す)。
   purchaseAction?: ReactNode;
-  // 「この商品をシェアする」を示すか。管理者が内容を確かめる表示(SCR-049)では、示さない(非公開の商品のアドレスは開けないため)。
+  // 「この商品をシェアする」を示すか。管理者が内容を確かめる表示(SCR-049)では、示さない(公開停止の商品のアドレスは開けないため)。
   showShare?: boolean;
 }) {
   const pickup = product.fulfillmentMethod === "pickup";

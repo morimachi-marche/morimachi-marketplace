@@ -13,7 +13,7 @@ import {
   unhidePage,
 } from "./page-hide";
 
-// 管理者が、生産者のページを非公開にし、非公開を解く操作(SCR-048。FR-300〜FR-307)の分岐を確かめる。
+// 管理者が、生産者のページを公開停止にし、公開停止を解く操作(SCR-048。FR-300〜FR-307)の分岐を確かめる。
 // データベースを置き換え、データベースの関数が返した結果を、画面に返す結果へ分ける処理を、1つずつ確かめる。
 // データベースの関数が、実際にその結果を返すこと(管理者だけが変えられること、状態、記録、通知が書かれること、読める範囲)は、
 // pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめている。
@@ -216,8 +216,8 @@ describe.each([
   });
 });
 
-describe("非公開にしたページの画像の置き換え(FR-301)", () => {
-  it("非公開にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ", async () => {
+describe("公開停止にしたページの画像の置き換え(FR-301)", () => {
+  it("公開停止にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ", async () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("hidden", [NOTIFICATION_ID]),
     });
@@ -228,7 +228,7 @@ describe("非公開にしたページの画像の置き換え(FR-301)", () => {
     expect(replaceHiddenPhotos).toHaveBeenCalledWith(PRODUCER_ID);
   });
 
-  it("画像の置き換えが失敗しても、非公開にした結果と通知の id は、そのまま返す(残りは、5分ごとの処理が置き換える)", async () => {
+  it("画像の置き換えが失敗しても、公開停止にした結果と通知の id は、そのまま返す(残りは、5分ごとの処理が置き換える)", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const { deps: d } = deps({
       db: result("hidden", [NOTIFICATION_ID]),
@@ -246,7 +246,7 @@ describe("非公開にしたページの画像の置き換え(FR-301)", () => {
   });
 
   it.each(["already_hidden", "removed", "invalid_reason", "not_found"])(
-    "非公開にしなかったとき(%s)は、画像を置き換えない",
+    "公開停止にしなかったとき(%s)は、画像を置き換えない",
     async (status) => {
       const { deps: d, replaceHiddenPhotos } = deps({ db: result(status) });
 
@@ -256,7 +256,7 @@ describe("非公開にしたページの画像の置き換え(FR-301)", () => {
     },
   );
 
-  it("非公開を解いたときは、画像を置き換えない", async () => {
+  it("公開停止を解いたときは、画像を置き換えない", async () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("unhidden", [NOTIFICATION_ID]),
     });
@@ -267,7 +267,7 @@ describe("非公開にしたページの画像の置き換え(FR-301)", () => {
   });
 });
 
-describe("hidePage の、非公開にするときだけの結果", () => {
+describe("hidePage の、公開停止にするときだけの結果", () => {
   it.each(["already_hidden", "removed"] as const)(
     "%s は、そのまま返す",
     async (status) => {
@@ -300,7 +300,7 @@ describe("unhidePage の、解くときだけの結果", () => {
     });
   });
 
-  it("非公開にするときだけの結果(removed)が返ったときは、投げる", async () => {
+  it("公開停止にするときだけの結果(removed)が返ったときは、投げる", async () => {
     await expect(
       unhidePage(
         deps({ db: result("removed") }).deps,
@@ -399,7 +399,7 @@ describe("listPageHideRecords", () => {
 describe("getOwnPageHideReason", () => {
   const owner = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
 
-  it("その人のアクセストークンで、自分の、いちばん新しい「非公開にした」記録の理由を読む(FR-302)", async () => {
+  it("その人のアクセストークンで、自分の、いちばん新しい「公開停止にした」記録の理由を読む(FR-302)", async () => {
     const {
       deps: d,
       from,

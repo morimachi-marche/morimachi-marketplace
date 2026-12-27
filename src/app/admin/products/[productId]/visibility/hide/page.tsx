@@ -12,20 +12,20 @@ import {
 import { HideConfirmation } from "../confirmation-view";
 
 export const metadata: Metadata = {
-  title: "商品を非公開にする",
+  title: "商品を公開停止にする",
   robots: { index: false, follow: false },
 };
 
-// 商品を非公開にする前の、理由を入れるページ(SCR-049 の操作。FR-177)。
-// 非公開にすると、お客さんに商品が見えなくなり、森びとに理由が伝わるため、何が起きるかを示し、理由を入れてから非公開にする。
-// 開いただけでは、何も変えない。非公開にするのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
+// 商品を公開停止にする前の、理由を入れるページ(SCR-049 の操作。FR-177)。
+// 公開停止にすると、お客さんに商品が見えなくなり、森びとに理由が伝わるため、何が起きるかを示し、理由を入れてから公開停止にする。
+// 開いただけでは、何も変えない。公開停止にするのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function ProductHidePage({
   params,
 }: PageProps<"/admin/products/[productId]/visibility/hide">) {
   return (
     <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">商品を非公開にする</h1>
+      <h1 className="font-heading text-title">商品を公開停止にする</h1>
       {/* セッションは、リクエストのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
         <Confirmation params={params} />

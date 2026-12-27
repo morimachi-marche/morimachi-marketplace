@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// 管理者の「商品」のページ(SCR-049)。管理者が非公開にしている商品を並べ、商品を、名前か、商品ページのアドレスでさがす。
+// 管理者の「商品」のページ(SCR-049)。管理者が公開停止にしている商品を並べ、商品を、名前か、商品ページのアドレスでさがす。
 // 森びとの詳細(SCR-048)からは、その森びとの商品だけを並べて開く(?producer=)。
 // 開いただけでは、何も変えない。2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。
 export default function AdminProductsPage({

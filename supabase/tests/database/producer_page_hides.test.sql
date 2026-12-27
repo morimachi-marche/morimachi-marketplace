@@ -1,4 +1,4 @@
--- 管理者が、生産者のページを非公開にし、非公開を解く(Issue #420。FR-300〜FR-307)の表と関数を確かめる。
+-- 管理者が、生産者のページを公開停止にし、公開停止を解く(Issue #420。FR-300〜FR-307)の表と関数を確かめる。
 -- ログインしている人のリクエストは、ロールを authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
 select plan(121);
@@ -7,22 +7,22 @@ select plan(121);
 select ok(
   not has_table_privilege('anon', 'public.producer_page_hide_records', 'select, insert, update, delete')
   and not has_table_privilege('authenticated', 'public.producer_page_hide_records', 'insert, update, delete'),
-  '非公開の記録の表は、anon からは読み書きできず、authenticated からは書き込めない'
+  '公開停止の記録の表は、anon からは読み書きできず、authenticated からは書き込めない'
 );
 select ok(
   bool_and(has_column_privilege('authenticated', 'public.producer_page_hide_records', c, 'select')),
-  '非公開の記録の、理由と日時の列は、authenticated が読める(行は、行ごとの決まりで自分のものに限る)'
+  '公開停止の記録の、理由と日時の列は、authenticated が読める(行は、行ごとの決まりで自分のものに限る)'
 )
 from unnest(array['id', 'producer_id', 'action', 'reason', 'changed_at']) c;
 select ok(
   bool_and(not has_column_privilege('authenticated', 'public.producer_page_hide_records', c, 'select')),
-  '非公開の記録の、操作した管理者、足りない項目、公開していたか、通知の列は、authenticated から読めない'
+  '公開停止の記録の、操作した管理者、足りない項目、公開していたか、通知の列は、authenticated から読めない'
 )
 from unnest(array['changed_by_admin_id', 'missing_fields', 'page_published', 'notification_id']) c;
 select ok(
   has_table_privilege('service_role', 'public.producer_page_hide_records', 'select')
   and not has_table_privilege('service_role', 'public.producer_page_hide_records', 'insert, update, delete'),
-  '非公開の記録の表は、service_role が読めるだけで、書き込みは関数で行う'
+  '公開停止の記録の表は、service_role が読めるだけで、書き込みは関数で行う'
 );
 select ok(
   bool_and(
@@ -30,7 +30,7 @@ select ok(
     and not has_function_privilege('anon', f, 'execute')
     and not has_function_privilege('authenticated', f, 'execute')
   ),
-  '非公開にする関数と、解く関数は、service_role だけが呼べる(FR-304)'
+  '公開停止にする関数と、解く関数は、service_role だけが呼べる(FR-304)'
 )
 from unnest(array[
   'public.producer_admin_hide_page(uuid, uuid, uuid, text)',
@@ -40,7 +40,7 @@ select ok(
   has_function_privilege('authenticated', 'public.producer_list_page_hide_records(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.producer_list_page_hide_records(uuid)', 'execute')
   and not has_function_privilege('service_role', 'public.producer_list_page_hide_records(uuid)', 'execute'),
-  '非公開の記録を読む関数は、authenticated だけが呼べる'
+  '公開停止の記録を読む関数は、authenticated だけが呼べる'
 );
 select ok(
   bool_and(
@@ -167,31 +167,31 @@ create function pg_temp.unhide(a text, p integer, reason text) returns public.pr
     ('30000000-0000-0000-0000-00000000000' || p)::uuid, reason)
 $$;
 
--- 非公開にできるのと、解けるのは、ログインを終えた、外されていない管理者だけである(FR-300、FR-304、AUTH-039)。
+-- 公開停止にできるのと、解けるのは、ログインを終えた、外されていない管理者だけである(FR-300、FR-304、AUTH-039)。
 select is(
   (public.producer_admin_hide_page('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
-  'rejected', '会員の画面からは、非公開にできない'
+  'rejected', '会員の画面からは、公開停止にできない'
 );
 select is(
   (public.producer_admin_hide_page('10000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
-  'rejected', 'ログインの途中のオーナーの画面からは、非公開にできない'
+  'rejected', 'ログインの途中のオーナーの画面からは、公開停止にできない'
 );
 select is(
   (public.producer_admin_hide_page('10000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
-  'rejected', '外したスタッフは、非公開にできない'
+  'rejected', '外したスタッフは、公開停止にできない'
 );
 select is(
   (public.producer_admin_hide_page('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
-  'rejected', '2段階目を終えた生産者は、自分のページも非公開にできない'
+  'rejected', '2段階目を終えた生産者は、自分のページも公開停止にできない'
 );
 select is(
   (public.producer_admin_hide_page('10000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
-  'rejected', '記録にないセッションからは、非公開にできない'
+  'rejected', '記録にないセッションからは、公開停止にできない'
 );
 select is(
   (select count(*)::integer from public.producer_pages where hidden_at is not null)
@@ -201,17 +201,17 @@ select is(
 );
 
 -- 理由(FR-300)。
-select is((pg_temp.hide('o', 1, null)).status, 'invalid_reason', '理由がないと、非公開にできない');
-select is((pg_temp.hide('o', 1, '')).status, 'invalid_reason', '理由が空だと、非公開にできない');
-select is((pg_temp.hide('o', 1, '   ')).status, 'invalid_reason', '理由が空白だけだと、非公開にできない');
+select is((pg_temp.hide('o', 1, null)).status, 'invalid_reason', '理由がないと、公開停止にできない');
+select is((pg_temp.hide('o', 1, '')).status, 'invalid_reason', '理由が空だと、公開停止にできない');
+select is((pg_temp.hide('o', 1, '   ')).status, 'invalid_reason', '理由が空白だけだと、公開停止にできない');
 select is((pg_temp.hide('o', 1, ' 理由')).status, 'invalid_reason', '前後に空白のある理由は、受け付けない');
 select is((pg_temp.hide('o', 1, repeat('あ', 501))).status, 'invalid_reason', '501文字の理由は、受け付けない');
 select is((pg_temp.hide('o', 1, E'1行目\r\n2行目')).status, 'invalid_reason', 'CR を含む理由は、受け付けない');
 select is(
-  (pg_temp.hide('o', 9, '理由')).status, 'not_found', '記録にない生産者のページは、非公開にできない'
+  (pg_temp.hide('o', 9, '理由')).status, 'not_found', '記録にない生産者のページは、公開停止にできない'
 );
 select is(
-  (pg_temp.hide('o', 4, '理由')).status, 'removed', '役割が外れた生産者のページは、非公開にしない(開けないため)'
+  (pg_temp.hide('o', 4, '理由')).status, 'removed', '役割が外れた生産者のページは、公開停止にしない(開けないため)'
 );
 select is(
   (select count(*)::integer from public.producer_pages where hidden_at is not null)
@@ -220,64 +220,64 @@ select is(
   0, '理由の形が違うときと、相手が違うときは、何も書かない'
 );
 
--- 非公開にする前は、公開している。
-select ok(private.producer_page_is_public('30000000-0000-0000-0000-000000000001'), '非公開にする前の P1 のページは、公開している');
+-- 公開停止にする前は、公開している。
+select ok(private.producer_page_is_public('30000000-0000-0000-0000-000000000001'), '公開停止にする前の P1 のページは、公開している');
 
--- スタッフが、P1 のページを非公開にする(FR-300。オーナーとスタッフの両方が使える)。
+-- スタッフが、P1 のページを公開停止にする(FR-300。オーナーとスタッフの両方が使える)。
 create temp table hide1 as select * from pg_temp.hide('s', 1, repeat('あ', 500));
 grant select on hide1 to anon, authenticated;
-select is((select status from hide1), 'hidden', 'スタッフが、500文字の理由で、P1 のページを非公開にできる');
-select is((select cardinality(notification_ids) from hide1), 1, '非公開にすると、通知の id を1つ返す');
+select is((select status from hide1), 'hidden', 'スタッフが、500文字の理由で、P1 のページを公開停止にできる');
+select is((select cardinality(notification_ids) from hide1), 1, '公開停止にすると、通知の id を1つ返す');
 select ok(
   (select hidden_at is not null from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  '非公開にした日時が入る'
+  '公開停止にした日時が入る'
 );
 select row_eq(
   $$select introduction, offerings, cover_photo_path from public.producer_pages
     where producer_id = '30000000-0000-0000-0000-000000000001'$$,
   row('紹介です。'::text, '野菜'::text, pg_temp.photo(1, 1)),
-  '非公開にしても、ページの中身は変えない'
+  '公開停止にしても、ページの中身は変えない'
 );
 select row_eq(
   $$select producer_id, action, reason, changed_by_admin_id, missing_fields, notification_id = (select notification_ids[1] from hide1)
     from public.producer_page_hide_records$$,
   row('30000000-0000-0000-0000-000000000001'::uuid, 'hidden'::text, repeat('あ', 500),
     '00000000-0000-0000-0000-0000000000b2'::uuid, null::text[], true),
-  '非公開にしたことを、操作した管理者、理由とともに記録する(FR-307)'
+  '公開停止にしたことを、操作した管理者、理由とともに記録する(FR-307)'
 );
 select row_eq(
   $$select kind, recipient_producer_id, id = (select notification_ids[1] from hide1), sent_at from public.sent_notifications$$,
   row('producer_page_hidden'::text, '30000000-0000-0000-0000-000000000001'::uuid, true, null::timestamptz),
-  '非公開にすると、その生産者への通知を1件記録する(FR-302)'
+  '公開停止にすると、その生産者への通知を1件記録する(FR-302)'
 );
 select ok(
   not private.producer_page_is_public('30000000-0000-0000-0000-000000000001'),
-  '非公開にしたページは、公開の条件がそろっていても、公開していない(FR-301)'
+  '公開停止にしたページは、公開の条件がそろっていても、公開していない(FR-301)'
 );
 select ok(private.producer_page_is_public('30000000-0000-0000-0000-000000000003'), 'ほかの生産者のページは、公開のままである');
 
--- すでに非公開のページ。
-select is((pg_temp.hide('o', 1, '別の理由')).status, 'already_hidden', 'すでに非公開のページは、もう一度非公開にしない');
+-- すでに公開停止のページ。
+select is((pg_temp.hide('o', 1, '別の理由')).status, 'already_hidden', 'すでに公開停止のページは、もう一度公開停止にしない');
 select is(
   (select count(*)::integer from public.producer_page_hide_records) + (select count(*)::integer from public.sent_notifications),
-  2, 'すでに非公開のときは、記録も通知も増えない'
+  2, 'すでに公開停止のときは、記録も通知も増えない'
 );
 
 -- 読める範囲(FR-301、AUTH-039)。
 set local role anon;
 select is(
   (select count(*)::integer from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  0, 'ログインしていない人は、非公開のページの情報を読めない'
+  0, 'ログインしていない人は、公開停止のページの情報を読めない'
 );
 select is(
   (select count(*)::integer from public.producer_page_articles where producer_id = '30000000-0000-0000-0000-000000000001'),
-  0, 'ログインしていない人は、非公開のページの記事を読めない'
+  0, 'ログインしていない人は、公開停止のページの記事を読めない'
 );
 select is(
   (select count(*)::integer from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000003'),
   1, 'ログインしていない人は、ほかの公開しているページを読める'
 );
-select throws_ok($$select reason from public.producer_page_hide_records$$, '42501', null, 'ログインしていない人は、非公開の記録を読めない');
+select throws_ok($$select reason from public.producer_page_hide_records$$, '42501', null, 'ログインしていない人は、公開停止の記録を読めない');
 select throws_ok(
   $$select public.producer_admin_unhide_page('10000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1',
     '30000000-0000-0000-0000-000000000001', '理由')$$,
@@ -289,9 +289,9 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", "session_id": "10000000-0000-0000-0000-0000000000d1", "role": "authenticated", "aal": "aal1"}';
 select is(
   (select count(*)::integer from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  0, '会員は、非公開のページの情報を読めない'
+  0, '会員は、公開停止のページの情報を読めない'
 );
-select is((select count(*)::integer from public.producer_page_hide_records), 0, '会員は、非公開の記録を読めない');
+select is((select count(*)::integer from public.producer_page_hide_records), 0, '会員は、公開停止の記録を読めない');
 select is(
   (select count(*)::integer from public.producer_list_page_hide_records('30000000-0000-0000-0000-000000000001')),
   0, '会員は、記録を読む関数からも読めない'
@@ -300,30 +300,30 @@ select is(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select count(*)::integer from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  0, 'ほかの生産者は、非公開のページの情報を読めない'
+  0, 'ほかの生産者は、公開停止のページの情報を読めない'
 );
-select is((select count(*)::integer from public.producer_page_hide_records), 0, 'ほかの生産者は、P1 の非公開の記録(理由)を読めない');
+select is((select count(*)::integer from public.producer_page_hide_records), 0, 'ほかの生産者は、P1 の公開停止の記録(理由)を読めない');
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select hidden_at is not null from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  true, '生産者は、自分のページが非公開であることを読める'
+  true, '生産者は、自分のページが公開停止であることを読める'
 );
 select is(
   (select count(*)::integer from public.producer_page_articles where producer_id = '30000000-0000-0000-0000-000000000001'),
-  1, '生産者は、非公開の間も、自分の記事を読める'
+  1, '生産者は、公開停止の間も、自分の記事を読める'
 );
 select results_eq(
   $$select action, reason from public.producer_page_hide_records$$,
   $$values ('hidden'::text, repeat('あ', 500))$$,
-  '生産者は、自分のページの非公開の理由を読める'
+  '生産者は、自分のページの公開停止の理由を読める'
 );
 select throws_ok(
   $$select changed_by_admin_id from public.producer_page_hide_records$$,
   '42501', null, '生産者は、操作した管理者を読めない'
 );
 select throws_ok(
-  $$update public.producer_pages set hidden_at = null$$, '42501', null, '生産者は、表を書き換えて非公開を解くことはできない(FR-304)'
+  $$update public.producer_pages set hidden_at = null$$, '42501', null, '生産者は、表を書き換えて公開停止を解くことはできない(FR-304)'
 );
 select throws_ok(
   $$select public.producer_admin_unhide_page('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011',
@@ -334,23 +334,23 @@ select is(
   (select count(*)::integer from public.producer_list_page_hide_records('30000000-0000-0000-0000-000000000001')),
   0, '生産者は、管理者向けの記録を読む関数からは読めない'
 );
--- 非公開の間も、生産者は、ページの情報を更新できる(FR-303)。
+-- 公開停止の間も、生産者は、ページの情報を更新できる(FR-303)。
 select is(
   public.producer_save_page_content('見本農園', '野菜と果物', '直した紹介です。', pg_temp.photo(1, 2), pg_temp.photo(1, 1)),
-  'saved', '非公開の間も、ページの情報を保存できる(FR-303)'
+  'saved', '公開停止の間も、ページの情報を保存できる(FR-303)'
 );
 reset role;
 select ok(
   (select hidden_at is not null from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  '生産者が保存しても、非公開のままである(FR-304)'
+  '生産者が保存しても、公開停止のままである(FR-304)'
 );
 
--- 管理者は、非公開のページと、記録を読める。
+-- 管理者は、公開停止のページと、記録を読める。
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select offerings from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  '野菜と果物', '管理者は、非公開のページの情報を読める'
+  '野菜と果物', '管理者は、公開停止のページの情報を読める'
 );
 select results_eq(
   $$select action, reason, changed_by_email from public.producer_list_page_hide_records('30000000-0000-0000-0000-000000000001')$$,
@@ -363,7 +363,7 @@ select is(
 );
 reset role;
 
--- 非公開を解く(FR-304〜FR-307)。
+-- 公開停止を解く(FR-304〜FR-307)。
 select is(
   (public.producer_admin_unhide_page('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
@@ -382,30 +382,30 @@ select is(
 select is(
   (public.producer_admin_unhide_page('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011',
     '30000000-0000-0000-0000-000000000001', '理由')).status,
-  'rejected', '2段階目を終えた生産者は、管理用の鍵で呼ばれても、自分のページの非公開を解けない(FR-304)'
+  'rejected', '2段階目を終えた生産者は、管理用の鍵で呼ばれても、自分のページの公開停止を解けない(FR-304)'
 );
 select is((pg_temp.unhide('o', 1, null)).status, 'invalid_reason', '理由がないと、解けない(FR-304)');
 select is((pg_temp.unhide('o', 1, '')).status, 'invalid_reason', '理由が空だと、解けない');
 select is((pg_temp.unhide('o', 1, repeat('あ', 501))).status, 'invalid_reason', '501文字の理由では、解けない');
 select is((pg_temp.unhide('o', 9, '理由')).status, 'not_found', '記録にない生産者のページは、解けない');
-select is((pg_temp.unhide('o', 3, '理由')).status, 'not_hidden', '非公開でないページは、解かない');
+select is((pg_temp.unhide('o', 3, '理由')).status, 'not_hidden', '公開停止でないページは、解かない');
 select is(
   (select count(*)::integer from public.producer_page_hide_records) + (select count(*)::integer from public.sent_notifications),
   2, '解けなかったときは、記録も通知も増えない'
 );
 select ok(
   (select hidden_at is not null from public.producer_pages where producer_id = '30000000-0000-0000-0000-000000000001'),
-  '解けなかったときは、非公開のままである'
+  '解けなかったときは、公開停止のままである'
 );
 
 create temp table unhide1 as select * from pg_temp.unhide('o', 1, E'直したことを確認しました。\n2行目');
-select is((select status from unhide1), 'unhidden', 'オーナーが、理由を入れて、非公開を解ける');
+select is((select status from unhide1), 'unhidden', 'オーナーが、理由を入れて、公開停止を解ける');
 select is((select cardinality(notification_ids) from unhide1), 1, '解くと、通知の id を1つ返す');
 select row_eq(
   $$select hidden_at, introduction, offerings, cover_photo_path from public.producer_pages
     where producer_id = '30000000-0000-0000-0000-000000000001'$$,
   row(null::timestamptz, '直した紹介です。'::text, '野菜と果物'::text, pg_temp.photo(1, 2)),
-  '解くと、非公開の日時が消え、非公開の間に生産者が変えた内容は、変えたあとのままである(FR-305)'
+  '解くと、公開停止の日時が消え、公開停止の間に生産者が変えた内容は、変えたあとのままである(FR-305)'
 );
 select ok(
   private.producer_page_is_public('30000000-0000-0000-0000-000000000001'),
@@ -437,9 +437,9 @@ select is(
 reset role;
 
 -- 公開の条件がそろっていないページ(P2。カバー画像、プロフィール画像、紹介文がない)。
-select is((pg_temp.hide('o', 2, '理由')).status, 'hidden', '準備中のページも、非公開にできる');
+select is((pg_temp.hide('o', 2, '理由')).status, 'hidden', '準備中のページも、公開停止にできる');
 create temp table unhide2 as select * from pg_temp.unhide('s', 2, '理由');
-select is((select status from unhide2), 'unhidden', 'スタッフが、非公開を解ける');
+select is((select status from unhide2), 'unhidden', 'スタッフが、公開停止を解ける');
 select is(
   (select missing_fields from public.producer_page_hide_records
    where producer_id = '30000000-0000-0000-0000-000000000002' and action = 'unhidden'),
@@ -453,7 +453,7 @@ select ok(
 select is((select cardinality(notification_ids) from unhide2), 1, '準備中のままでも、解いた通知は記録する(FR-306)');
 update public.producer_profiles set display_name = null where producer_id = '30000000-0000-0000-0000-000000000002';
 update public.producer_pages set offerings = null where producer_id = '30000000-0000-0000-0000-000000000002';
-select is((pg_temp.hide('o', 2, '理由')).status, 'hidden', '解いたページを、もう一度非公開にできる');
+select is((pg_temp.hide('o', 2, '理由')).status, 'hidden', '解いたページを、もう一度公開停止にできる');
 select is((pg_temp.unhide('o', 2, '理由')).status, 'unhidden', 'もう一度解ける');
 select is(
   (select missing_fields from public.producer_page_hide_records
@@ -463,11 +463,11 @@ select is(
   '5つとも足りないときは、5つを記録する'
 );
 
--- 非公開にしたあとで、役割が外れた生産者(P3)。
-select is((pg_temp.hide('o', 3, '理由')).status, 'hidden', 'P3 のページを非公開にできる');
+-- 公開停止にしたあとで、役割が外れた生産者(P3)。
+select is((pg_temp.hide('o', 3, '理由')).status, 'hidden', 'P3 のページを公開停止にできる');
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000003';
 create temp table unhide3 as select * from pg_temp.unhide('o', 3, '退会のため');
-select is((select status from unhide3), 'unhidden', '役割が外れた生産者のページの非公開も、解ける');
+select is((select status from unhide3), 'unhidden', '役割が外れた生産者のページの公開停止も、解ける');
 select is((select notification_ids from unhide3), '{}'::uuid[], '役割が外れた生産者には、通知しない(FR-306)');
 select row_eq(
   $$select reason, notification_id, missing_fields from public.producer_page_hide_records
@@ -477,7 +477,7 @@ select row_eq(
 );
 select is(
   (select count(*)::integer from public.sent_notifications where recipient_producer_id = '30000000-0000-0000-0000-000000000003'),
-  1, '役割が外れた生産者への通知は、非公開にしたときの1件だけである'
+  1, '役割が外れた生産者への通知は、公開停止にしたときの1件だけである'
 );
 select ok(
   not private.producer_page_is_public('30000000-0000-0000-0000-000000000003'),
@@ -488,7 +488,7 @@ select ok(
 select throws_ok(
   $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id)
     values ('30000000-0000-0000-0000-000000000001', 'hidden', '理由', '00000000-0000-0000-0000-0000000000a2')$$,
-  '23514', null, '非公開にした記録は、通知がないと作れない'
+  '23514', null, '公開停止にした記録は、通知がないと作れない'
 );
 select throws_ok(
   $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id)
@@ -519,7 +519,7 @@ select throws_ok(
 select throws_ok(
   $$insert into public.sent_notifications (id, kind, recipient_member_id)
     values (gen_random_uuid(), 'producer_page_hidden', '00000000-0000-0000-0000-000000000012')$$,
-  '23514', null, '非公開の通知の宛先は、生産者だけである'
+  '23514', null, '公開停止の通知の宛先は、生産者だけである'
 );
 select throws_ok(
   $$insert into public.sent_notifications (id, kind, recipient_member_id)
@@ -527,7 +527,7 @@ select throws_ok(
   '23514', null, '解いた通知の宛先は、生産者だけである'
 );
 
--- 非公開にしたページの画像の置き換え(FR-301、TRN-065)。
+-- 公開停止にしたページの画像の置き換え(FR-301、TRN-065)。
 select ok(
   bool_and(
     has_function_privilege('service_role', f, 'execute')
@@ -541,9 +541,9 @@ from unnest(array[
   'public.producer_replace_hidden_page_photo(uuid, text, text)'
 ]::regprocedure[]) f;
 
--- 用意: P1 のページを、カバー画像 1、プロフィール画像 2、記事の画像 1(カバー画像と同じファイル)と 3 にし、非公開にする。
--- 画像 1〜3 は、非公開にする前に置いたもの。画像 4 は、非公開にしたあとに置いたもの(生産者が非公開の間に送った画像)。
--- 画像 5 は、ファイルがない場所。P2 は、非公開でないページ(カバー画像 1)。
+-- 用意: P1 のページを、カバー画像 1、プロフィール画像 2、記事の画像 1(カバー画像と同じファイル)と 3 にし、公開停止にする。
+-- 画像 1〜3 は、公開停止にする前に置いたもの。画像 4 は、公開停止にしたあとに置いたもの(生産者が公開停止の間に送った画像)。
+-- 画像 5 は、ファイルがない場所。P2 は、公開停止でないページ(カバー画像 1)。
 delete from public.producer_page_hide_records;
 delete from public.sent_notifications;
 update public.producer_pages set hidden_at = null where true;
@@ -573,11 +573,11 @@ insert into public.producer_page_articles (producer_id, sort_order, photo_path, 
 
 select is(
   (select count(*)::integer from public.producer_list_hidden_page_photos(100)),
-  0, '非公開のページがないときは、置き換える画像はない'
+  0, '公開停止のページがないときは、置き換える画像はない'
 );
-select is((pg_temp.hide('o', 1, '理由')).status, 'hidden', 'P1 のページを非公開にする');
-select is((pg_temp.hide('o', 3, '理由')).status, 'hidden', 'P3 のページを非公開にする');
--- 同じ書き込みの中では now() が進まないため、非公開にした日時を、少しあとの決まった時刻にする。
+select is((pg_temp.hide('o', 1, '理由')).status, 'hidden', 'P1 のページを公開停止にする');
+select is((pg_temp.hide('o', 3, '理由')).status, 'hidden', 'P3 のページを公開停止にする');
+-- 同じ書き込みの中では now() が進まないため、公開停止にした日時を、少しあとの決まった時刻にする。
 update public.producer_pages set hidden_at = now() + interval '1 second' where hidden_at is not null;
 insert into storage.objects (bucket_id, name, created_at) values
   ('producer-photos', pg_temp.photo(1, 4), now() + interval '2 seconds'),
@@ -593,7 +593,7 @@ select results_eq(
            ('30000000-0000-0000-0000-000000000001'::uuid, pg_temp.photo(1, 2)),
            ('30000000-0000-0000-0000-000000000001'::uuid, pg_temp.photo(1, 3)),
            ('30000000-0000-0000-0000-000000000003'::uuid, pg_temp.photo(3, 1))$$,
-  '非公開のページの、カバー画像、プロフィール画像、記事の画像を、同じファイルは1回だけ返す。非公開でないページの画像は返さない'
+  '公開停止のページの、カバー画像、プロフィール画像、記事の画像を、同じファイルは1回だけ返す。公開停止でないページの画像は返さない'
 );
 select results_eq(
   $$select path from public.producer_list_hidden_page_photos(100, '30000000-0000-0000-0000-000000000003')$$,
@@ -614,7 +614,7 @@ select is(
 );
 select is(
   public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000002', pg_temp.photo(2, 1), pg_temp.photo(2, 4)),
-  'not_hidden', '非公開でないページの画像は、書き換えない'
+  'not_hidden', '公開停止でないページの画像は、書き換えない'
 );
 select is(
   public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 1), pg_temp.photo(1, 5)),
@@ -663,7 +663,7 @@ select row_eq(
   row(pg_temp.photo(1, 4), pg_temp.photo(1, 2), true, '2026-01-01T00:00:00Z'::timestamptz,
     array[pg_temp.photo(1, 4), pg_temp.photo(1, 3)],
     array['2026-01-01T00:00:00Z'::timestamptz, '2026-01-01T00:00:00Z'::timestamptz]),
-  '前の場所を指す画像だけを書き換え、ほかの画像、非公開の状態、更新した日時は変えない(FR-305)'
+  '前の場所を指す画像だけを書き換え、ほかの画像、公開停止の状態、更新した日時は変えない(FR-305)'
 );
 select is(
   public.producer_replace_hidden_page_photo('30000000-0000-0000-0000-000000000001', pg_temp.photo(1, 2), pg_temp.photo(1, 6)),
@@ -682,7 +682,7 @@ select is(
 select results_eq(
   $$select path from public.producer_list_hidden_page_photos(100, '30000000-0000-0000-0000-000000000001')$$,
   $$values (pg_temp.photo(1, 3))$$,
-  '書き換えたあとの画像(非公開にしたあとに置いたファイル)は、置き換える画像に入らない'
+  '書き換えたあとの画像(公開停止にしたあとに置いたファイル)は、置き換える画像に入らない'
 );
 select is(
   (select count(*)::integer from public.producer_list_unused_photos(100) where producer_list_unused_photos = pg_temp.photo(1, 1)),

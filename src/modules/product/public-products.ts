@@ -264,7 +264,7 @@ export async function getPublicProduct(
     .select(PUBLIC_PRODUCT_COLUMNS)
     .eq("id", productId)
     .eq("status", "published")
-    // 管理者が非公開にした商品は、行ごとの決まりでも返らない(FR-178)。ここでも外す。
+    // 管理者が公開停止にした商品は、行ごとの決まりでも返らない(FR-178)。ここでも外す。
     .is("hidden_at", null)
     .maybeSingle();
   if (error) {
@@ -362,14 +362,14 @@ async function toPublicProduct(
   };
 }
 
-// 管理者が、商品を1つ読む(SCR-049)。管理者が非公開にした商品と、保管中の商品も読める(苦情のあった内容と、森びとが修正した内容を、
+// 管理者が、商品を1つ読む(SCR-049)。管理者が公開停止にした商品と、保管中の商品も読める(苦情のあった内容と、森びとが修正した内容を、
 // お客さんと同じ表示で確かめるため)。下書きは読めない。その人のログインの状態で読む(AUTH-040)。行ごとの決まり
 // (products_select_admin)が、ログインを終えた管理者にだけ返す。読めないとき(記録にない、下書き、管理者でない、id の形でない値)は、null を返す。
 export type AdminProduct = {
   product: PublicProduct;
   // 公開(published)か、保管中(archived)か。
   status: "published" | "archived";
-  // 管理者が非公開にした日時(FR-177)。非公開にしていないときは null。
+  // 管理者が公開停止にした日時(FR-177)。公開停止にしていないときは null。
   hiddenAt: string | null;
   updatedAt: string;
 };

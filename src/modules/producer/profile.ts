@@ -100,7 +100,7 @@ export type PublicProducerSeller = {
   shippingPrefectureCode: number | null;
   yamatoCreditContract: boolean | null;
   // プロフィール画像の場所と、店の所在地(FR-290、FR-292)。ページを公開している森びとだけが持つ。
-  // 準備中のページと、管理者が非公開にしたページの中身は、行ごとの決まりで読めないため、null になる(FR-294、FR-301)。
+  // 準備中のページと、管理者が公開停止にしたページの中身は、行ごとの決まりで読めないため、null になる(FR-294、FR-301)。
   profilePhotoPath: string | null;
   shopAddress: string | null;
 };

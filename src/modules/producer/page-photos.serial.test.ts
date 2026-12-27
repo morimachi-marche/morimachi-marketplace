@@ -17,9 +17,9 @@ import {
   replaceHiddenPagePhotos,
 } from "./page-photos";
 
-// 管理者が非公開にしたページの画像の置き換え(Issue #420。FR-301、TRN-065、OPS-051)を、ローカルの Supabase のファイルの保存で確かめる。
+// 管理者が公開停止にしたページの画像の置き換え(Issue #420。FR-301、TRN-065、OPS-051)を、ローカルの Supabase のファイルの保存で確かめる。
 // 役割が外れた生産者のページの画像の削除(Issue #421。NFR-024、OPS-043)も、ここで確かめる。
-// すべての生産者の、非公開のページの画像と、使われていない画像を扱うため、ほかのテストと同時に動かさない。
+// すべての生産者の、公開停止のページの画像と、使われていない画像を扱うため、ほかのテストと同時に動かさない。
 
 const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], {
   type: "image/jpeg",
@@ -48,7 +48,7 @@ describe("ローカルの Supabase のファイルの保存", () => {
     return path;
   }
 
-  // ページの画像と、記事の画像を入れ、hiddenMinutesAgo を渡したときは、その時刻に非公開にしたことにする。
+  // ページの画像と、記事の画像を入れ、hiddenMinutesAgo を渡したときは、その時刻に公開停止にしたことにする。
   async function setPage(
     producerId: string,
     page: {
@@ -104,10 +104,10 @@ describe("ローカルの Supabase のファイルの保存", () => {
   beforeAll(resetDatabase);
   afterAll(resetDatabase);
 
-  it("非公開のページの、非公開にする前に置いた画像を、新しい名前に置き換え、ログインしていない人が前の URL で読めないようにする(FR-301)", async () => {
+  it("公開停止のページの、公開停止にする前に置いた画像を、新しい名前に置き換え、ログインしていない人が前の URL で読めないようにする(FR-301)", async () => {
     const hidden = await createProducer(db);
     const shown = await createProducer(db);
-    // 非公開にしたのは30分前。カバー画像と記事の画像は、その前に置いたもの。プロフィール画像は、非公開の間に生産者が送ったもの。
+    // 公開停止にしたのは30分前。カバー画像と記事の画像は、その前に置いたもの。プロフィール画像は、公開停止の間に生産者が送ったもの。
     const oldCover = await put(hidden.producerId, 120);
     const oldArticle = await put(hidden.producerId, 60);
     const newProfile = await put(hidden.producerId, 10);
@@ -142,7 +142,7 @@ describe("ローカルの Supabase のファイルの保存", () => {
     expect(await publicStatus(oldArticle)).toBeGreaterThanOrEqual(400);
     expect(await publicStatus(after.cover)).toBe(200);
     expect(await publicStatus(after.article)).toBe(200);
-    // 非公開の間に送った画像と、非公開でないページの画像は、そのままである。
+    // 公開停止の間に送った画像と、公開停止でないページの画像は、そのままである。
     expect(after.profile).toBe(newProfile);
     expect(await publicStatus(newProfile)).toBe(200);
     expect(await readPaths(shown.producerId)).toEqual({
@@ -168,7 +168,7 @@ describe("ローカルの Supabase のファイルの保存", () => {
     ]);
   });
 
-  it("生産者を渡したときは、その生産者の画像だけを置き換える(非公開にした直後の処理)", async () => {
+  it("生産者を渡したときは、その生産者の画像だけを置き換える(公開停止にした直後の処理)", async () => {
     const first = await createProducer(db);
     const second = await createProducer(db);
     const paths: string[] = [];

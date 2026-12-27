@@ -388,7 +388,7 @@ describe("getPublicProduct", () => {
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
     expect(fake.query.eq).toHaveBeenCalledWith("status", "published");
-    // 管理者が非公開にした商品は、読まない(FR-178)。
+    // 管理者が公開停止にした商品は、読まない(FR-178)。
     expect(fake.query.is).toHaveBeenCalledWith("hidden_at", null);
     expect(fake.rpc).toHaveBeenCalledWith("producer_accepts_orders", {
       p_producer_id: PRODUCER_ID,
@@ -574,7 +574,7 @@ describe("getAdminProduct(SCR-049)", () => {
     return { deps, createUserClient, from, query, rpc };
   }
 
-  it("その人のログインの状態で、公開した商品と保管中の商品を読み、非公開の商品も、お客さんと同じ項目で返す", async () => {
+  it("その人のログインの状態で、公開した商品と保管中の商品を読み、公開停止の商品も、お客さんと同じ項目で返す", async () => {
     const fake = fakeAdminClient(
       { data: adminRow, error: null },
       { data: true, error: null },
@@ -583,7 +583,7 @@ describe("getAdminProduct(SCR-049)", () => {
     expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
-    // 下書きは読まない。非公開にした日時では、絞らない。
+    // 下書きは読まない。公開停止にした日時では、絞らない。
     expect(fake.query.in).toHaveBeenCalledWith("status", [
       "published",
       "archived",
@@ -606,7 +606,7 @@ describe("getAdminProduct(SCR-049)", () => {
     });
   });
 
-  it("保管中の商品と、非公開でない商品も返す", async () => {
+  it("保管中の商品と、公開停止でない商品も返す", async () => {
     const fake = fakeAdminClient(
       {
         data: {
@@ -777,9 +777,9 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
     }
   });
 
-  it("ログインしていない人は、管理者が非公開にした商品を、一覧でも、検索でも、商品ページでも読めない(FR-178)", async () => {
+  it("ログインしていない人は、管理者が公開停止にした商品を、一覧でも、検索でも、商品ページでも読めない(FR-178)", async () => {
     // ほかのテストの商品と重ならない言葉にする。
-    const word = `非公開${Date.now().toString(36)}`;
+    const word = `公開停止${Date.now().toString(36)}`;
     const producer = await createProducer(db);
     await setStripeAccountState(producer.producerId, {
       requirementsDue: false,
@@ -791,7 +791,7 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
       status: "published",
     });
     const hiddenByAdmin = await createProduct(producer.producerId, {
-      name: `${word} 非公開にした商品`,
+      name: `${word} 公開停止にした商品`,
       status: "published",
       hiddenAt: new Date(),
     });
@@ -812,7 +812,7 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
     ]);
     expect(await getPublicProduct(deps, shown)).not.toBeNull();
     expect(await getPublicProduct(deps, hiddenByAdmin)).toBeNull();
-    // 行ごとの決まりも、非公開の商品の行を返さない(アプリの絞り込みに頼らない)。
+    // 行ごとの決まりも、公開停止の商品の行を返さない(アプリの絞り込みに頼らない)。
     const direct = await createTestAnonClient()
       .from("products")
       .select("id")

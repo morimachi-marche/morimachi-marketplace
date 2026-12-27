@@ -41,7 +41,7 @@ export type ProducerPage = {
   closedDays: string | null;
   // どれも https:// で始まる URL。
   links: Record<PageLinkField, string | null>;
-  // 管理者が非公開にした日時(FR-300)。非公開にしていないときは null。だれでも読める行(公開しているページ)では、いつも null である。
+  // 管理者が公開停止にした日時(FR-300)。公開停止にしていないときは null。だれでも読める行(公開しているページ)では、いつも null である。
   hiddenAt: string | null;
   // 生産者がページを公開した日時(FR-334)。公開していないとき(準備中)は null。
   publishedAt: string | null;
@@ -56,7 +56,7 @@ export async function getProducerPage(
   return readProducerPage(deps.createUserClient(accessToken), producerId);
 }
 
-// 生産者のページの情報を、ログインしていない人の立場で読む(SCR-010)。公開していないページ(準備中、管理者が非公開にした、
+// 生産者のページの情報を、ログインしていない人の立場で読む(SCR-010)。公開していないページ(準備中、管理者が公開停止にした、
 // 役割が外れた生産者、記録にない生産者)は、行ごとの決まりで読めないため、null を返す(FR-294、FR-301、FR-163)。
 export async function getPublicProducerPage(
   deps: PublicProducerProfileDeps,
@@ -114,8 +114,8 @@ export const PAGE_PUBLISH_FIELDS = [
 ] as const;
 export type PagePublishField = (typeof PAGE_PUBLISH_FIELDS)[number];
 
-// 生産者のページの状態。hidden: 管理者が非公開にしている(FR-301)。public: 生産者が公開している(FR-334)。
-// preparing: 生産者が公開していない(準備中)。非公開のページは、生産者が公開していても、していなくても、hidden である。
+// 生産者のページの状態。hidden: 管理者が公開停止にしている(FR-301)。public: 生産者が公開している(FR-334)。
+// preparing: 生産者が公開していない(準備中)。公開停止のページは、生産者が公開していても、していなくても、hidden である。
 export type ProducerPageState = "public" | "preparing" | "hidden";
 
 export function producerPageState(
@@ -321,7 +321,7 @@ export async function saveShop(
   return toSaveResult(data);
 }
 
-// 公開する関数と、非公開の記録の「足りない項目」の値と、公開の項目(PagePublishField)の対応。
+// 公開する関数と、公開停止の記録の「足りない項目」の値と、公開の項目(PagePublishField)の対応。
 const MISSING_FIELDS: Record<string, PagePublishField> = {
   display_name: "displayName",
   offerings: "offerings",
@@ -345,7 +345,7 @@ export function toMissingPublishFields(
 // 生産者が、自分のページを公開する(SCR-039。FR-334)。だれのページかは、データベースが、ログインの状態から決める。
 //   published: 公開した。
 //   already_public: すでに公開している。
-//   hidden: 管理者が非公開にしている(非公開を解けるのは、管理者だけである。FR-304)。
+//   hidden: 管理者が公開停止にしている(公開停止を解けるのは、管理者だけである。FR-304)。
 //   missing: 公開の項目が足りない。missing に、足りない項目が、画面の欄の順に入る。
 //   not_producer: ログインを終えた、役割が外れていない生産者でない。
 export type PublishPageResult =
@@ -381,7 +381,7 @@ export async function publishPage(
 // 生産者が、公開中の自分のページを、準備中に戻す(SCR-039。FR-335)。内容は消えず、もう一度公開できる。
 //   unpublished: 準備中に戻した。
 //   not_public: 公開していない。
-//   hidden: 管理者が非公開にしている。
+//   hidden: 管理者が公開停止にしている。
 //   not_producer: ログインを終えた、役割が外れていない生産者でない。
 const UNPUBLISH_PAGE_RESULTS = [
   "unpublished",

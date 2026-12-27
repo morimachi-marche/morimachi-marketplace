@@ -249,7 +249,7 @@ export function getProducerStripeNoticeRecipient(notificationId: string) {
   );
 }
 
-// 生産者のページの非公開と、解いた通知(IF-111)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+// 生産者のページの公開停止と、解いた通知(IF-111)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProducerPageHideNoticeRecipient(notificationId: string) {
   return recipients.getProducerPageHideNoticeRecipient(
     createReadDeps(),
@@ -257,7 +257,7 @@ export function getProducerPageHideNoticeRecipient(notificationId: string) {
   );
 }
 
-// 生産者に送る通知の宛先(IF-057)。ほかのモジュールが持つ通知(商品の非公開と、解いた通知。IF-082)が、宛先を読むのに使う。
+// 生産者に送る通知の宛先(IF-057)。ほかのモジュールが持つ通知(商品の公開停止と、解いた通知。IF-082)が、宛先を読むのに使う。
 export function getProducerRecipient(producerId: string) {
   return recipients.getProducerRecipient(createReadDeps(), producerId);
 }
@@ -275,7 +275,7 @@ function createPageHideDeps(): pageHide.PageHideDeps {
   };
 }
 
-// 管理者が非公開にしたページの画像のうち、置き換えが終わっていないものを置き換える(OPS-051)。5分ごとの処理が呼ぶ。
+// 管理者が公開停止にしたページの画像のうち、置き換えが終わっていないものを置き換える(OPS-051)。5分ごとの処理が呼ぶ。
 export function replaceHiddenProducerPagePhotos() {
   return pagePhotos.replaceHiddenPagePhotos({
     db: createAdminClient(),
@@ -283,7 +283,7 @@ export function replaceHiddenProducerPagePhotos() {
   });
 }
 
-// 管理者が、理由を入れて、生産者のページを非公開にする(SCR-048。FR-300〜FR-302、FR-307)。理由は、画面に入れられた文字のまま渡す。
+// 管理者が、理由を入れて、生産者のページを公開停止にする(SCR-048。FR-300〜FR-302、FR-307)。理由は、画面に入れられた文字のまま渡す。
 export function hideProducerPage(
   accessToken: string,
   producerId: string,
@@ -297,7 +297,7 @@ export function hideProducerPage(
   );
 }
 
-// 管理者が、理由を入れて、生産者のページの非公開を解く(SCR-048。FR-304〜FR-307)。
+// 管理者が、理由を入れて、生産者のページの公開停止を解く(SCR-048。FR-304〜FR-307)。
 export function unhideProducerPage(
   accessToken: string,
   producerId: string,
@@ -311,7 +311,7 @@ export function unhideProducerPage(
   );
 }
 
-// 生産者のページの非公開の記録(SCR-048、SCR-007。FR-307)。管理者だけが読める。
+// 生産者のページの公開停止の記録(SCR-048、SCR-007。FR-307)。管理者だけが読める。
 export function listProducerPageHideRecords(
   accessToken: string,
   producerId: string,
@@ -323,7 +323,7 @@ export function listProducerPageHideRecords(
   );
 }
 
-// 生産者が、自分のページの非公開の理由を読む(SCR-039)。記録がないときは null を返す。
+// 生産者が、自分のページの公開停止の理由を読む(SCR-039)。記録がないときは null を返す。
 export function getOwnProducerPageHideReason(owner: {
   accessToken: string;
   producerId: string;

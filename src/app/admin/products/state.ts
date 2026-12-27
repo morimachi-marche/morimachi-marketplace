@@ -20,7 +20,7 @@ export function adminProductsPath(
   return search ? `${ADMIN_PRODUCTS_PATH}?${search}` : ADMIN_PRODUCTS_PATH;
 }
 
-// 商品の詳細(非公開にする、解く操作の入口と、記録)。
+// 商品の詳細(公開停止にする、解く操作の入口と、記録)。
 export function adminProductPath(productId: string): string {
   return `${ADMIN_PRODUCTS_PATH}/${productId}`;
 }
@@ -30,7 +30,7 @@ export function adminProductPreviewPath(productId: string): string {
   return `${adminProductPath(productId)}/preview`;
 }
 
-// 商品を非公開にする前と、非公開を解く前の、理由を入れるページ(FR-177、FR-221)。
+// 商品を公開停止にする前と、公開停止を解く前の、理由を入れるページ(FR-177、FR-221)。
 export function adminProductHidePath(productId: string): string {
   return `${adminProductPath(productId)}/visibility/hide`;
 }
@@ -68,20 +68,21 @@ export const PRODUCT_HIDE_MESSAGES = {
   reason_too_long: "長すぎます。短くしてください。",
   not_found: "この商品は見つかりません。",
   archived:
-    "保管中の商品は、お客さんに表示されていないため、非公開にできません。",
+    "保管中の商品は、お客さんに表示されていないため、公開停止にできません。",
   removed:
-    "役割が外れた森びとの商品は、お客さんが開けないため、非公開にできません。",
+    "役割が外れた森びとの商品は、お客さんが開けないため、公開停止にできません。",
 } as const;
 
 // 詳細のページに戻ったときに示す結果(?result=)。
-//   hidden: 商品を非公開にした(FR-177)。already_hidden: すでに非公開だったため、何も変えなかった。
-//   unhidden: 非公開を解いた(FR-183)。not_hidden: 非公開でなかったため、何も変えなかった。
-//   not_published、removed: 非公開にできない商品のため、何も変えなかった。
+//   hidden: 商品を公開停止にした(FR-177)。already_hidden: すでに公開停止だったため、何も変えなかった。
+//   unhidden: 公開停止を解いた(FR-183)。not_hidden: 公開停止でなかったため、何も変えなかった。
+//   not_published、removed: 公開停止にできない商品のため、何も変えなかった。
 export const ADMIN_PRODUCT_RESULTS = {
-  hidden: "商品を非公開にしました。森びとには、理由をメールで知らせます。",
-  already_hidden: "この商品は、すでに非公開のため、何も変えていません。",
-  unhidden: "商品の非公開を解きました。森びとには、理由をメールで知らせます。",
-  not_hidden: "この商品は、非公開ではないため、何も変えていません。",
+  hidden: "商品を公開停止にしました。森びとには、理由をメールで知らせます。",
+  already_hidden: "この商品は、すでに公開停止のため、何も変えていません。",
+  unhidden:
+    "商品の公開停止を解きました。森びとには、理由をメールで知らせます。",
+  not_hidden: "この商品は、公開停止ではないため、何も変えていません。",
   not_published: PRODUCT_HIDE_MESSAGES.archived,
   removed: PRODUCT_HIDE_MESSAGES.removed,
 } as const;

@@ -13,7 +13,7 @@ import { producerListPath } from "./paths";
 import { ProducerListView } from "./producer-list-view";
 
 // 森びとの一覧(SCR-063)。だれでも開ける(FR-296)。ページを公開している森びとを、日替わりの順に並べる。
-// 準備中のページ、管理者が非公開にしたページ、役割が外れた森びとは、出ない(FR-163、FR-294、FR-301)。
+// 準備中のページ、管理者が公開停止にしたページ、役割が外れた森びとは、出ない(FR-163、FR-294、FR-301)。
 // ページは、求めのたびにサーバーで作る(OPS-001)。
 export const metadata: Metadata = { title: "すべての森びと" };
 
