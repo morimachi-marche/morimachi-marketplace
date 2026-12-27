@@ -197,8 +197,8 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   expect(hiddenNotifications.data).toHaveLength(1);
 
   // お客さんは、商品ページを開けず、検索にも出ない。同じ森びとのほかの商品は、変わらない(FR-178)。
-  const hiddenResponse = await visitor.goto(publicPath);
-  expect(hiddenResponse?.status()).toBe(404);
+  // 商品ページは、途中まで送ってから「見つかりません」を示すため、応答の状態では確かめず、画面で確かめる。
+  await visitor.goto(publicPath);
   await expect(
     visitor.getByRole("heading", { name: "ページが見つかりません" }),
   ).toBeVisible();
@@ -290,8 +290,10 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
       return saved.data?.hidden_at ? saved.data.name : null;
     })
     .toBe(editedName);
-  const stillHidden = await visitor.goto(publicPath);
-  expect(stillHidden?.status()).toBe(404);
+  await visitor.goto(publicPath);
+  await expect(
+    visitor.getByRole("heading", { name: "ページが見つかりません" }),
+  ).toBeVisible();
 
   // 管理者の画面に、森びとが編集したことが出る。
   await page.goto(detailPath);
