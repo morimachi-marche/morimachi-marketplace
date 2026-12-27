@@ -258,7 +258,10 @@ describe("sendNotification", () => {
       "【森町マルシェ】商品「りんご」の非公開を解きました",
     );
     expect(delivered[0].mail.text).toContain("理由:\n修正を確認しました。");
-    expect(delivered[0].mail.text).toContain("注文を受け付けています");
+    expect(delivered[0].mail.text).toContain(
+      "商品は、お客さんに表示されています。",
+    );
+    expect(delivered[0].mail.text).not.toContain("注文を受け付けています");
     expect(delivered[0].mail.text).toContain(
       `${testSiteUrl}/producer/products/${productId}`,
     );

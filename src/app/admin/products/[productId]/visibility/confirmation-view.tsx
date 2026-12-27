@@ -39,7 +39,7 @@ export function HideConfirmation({
     <>
       <TargetSummary detail={detail} />
       <p className="mt-6">
-        非公開にするのは、放置できない問題があるときだけです。テキストの誤りや説明の不足は、非公開の理由になりません。
+        非公開にするのは、この商品を表示し続けると、お客さんに害が及ぶなど、放置できない問題があるときだけです。テキストの誤りや説明の不足は、非公開の理由になりません。
       </p>
       <p className="mt-4">非公開にすると、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
