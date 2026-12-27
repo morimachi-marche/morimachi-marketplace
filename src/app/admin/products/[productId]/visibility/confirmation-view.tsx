@@ -1,0 +1,129 @@
+import Link from "next/link";
+
+import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
+
+import type { AdminProductDetail } from "../../admin-product-detail-view";
+import { adminProductPath, adminProductPreviewPath } from "../../state";
+import { ReasonForm } from "./reason-form";
+
+// 理由を入れるページ(非公開にする、解く)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
+// (作業環境で、ログインなしに画面を確かめるため)。
+
+// 相手の商品と、その森びと。
+export function TargetSummary({ detail }: { detail: AdminProductDetail }) {
+  return (
+    <dl className="mt-6 space-y-3">
+      <div>
+        <dt className="text-note text-text-muted">商品</dt>
+        <dd className="break-words">{detail.name}</dd>
+      </div>
+      <div>
+        <dt className="text-note text-text-muted">森びと</dt>
+        <dd className="break-words">
+          {detail.producerName ?? "(表示名は、まだありません)"}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+// 商品を非公開にする前に示す、起きることと、理由のフォーム(FR-177)。
+export function HideConfirmation({
+  detail,
+  maxLength,
+}: {
+  detail: AdminProductDetail;
+  maxLength: number;
+}) {
+  return (
+    <>
+      <TargetSummary detail={detail} />
+      <p className="mt-6">
+        非公開にするのは、放置できない問題があるときだけです。テキストの誤りや説明の不足は、非公開の理由になりません。
+      </p>
+      <p className="mt-4">非公開にすると、次のことが起きます。</p>
+      <ul className="mt-2 list-disc space-y-1 pl-6">
+        <li>
+          お客さんには、この商品が表示されなくなり、新しい注文は受け付けません。
+        </li>
+        <li>すでにある注文と、この森びとのほかの商品は、変わりません。</li>
+        <li>この森びとに、下に入れた理由が、メールで届きます。</li>
+        <li>
+          この森びとは、非公開の間も商品を編集できますが、自分では非公開を解けません。
+        </li>
+        <li>非公開にした日時、操作した管理者、理由が記録されます。</li>
+      </ul>
+      <ReasonForm
+        mode="hide"
+        productId={detail.productId}
+        maxLength={maxLength}
+      />
+      <p className="mt-6">
+        <BackLink href={adminProductPath(detail.productId)}>
+          非公開にせずに、商品の詳細に戻る
+        </BackLink>
+      </p>
+    </>
+  );
+}
+
+// 商品の非公開を解く前に示す、起きることと、理由のフォーム(FR-183、FR-221)。
+export function UnhideConfirmation({
+  detail,
+  maxLength,
+}: {
+  detail: AdminProductDetail;
+  maxLength: number;
+}) {
+  const removed = detail.producerRemoved;
+  const archived = detail.status === "archived";
+
+  return (
+    <>
+      <TargetSummary detail={detail} />
+      <p className="mt-6">解くと、次のことが起きます。</p>
+      <ul className="mt-2 list-disc space-y-1 pl-6">
+        {removed ? (
+          <>
+            <li>
+              この森びとは、役割が外れているため、解いても、商品は表示されないままです。
+            </li>
+            <li>この森びとには、メールは届きません。</li>
+          </>
+        ) : (
+          <>
+            <li>
+              {archived
+                ? "この商品は、森びとが保管中に移しているため、解いても、お客さんには表示されないままです。"
+                : "この商品が、お客さんに表示されるようになります。非公開の間に森びとが変えた内容が、そのまま出ます。"}
+            </li>
+            <li>この森びとに、下に入れた理由が、メールで届きます。</li>
+          </>
+        )}
+        <li>解いた日時、操作した管理者、理由が記録されます。</li>
+      </ul>
+      {!removed && !archived ? (
+        <p className="mt-4">
+          解く前に、
+          <Link
+            href={adminProductPreviewPath(detail.productId)}
+            className={TEXT_LINK_CLASS}
+          >
+            商品の内容
+          </Link>
+          が修正されていることを確かめてください。
+        </p>
+      ) : null}
+      <ReasonForm
+        mode="unhide"
+        productId={detail.productId}
+        maxLength={maxLength}
+      />
+      <p className="mt-6">
+        <BackLink href={adminProductPath(detail.productId)}>
+          解かずに、商品の詳細に戻る
+        </BackLink>
+      </p>
+    </>
+  );
+}

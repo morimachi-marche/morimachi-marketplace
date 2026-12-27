@@ -152,3 +152,23 @@ export async function getProducerPageHideNoticeRecipient(
     missingFields: toMissingPublishFields(record.missing_fields),
   };
 }
+
+// 生産者に送る通知の宛先。ほかのモジュールが持つ通知(商品の非公開と、解いた通知。IF-082)が、宛先を読むのに使う(SYS-043)。
+// 宛先は、生産者の会員のメールアドレスである。記録にない生産者と、会員を読めないとき(退会した会員)は null を返す。
+export async function getProducerRecipient(
+  deps: Pick<ProducerReadDeps, "db" | "getMemberRecipient">,
+  producerId: string,
+): Promise<{ to: string } | null> {
+  const { data: producer, error } = await deps.db
+    .from("producers")
+    .select("member_id")
+    .eq("id", producerId)
+    .maybeSingle();
+  if (error) {
+    throw error;
+  }
+  if (!producer) {
+    return null;
+  }
+  return deps.getMemberRecipient(producer.member_id);
+}

@@ -9,6 +9,7 @@ import { HOME_CAROUSEL_PATH } from "./home-carousel/state";
 import { HOME_SECTIONS_PATH } from "./home-sections/state";
 import { AdminLogoutButton } from "./logout-button";
 import { PRODUCERS_PATH } from "./producers/state";
+import { ADMIN_PRODUCTS_PATH } from "./products/state";
 import { SHIPPING_RATES_ADMIN_PATH } from "./shipping-rates/state";
 
 export const metadata: Metadata = {
@@ -38,6 +39,10 @@ async function AdminHome() {
       {/* 生産者の一覧(SCR-047)へ移る(基本設計書の画面遷移の図) */}
       <Link href={PRODUCERS_PATH} className="mt-6 block underline">
         森びとの一覧
+      </Link>
+      {/* 商品(管理者)(SCR-049)へ移る。商品をさがし、非公開にし、非公開を解く */}
+      <Link href={ADMIN_PRODUCTS_PATH} className="mt-6 block underline">
+        商品
       </Link>
       {/* トップページのカルーセル(Issue #448)へ移る */}
       <Link href={HOME_CAROUSEL_PATH} className="mt-6 block underline">

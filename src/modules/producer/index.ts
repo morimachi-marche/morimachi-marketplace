@@ -257,6 +257,11 @@ export function getProducerPageHideNoticeRecipient(notificationId: string) {
   );
 }
 
+// 生産者に送る通知の宛先(IF-057)。ほかのモジュールが持つ通知(商品の非公開と、解いた通知。IF-082)が、宛先を読むのに使う。
+export function getProducerRecipient(producerId: string) {
+  return recipients.getProducerRecipient(createReadDeps(), producerId);
+}
+
 function createPageHideDeps(): pageHide.PageHideDeps {
   return {
     db: createAdminClient(),

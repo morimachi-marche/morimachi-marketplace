@@ -116,6 +116,8 @@ export type Product = ProductValue & {
   licenseConfirmedAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  // 管理者が非公開にした日時(FR-177)。非公開にしていないときは null。非公開の間は、お客さんに見えず、注文できない。
+  hiddenAt: string | null;
   // 版の番号。直すときに保存の関数へ渡し、画面を開いたあとに変わっていないかを確かめる(楽観的ロック)。
   version: number;
 };
@@ -644,7 +646,7 @@ export function readSalesStopNote(raw: string): SalesStopNoteReading {
 }
 
 const PRODUCT_COLUMNS =
-  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, return_fee, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, version";
+  "id, status, name, description, price, stock, labeling, unit_label, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, accepts_delivery_date, preparation_days, same_day_order_deadline, pickup_place, cancellation_fee_percent, accepts_buyer_returns, return_fee, order_question, order_answer_required, photo_paths, sales_stopped, sales_stop_note, license_confirmed_at, published_at, updated_at, hidden_at, version";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -681,6 +683,7 @@ type ProductRow = Pick<
   | "license_confirmed_at"
   | "published_at"
   | "updated_at"
+  | "hidden_at"
   | "version"
 >;
 
@@ -780,6 +783,7 @@ export type ProductSummary = Pick<
   | "salesStopped"
   | "salesStopNote"
   | "updatedAt"
+  | "hiddenAt"
 > & {
   // 1枚目の写真の場所。写真のない下書きでは null。
   photoPath: string | null;
@@ -795,7 +799,7 @@ export type OwnProductsPage = {
 };
 
 const PRODUCT_SUMMARY_COLUMNS =
-  "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at, photo_paths";
+  "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at, hidden_at, photo_paths";
 
 // 商品を読む森びと。その人のログインの状態(accessToken)で読み、その森びとの商品(producerId)に絞る。
 // 行ごとの決まりも自分の商品だけを通すが、購入者に見せる読み取りの決まり(公開した商品はだれでも読める)を足すと、
@@ -876,6 +880,7 @@ export async function listOwnProducts(
       salesStopped: row.sales_stopped,
       salesStopNote: row.sales_stop_note,
       updatedAt: row.updated_at,
+      hiddenAt: row.hidden_at,
       photoPath: row.photo_paths[0] ?? null,
     })),
     counts: {
@@ -907,17 +912,24 @@ function requireCount(count: number | null): number {
 // Stripe の支払いの受け付けが止まっていることは、商品ごとの札ではなく、一覧の上の案内で示す。札を「販売停止中」にすると、
 // 「販売を再開する」を押しても売れるようにならず、森びとが、何が止めているのかを分からなくなるため(議事録_2026_1221)。
 // 保管中の商品は、販売も止まっているが、「販売停止中」ではなく「保管中」と示す(お客さんに見えないことが分かるようにする)。
+// 管理者が非公開にした商品(FR-177)は、「非公開」と示す。販売中や販売停止中と示すと、お客さんに見えていると受け取られるためである。
+// 保管中の商品は、非公開でも「保管中」と示す(森びとが自分で下げたことが分かるようにする。非公開であることは、札とは別に示す)。
 export type ProductListStatus =
-  "draft" | "archived" | "stopped" | "soldOut" | "selling";
+  "draft" | "archived" | "hidden" | "stopped" | "soldOut" | "selling";
 
 export function productListStatus(
-  product: Pick<ProductSummary, "status" | "salesStopped" | "stock">,
+  product: Pick<ProductSummary, "status" | "salesStopped" | "stock"> & {
+    hiddenAt?: string | null;
+  },
 ): ProductListStatus {
   if (product.status === "draft") {
     return "draft";
   }
   if (product.status === "archived") {
     return "archived";
+  }
+  if (product.hiddenAt) {
+    return "hidden";
   }
   if (product.salesStopped) {
     return "stopped";
@@ -996,6 +1008,7 @@ function toProduct(row: ProductRow): Product {
     licenseConfirmedAt: row.license_confirmed_at,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    hiddenAt: row.hidden_at,
     version: row.version,
   };
 }

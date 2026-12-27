@@ -42,8 +42,8 @@ select ok(
   '新しく公開できるかを返す関数は、どの立場も直接は呼べない(公開の関数の中だけで使う)'
 );
 select policies_are(
-  'public', 'products', array['products_select_own', 'products_select_public'],
-  '商品の表の行ごとの決まりは、森びとが自分の商品を読むものと、公開した商品をだれでも読むものだけである'
+  'public', 'products', array['products_select_admin', 'products_select_own', 'products_select_public'],
+  '商品の表の行ごとの決まりは、森びとが自分の商品を読むもの、公開した商品をだれでも読むもの、管理者が公開したことのある商品を読むものだけである'
 );
 
 -- 用意: 会員 M(d1。生産者でない)、森びと P1(11。2段階目を終えた 11、ログインの途中 12)、森びと P2(21)、

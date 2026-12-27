@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { PRODUCT_HIDE_REASON_MAX_LENGTH } from "@/modules/product";
+
+import { ADMIN_PRODUCT_RESULTS } from "../../../state";
+import {
+  readAdminProductTarget,
+  TargetNotFound,
+  TargetUnavailable,
+} from "../../target";
+import { UnhideConfirmation } from "../confirmation-view";
+
+export const metadata: Metadata = {
+  title: "商品の非公開を解く",
+  robots: { index: false, follow: false },
+};
+
+// 商品の非公開を解く前の、理由を入れるページ(SCR-049 の操作。FR-183、FR-221)。
+// 解くと、お客さんに商品が見えるようになるため、何が起きるかを示し、理由を入れてから解く。
+// 開いただけでは、何も変えない。解くのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
+// 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
+export default function ProductUnhidePage({
+  params,
+}: PageProps<"/admin/products/[productId]/visibility/unhide">) {
+  return (
+    <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
+      <h1 className="font-heading text-title">商品の非公開を解く</h1>
+      {/* セッションは、リクエストのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
+      <Suspense>
+        <Confirmation params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Confirmation({
+  params,
+}: Pick<PageProps<"/admin/products/[productId]/visibility/unhide">, "params">) {
+  const { productId } = await params;
+  const target = await readAdminProductTarget(productId);
+  if (!target) {
+    return <TargetNotFound />;
+  }
+  const { detail } = target;
+  if (!detail.hiddenAt) {
+    return (
+      <TargetUnavailable productId={detail.productId}>
+        {ADMIN_PRODUCT_RESULTS.not_hidden}
+      </TargetUnavailable>
+    );
+  }
+  return (
+    <UnhideConfirmation
+      detail={detail}
+      maxLength={PRODUCT_HIDE_REASON_MAX_LENGTH}
+    />
+  );
+}

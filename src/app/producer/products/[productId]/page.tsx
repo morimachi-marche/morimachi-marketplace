@@ -6,7 +6,7 @@ import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { TextLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
-import { getOwnProduct } from "@/modules/product";
+import { getOwnProduct, listOwnProductHideReasons } from "@/modules/product";
 import { getOwnApplicationFeePercent } from "@/modules/producer";
 
 import { ProducerNav } from "../../producer-nav";
@@ -16,6 +16,7 @@ import {
   productToInput,
   productToPhotos,
 } from "../form-values";
+import { HiddenProductNotice } from "../hidden-notice";
 import { ProductForm } from "../product-form";
 import { productEditPath, productListPath, PRODUCT_RESULTS } from "../state";
 
@@ -68,6 +69,20 @@ async function EditProduct({
       ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
       : null;
   const copied = result === "copied";
+  // 管理者が非公開にした商品では、非公開であることと理由を示す(FR-180)。
+  const hideReason =
+    product.hiddenAt === null
+      ? null
+      : ((
+          await listOwnProductHideReasons(
+            { accessToken, producerId: producer.producerId },
+            [product.productId],
+          )
+        ).get(product.productId) ?? null);
+  const hiddenNotice =
+    product.hiddenAt === null ? null : (
+      <HiddenProductNotice reason={hideReason} className="mt-6" />
+    );
   if (product.status === "archived") {
     return (
       <>
@@ -78,6 +93,7 @@ async function EditProduct({
             お客さんには表示されません。内容を変更するときは、保管を解除してください。保管を解除すると、販売停止中の状態で公開に戻ります。
           </p>
         </Notice>
+        {hiddenNotice}
         <p className="mt-6 text-body font-bold break-words">{product.name}</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <form action={unarchiveProductAction}>
@@ -115,9 +131,14 @@ async function EditProduct({
   return (
     <>
       <h1 className="font-heading text-title">
-        {published ? "公開中の商品を編集する" : "下書きの商品を編集する"}
+        {product.hiddenAt !== null
+          ? "非公開の商品を編集する"
+          : published
+            ? "公開中の商品を編集する"
+            : "下書きの商品を編集する"}
       </h1>
       <ProducerNav current={null} />
+      {hiddenNotice}
       {/* コピーした結果は、一覧から移ってきて最初に読むため、ページの上に示す。保存した結果は、送信のボタンのすぐ上に示す */}
       {copied ? (
         <Notice kind="info" className="mt-6">

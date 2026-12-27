@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/lib/supabase/database.types";
+
+import { createStaff } from "./account-fixtures";
 import { openTestDatabase } from "./supabase";
 
 // 商品のテストの記録を作る道具。記録は、テストごとに、コードで作る(基本設計書の TST-023)。
@@ -30,6 +35,8 @@ export async function createProduct(
     freeShippingMinQuantity?: number;
     // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
     photoPaths?: string[];
+    // 管理者が非公開にした日時(FR-177)。渡すと、管理者が非公開にした商品になる(非公開の記録は作らない)。
+    hiddenAt?: Date;
   },
 ): Promise<string> {
   const published = options.status !== "draft";
@@ -43,7 +50,7 @@ export async function createProduct(
         fulfillment_method, shipping_fee_type, flat_shipping_fee, regional_size, regional_cool, delivery_days,
         accepts_delivery_date, preparation_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns,
         license_confirmed_at, published_at, sales_stopped, sales_stop_note, created_at, photo_paths,
-        free_shipping_min_quantity
+        free_shipping_min_quantity, hidden_at
       )
       values (
         ${producerId},
@@ -72,11 +79,61 @@ export async function createProduct(
         ${options.salesStopNote ?? null},
         ${options.createdAt ?? new Date()},
         ${options.photoPaths ?? (published ? [`${producerId}/${randomUUID()}.jpg`] : [])},
-        ${published ? (options.freeShippingMinQuantity ?? null) : null}
+        ${published ? (options.freeShippingMinQuantity ?? null) : null},
+        ${options.hiddenAt ?? null}
       )
       returning id
     `;
     return product.id;
+  } finally {
+    await sql.end();
+  }
+}
+
+// 商品の非公開の記録(ENT-012)と、その通知(IF-082)を作る。非公開にする操作は、管理者のログインの状態が要るため、
+// 記録だけが要るテスト(通知の文面、森びとの画面の表示)では、データベースに直接接続して作る。
+// action が hidden のときは、商品の非公開にした日時も入れる。返す値は、通知の id。
+export async function addProductHideNotice(
+  db: SupabaseClient<Database>,
+  product: { productId: string; producerId: string; name: string },
+  record:
+    | { action: "hidden"; reason: string }
+    | {
+        action: "unhidden";
+        reason: string;
+        restoredStatus: "published" | "archived";
+        restoredSalesStopped: boolean;
+      },
+): Promise<string> {
+  const staff = await createStaff(db);
+  const notificationId = randomUUID();
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      insert into public.sent_notifications (id, kind, recipient_producer_id)
+      values (${notificationId}, ${`product_${record.action}`}, ${product.producerId})
+    `;
+    await sql`
+      insert into public.product_hide_records (
+        product_id, producer_id, action, reason, product_name, changed_by_admin_id,
+        restored_status, restored_sales_stopped, notification_id
+      )
+      values (
+        ${product.productId},
+        ${product.producerId},
+        ${record.action},
+        ${record.reason},
+        ${product.name},
+        ${staff.adminId},
+        ${record.action === "unhidden" ? record.restoredStatus : null},
+        ${record.action === "unhidden" ? record.restoredSalesStopped : null},
+        ${notificationId}
+      )
+    `;
+    if (record.action === "hidden") {
+      await sql`update public.products set hidden_at = now() where id = ${product.productId}`;
+    }
+    return notificationId;
   } finally {
     await sql.end();
   }
