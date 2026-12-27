@@ -50,16 +50,16 @@ export const initialProductFormState = { status: "idle" } as const;
 // 商品の一覧(SCR-037)。森びとの画面のメニューの「商品」から開く。
 export const PRODUCT_LIST_PATH = "/producer/products";
 
-// 商品の一覧の、その表示とページの URL。ふだんの表示と1ページ目は、URL に付けない。
+// 商品の一覧の、そのタブとページの URL。「公開中」のタブと1ページ目は、URL に付けない。
 // extra は、操作のあとに示す結果(result と product)である。
 export function productListPath(
   page: number,
-  view: OwnProductsView = "active",
+  view: OwnProductsView = "published",
   extra: Record<string, string> = {},
 ): string {
   const params = new URLSearchParams();
-  if (view === "archived") {
-    params.set("view", "archived");
+  if (view !== "published") {
+    params.set("view", view);
   }
   if (page > 1) {
     params.set("page", String(page));
@@ -69,6 +69,41 @@ export function productListPath(
   }
   const query = params.toString();
   return query ? `${PRODUCT_LIST_PATH}?${query}` : PRODUCT_LIST_PATH;
+}
+
+// URL やフォームの値から、タブを読む。決まりにない値は、「公開中」にする。
+export function readOwnProductsView(value: unknown): OwnProductsView {
+  return value === "private" || value === "draft" ? value : "published";
+}
+
+// 商品の一覧で、操作のあとに示す文(?result=)。name は、操作した商品の名前(分からないときは null)。
+export function productOperationMessage(
+  result: unknown,
+  name: string | null,
+  noteMaxLength: number,
+): string | null {
+  const target = name ? `「${name}」の` : "";
+  const subject = name ? `「${name}」を` : "商品を";
+  switch (result) {
+    case "private":
+      return `${subject}非公開にしました。お客さんには表示されません。`;
+    case "published":
+      return `${subject}公開しました。`;
+    case "deleted":
+      return "下書きを削除しました。";
+    case "stopped":
+      return `${target}販売を止めました。お客さんは、この商品を注文できません。`;
+    case "resumed":
+      return `${target}販売を再開しました。`;
+    case "note_saved":
+      return `${target}お客さんへの一言を保存しました。`;
+    case "note_not_stopped":
+      return `${name ? `「${name}」は` : "この商品は"}販売中です。一言は、販売を止めるときに書いてください。保存していません。`;
+    case "note_invalid":
+      return `お客さんへの一言は、${noteMaxLength}文字までの1行で入れてください。保存していません。`;
+    default:
+      return null;
+  }
 }
 
 export const PRODUCT_NEW_PATH = "/producer/products/new";

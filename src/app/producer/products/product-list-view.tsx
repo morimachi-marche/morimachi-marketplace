@@ -4,13 +4,12 @@ import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import { CopyUrlButton, ShareButton } from "@/components/share-button";
-import { StatusBadge, type StatusBadgeKind } from "@/components/status-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { TextLink } from "@/components/text-link";
 import {
   OWN_PRODUCTS_PAGE_SIZE,
   type OwnProductsView,
   productListStatus,
-  type ProductListStatus,
   productPhotoUrl,
   type ProductSummary,
   SALES_STOP_NOTE_MAX_LENGTH,
@@ -29,6 +28,7 @@ import {
   unarchiveProductAction,
 } from "./list-actions";
 import { visiblePages } from "./pagination";
+import { PRODUCT_STATUS_BADGE } from "./product-status";
 import { SalesStopNote, StopSalesButton } from "./sales-stop-note";
 import {
   PRODUCT_LIST_PATH,
@@ -40,21 +40,10 @@ import {
 
 // 商品の一覧(SCR-037)の画面の中身、カード、ページ送り。
 
-const STATUS: Record<
-  ProductListStatus,
-  { kind: StatusBadgeKind; label: string }
-> = {
-  draft: { kind: "preparing", label: "下書き" },
-  archived: { kind: "archived", label: "保管中" },
-  hidden: { kind: "stopped", label: "公開停止" },
-  selling: { kind: "selling", label: "販売中" },
-  stopped: { kind: "stopped", label: "販売停止中" },
-  soldOut: { kind: "soldOut", label: "在庫切れ" },
-};
-
 // 商品の一覧の画面の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、ログインなしに画面を確かめるため)。
 export function ProductListView({
   products,
+  hiddenProducts,
   counts,
   view,
   page,
@@ -67,12 +56,15 @@ export function ProductListView({
   paymentsStopped,
   hideReasons,
 }: {
+  // 今のタブの、今のページの商品。
   products: ProductSummary[];
+  // 管理者が公開停止にしている商品(FR-177)。どのタブにも入れず、タブの上に、理由と一緒に示す(FR-180)。
+  hiddenProducts: ProductSummary[];
   // 管理者が公開停止にした商品の、理由(FR-180)。商品の id ごと。公開停止の商品がないときは、空である。
   hideReasons: Record<string, string>;
-  // 表示ごとの商品の数。
+  // タブごとの商品の数。公開停止の商品は、数えない。
   counts: Record<OwnProductsView, number>;
-  // ふだんの表示(下書きと公開した商品)か、保管中の商品だけか(FR-324)。
+  // 今のタブ(公開中、非公開、下書き。FR-325)。
   view: OwnProductsView;
   page: number;
   pageCount: number;
@@ -192,15 +184,37 @@ export function ProductListView({
         </section>
       </div>
 
+      {hiddenProducts.length > 0 ? (
+        <section aria-labelledby="hidden-products-heading" className="mt-8">
+          <h2 id="hidden-products-heading" className="font-bold">
+            公開停止の商品({hiddenProducts.length.toLocaleString("ja-JP")})
+          </h2>
+          <ul
+            aria-label="公開停止の商品"
+            className="mt-2 border-t border-border"
+          >
+            {hiddenProducts.map((item) => (
+              <ProductItem
+                key={item.productId}
+                product={item}
+                page={page}
+                view={view}
+                siteUrl={siteUrl}
+                hideReason={hideReasons[item.productId] ?? null}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <ViewTabs view={view} counts={counts} />
 
       {total === 0 ? (
         <p className="mt-6">
-          {view === "archived"
-            ? "保管中の商品はありません。"
-            : counts.archived > 0
-              ? "公開中と下書きの商品はありません。"
-              : "商品は、まだありません。「商品を登録する」から登録してください。"}
+          {counts.published + counts.private + counts.draft === 0 &&
+          hiddenProducts.length === 0
+            ? "商品は、まだありません。「商品を登録する」から登録してください。"
+            : EMPTY_TEXT[view]}
         </p>
       ) : (
         <>
@@ -232,7 +246,14 @@ export function ProductListView({
   );
 }
 
-// ふだんの表示と、保管中の商品だけの表示を切り替えるタブ。どちらにも件数を示し、保管中の商品があることに気づけるようにする。
+const EMPTY_TEXT: Record<OwnProductsView, string> = {
+  published: "公開中の商品はありません。",
+  private: "非公開の商品はありません。",
+  draft: "下書きはありません。",
+};
+
+// 「公開中」「非公開」「下書き」を切り替えるタブ(FR-325)。お客さんに見える商品(公開中)と、見えない商品(非公開、下書き)を分ける。
+// どのタブにも件数を示し、ほかのタブに商品があることに気づけるようにする。
 function ViewTabs({
   view,
   counts,
@@ -241,8 +262,9 @@ function ViewTabs({
   counts: Record<OwnProductsView, number>;
 }) {
   const tabs: { view: OwnProductsView; label: string }[] = [
-    { view: "active", label: "公開中・下書き" },
-    { view: "archived", label: "保管中" },
+    { view: "published", label: "公開中" },
+    { view: "private", label: "非公開" },
+    { view: "draft", label: "下書き" },
   ];
   return (
     <nav aria-label="商品の表示" className="mt-8 flex border-b border-border">
@@ -308,9 +330,12 @@ export function ProductItem({
   hideReason: string | null;
 }) {
   const status = productListStatus(product);
-  const published = product.status === "published";
-  // 管理者が公開停止にしているか(FR-177)。公開停止の商品は、お客さんが商品ページを開けないため、知らせるボタンを出さない。
+  // 管理者が公開停止にしているか(FR-177)。公開停止の商品には、知らせるボタンと、状態を変える操作(販売を止める、非公開にする、
+  // 公開する)を出さない。お客さんに見えるかどうかを決めているのは管理者で、森びとが押しても、お客さんへの表示は変わらないためである。
+  // 森びとは、内容を編集して保存し、管理者が公開停止を解除するのを待つ。
   const hidden = product.hiddenAt !== null;
+  const published = product.status === "published" && !hidden;
+  const isPrivate = product.status === "archived" && !hidden;
   const name = product.name ?? "名前のない下書き";
   const url = new URL(productPagePath(product.productId), siteUrl).toString();
   // 販売を止めた商品に添える一言(FR-326)の欄に渡す値。
@@ -352,8 +377,8 @@ export function ProductItem({
               : `在庫 ${product.stock.toLocaleString("ja-JP")}${product.unitLabel}`}
           </p>
           <div>
-            <StatusBadge kind={STATUS[status].kind}>
-              {STATUS[status].label}
+            <StatusBadge kind={PRODUCT_STATUS_BADGE[status].kind}>
+              {PRODUCT_STATUS_BADGE[status].label}
             </StatusBadge>
           </div>
         </div>
@@ -361,16 +386,14 @@ export function ProductItem({
       </Link>
       {hidden ? (
         <HiddenProductNotice reason={hideReason} className="mt-3">
-          {product.status === "archived" ? null : (
-            <p className="mt-2">
-              <TextLink
-                href={productEditPath(product.productId)}
-                className="inline-flex min-h-11 items-center"
-              >
-                この商品を編集する
-              </TextLink>
-            </p>
-          )}
+          <p className="mt-2">
+            <TextLink
+              href={productEditPath(product.productId)}
+              className="inline-flex min-h-11 items-center"
+            >
+              この商品を編集する
+            </TextLink>
+          </p>
         </HiddenProductNotice>
       ) : null}
       {published && product.salesStopped ? (
@@ -379,16 +402,8 @@ export function ProductItem({
       <div className="mt-3 grid grid-cols-2 gap-2">
         {published ? (
           <>
-            {hidden ? null : (
-              <>
-                <ShareButton
-                  url={url}
-                  text={`${name} | 森町マルシェ`}
-                  fullWidth
-                />
-                <CopyUrlButton url={url} fullWidth />
-              </>
-            )}
+            <ShareButton url={url} text={`${name} | 森町マルシェ`} fullWidth />
+            <CopyUrlButton url={url} fullWidth />
             {product.salesStopped ? (
               <form action={setSalesStoppedAction}>
                 <input
@@ -414,7 +429,7 @@ export function ProductItem({
             )}
           </>
         ) : null}
-        {product.status === "archived" ? (
+        {isPrivate ? (
           <form action={unarchiveProductAction}>
             <input type="hidden" name="productId" value={product.productId} />
             <input type="hidden" name="page" value={page} />
@@ -423,7 +438,7 @@ export function ProductItem({
               type="submit"
               className={buttonClass({ variant: "outline", fullWidth: true })}
             >
-              保管を解除する
+              公開する
             </button>
           </form>
         ) : null}
@@ -445,7 +460,7 @@ export function ProductItem({
               type="submit"
               className={buttonClass({ variant: "subtle", fullWidth: true })}
             >
-              保管中に移す
+              非公開にする
             </button>
           </form>
         ) : null}

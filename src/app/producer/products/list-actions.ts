@@ -14,9 +14,16 @@ import {
   unarchiveProduct,
 } from "@/modules/product";
 
-import { PRODUCT_LIST_PATH, productEditPath, productListPath } from "./state";
+import {
+  PRODUCT_LIST_PATH,
+  productEditPath,
+  productListPath,
+  readOwnProductsView,
+} from "./state";
 
 // 商品の一覧(SCR-037)の操作の入口。入力を受け取り、モジュールを呼ぶだけにする(SYS-050)。
+// 状態を変える操作(販売を止める、非公開にする、公開するなど)は、一覧のカードにだけ置く。商品を編集する画面には置かない
+// (編集の画面は、内容を変えて保存する場所で、押した時点で状態が変わるボタンを並べると、入力の途中の内容が消えるため)。
 // 状態を変える操作は、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 自分の商品だけを書けることと、ログインを終えた、役割が外れていない森びとかは、書き込みのデータベースの関数が、
 // その人のログインの状態で確かめる(AUTH-030、AUTH-039)。ログインしていないときと、森びとでないときは、一覧を開き直し、
@@ -47,11 +54,8 @@ export async function copyProductAction(formData: FormData): Promise<void> {
 export async function setSalesStoppedAction(formData: FormData): Promise<void> {
   const productId = text(formData.get("productId"));
   const stopped = text(formData.get("stopped")) === "true";
-  const { page, view } = listPosition(formData);
-  const invalidNote = productListPath(page, view, {
-    result: "note_invalid",
-    product: productId,
-  });
+  const back = returnPath(formData);
+  const invalidNote = back({ result: "note_invalid", product: productId });
   // 再開するときは、一言を読まない(一言は変えない)。
   const note = stopped
     ? readSalesStopNote(text(formData.get("note")))
@@ -62,7 +66,7 @@ export async function setSalesStoppedAction(formData: FormData): Promise<void> {
   }
   const member = await getLoggedInMember();
   if (!member) {
-    redirect(productListPath(page, view));
+    redirect(back());
   }
   const result = await setProductSalesStopped(
     member.accessToken,
@@ -73,10 +77,7 @@ export async function setSalesStoppedAction(formData: FormData): Promise<void> {
   switch (result) {
     case "saved":
       redirect(
-        productListPath(page, view, {
-          result: stopped ? "stopped" : "resumed",
-          product: productId,
-        }),
+        back({ result: stopped ? "stopped" : "resumed", product: productId }),
       );
     case "invalid":
       redirect(invalidNote);
@@ -84,8 +85,8 @@ export async function setSalesStoppedAction(formData: FormData): Promise<void> {
       notFound();
     case "not_published":
     case "not_producer":
-      // 下書きと保管中の商品は、販売を止めない。画面を開いたあとに状態が変わったときは、一覧を開き直して今の状態を示す。
-      redirect(productListPath(page, view));
+      // 下書きと非公開の商品は、販売を止めない。画面を開いたあとに状態が変わったときは、開き直して今の状態を示す。
+      redirect(back());
   }
 }
 
@@ -95,20 +96,15 @@ export async function setSalesStopNoteAction(
   formData: FormData,
 ): Promise<void> {
   const productId = text(formData.get("productId"));
-  const { page, view } = listPosition(formData);
+  const back = returnPath(formData);
   const note = readSalesStopNote(text(formData.get("note")));
   if (!note.ok) {
     // 画面は、上限を超えると送れないようにしている。画面を通さずに送られたときに、ここで断る。
-    redirect(
-      productListPath(page, view, {
-        result: "note_invalid",
-        product: productId,
-      }),
-    );
+    redirect(back({ result: "note_invalid", product: productId }));
   }
   const member = await getLoggedInMember();
   if (!member) {
-    redirect(productListPath(page, view));
+    redirect(back());
   }
   const result = await setProductSalesStopNote(
     member.accessToken,
@@ -119,60 +115,55 @@ export async function setSalesStopNoteAction(
     case "saved":
     case "not_stopped":
     case "invalid":
-      redirect(
-        productListPath(page, view, {
-          result: `note_${result}`,
-          product: productId,
-        }),
-      );
+      redirect(back({ result: `note_${result}`, product: productId }));
     case "not_found":
       notFound();
     case "not_published":
     case "not_producer":
-      // 欄を開いたあとに保管された商品などは、一覧を開き直して今の状態を示す。
-      redirect(productListPath(page, view));
+      // 欄を開いたあとに非公開にした商品などは、開き直して今の状態を示す。
+      redirect(back());
   }
 }
 
-// 公開した商品を保管する(FR-324)。終えたら、同じページの一覧に戻り、結果を示す。
+// 公開した商品を非公開にする(FR-324)。販売を止めたかどうかと、お客さんへの一言は変わらない。
 export async function archiveProductAction(formData: FormData): Promise<void> {
   const productId = text(formData.get("productId"));
-  const { page, view } = listPosition(formData);
+  const back = returnPath(formData);
   const member = await getLoggedInMember();
   if (!member) {
-    redirect(productListPath(page, view));
+    redirect(back());
   }
   const result = await archiveProduct(member.accessToken, productId);
   switch (result) {
     case "archived":
-      redirect(productListPath(page, view, { result: "archived" }));
+      redirect(back({ result: "private", product: productId }));
     case "not_found":
       notFound();
     case "not_published":
     case "not_producer":
-      redirect(productListPath(page, view));
+      redirect(back());
   }
 }
 
-// 保管を解除して、公開に戻す(FR-324)。商品を直す画面から押したときも、一覧の保管中の表示に戻る。
+// 非公開の商品を、公開に戻す(FR-324)。非公開にする前の状態(販売中か販売停止中)に、そのまま戻る。
 export async function unarchiveProductAction(
   formData: FormData,
 ): Promise<void> {
   const productId = text(formData.get("productId"));
-  const { page, view } = listPosition(formData);
+  const back = returnPath(formData);
   const member = await getLoggedInMember();
   if (!member) {
-    redirect(productListPath(page, view));
+    redirect(back());
   }
   const result = await unarchiveProduct(member.accessToken, productId);
   switch (result) {
     case "restored":
-      redirect(productListPath(page, view, { result: "restored" }));
+      redirect(back({ result: "published", product: productId }));
     case "not_found":
       notFound();
     case "not_archived":
     case "not_producer":
-      redirect(productListPath(page, view));
+      redirect(back());
   }
 }
 
@@ -205,8 +196,16 @@ function listPosition(formData: FormData): {
   const page = Number(text(formData.get("page")));
   return {
     page: Number.isSafeInteger(page) && page >= 1 ? page : 1,
-    view: text(formData.get("view")) === "archived" ? "archived" : "active",
+    view: readOwnProductsView(text(formData.get("view"))),
   };
+}
+
+// 操作のあとに戻る、一覧の同じタブとページ。返す関数に、示す結果(result と product)を渡す。
+function returnPath(
+  formData: FormData,
+): (extra?: Record<string, string>) => string {
+  const { page, view } = listPosition(formData);
+  return (extra = {}) => productListPath(page, view, extra);
 }
 
 function text(value: FormDataEntryValue | null): string {

@@ -28,7 +28,7 @@ import {
 // 押したボタン(intent)で、することを分ける。
 //   draft: 下書きに保存する(FR-311)。
 //   publish: 下書きに保存してから、公開する(FR-312、FR-314)。公開できなかったときも、入れた値は下書きに残る。
-//   update: 公開中の商品の変更を保存する。出品の条件を満たす値でだけ保存できる(FR-312)。
+//   update: 公開中の商品と、非公開の商品の変更を保存する。出品の条件を満たす値でだけ保存できる(FR-312)。
 export async function saveProductAction(
   _previous: ProductFormState,
   formData: FormData,
@@ -73,9 +73,6 @@ export async function saveProductAction(
         target,
         licenseConfirmed,
       };
-    case "archived":
-      // 画面を開いたあとに、ほかの画面で保管された。商品を直す画面を開き直し、保管中であることを示す。
-      redirect(currentPath);
     case "not_found":
       notFound();
     case "not_producer":

@@ -4,7 +4,7 @@ export type StatusBadgeKind =
   | "soldOut" // 在庫切れ
   | "stopped" // 販売停止中
   | "preparing" // 準備中
-  | "archived"; // 保管中(お客さんに見えない)
+  | "archived"; // 非公開(森びとが自分で下げた商品。お客さんに見えない)
 
 const KINDS: Record<StatusBadgeKind, string> = {
   selling: "border border-brand bg-brand-surface text-brand-dark",
