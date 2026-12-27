@@ -10,7 +10,7 @@ import {
   setStripeAccountState,
 } from "../support/producer-fixtures";
 import { createProduct } from "../support/product-fixtures";
-import { createTestSupabase } from "../support/supabase";
+import { createTestSupabase, openTestDatabase } from "../support/supabase";
 
 // 管理者が、「商品」のページ(SCR-049)で商品をさがし、理由を入れて非公開にし、非公開を解く流れを、本番と同じビルドで、
 // 画面から確かめる(基本設計書の TST-003。FR-177〜FR-184、FR-203、FR-221、FR-224)。
@@ -279,16 +279,20 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await visibleMain(producerPage)
     .getByRole("button", { name: "変更を保存する" })
     .click();
-  await expect
-    .poll(async () => {
-      const saved = await db
-        .from("products")
-        .select("name, hidden_at")
-        .eq("id", productId)
-        .single();
-      return saved.data?.hidden_at ? saved.data.name : null;
-    })
-    .toBe(editedName);
+  // シークレットキーは、商品の表を読めないため、データベースに直接接続して確かめる。
+  const sql = openTestDatabase();
+  try {
+    await expect
+      .poll(async () => {
+        const [saved] = await sql<{ name: string; hidden: boolean }[]>`
+          select name, hidden_at is not null as hidden from public.products where id = ${productId}
+        `;
+        return saved.hidden ? saved.name : null;
+      })
+      .toBe(editedName);
+  } finally {
+    await sql.end();
+  }
   await visitor.goto(publicPath);
   await expect(
     visitor.getByRole("heading", { name: "ページが見つかりません" }),
