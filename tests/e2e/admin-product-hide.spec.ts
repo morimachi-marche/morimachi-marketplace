@@ -215,10 +215,9 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   // 管理者は、非公開の商品の内容を、お客さんと同じ表示で確かめられる。
   await page.getByRole("link", { name: "商品の内容を確かめる" }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/preview$`));
+  // 管理者に向けた案内は、お客さんと同じ表示(main)の外に置いてある。
   await expect(
-    visibleMain(page).getByText(
-      "この商品は、非公開です。お客さんには表示されていません。",
-    ),
+    page.getByText("この商品は、非公開です。お客さんには表示されていません。"),
   ).toBeVisible();
   await expect(visibleMain(page).getByText(name).first()).toBeVisible();
   await expect(
