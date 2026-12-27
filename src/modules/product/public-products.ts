@@ -264,6 +264,8 @@ export async function getPublicProduct(
     .select(PUBLIC_PRODUCT_COLUMNS)
     .eq("id", productId)
     .eq("status", "published")
+    // 管理者が非公開にした商品は、行ごとの決まりでも返らない(FR-178)。ここでも外す。
+    .is("hidden_at", null)
     .maybeSingle();
   if (error) {
     throw error;
@@ -271,6 +273,43 @@ export async function getPublicProduct(
   if (data === null) {
     return null;
   }
+  return toPublicProduct(db, data);
+}
+
+type PublicProductPageRow = Pick<
+  Database["public"]["Tables"]["products"]["Row"],
+  | "id"
+  | "producer_id"
+  | "name"
+  | "description"
+  | "price"
+  | "stock"
+  | "unit_label"
+  | "labeling"
+  | "photo_paths"
+  | "tax_rate"
+  | "max_quantity"
+  | "fulfillment_method"
+  | "shipping_fee_type"
+  | "flat_shipping_fee"
+  | "free_shipping_min_quantity"
+  | "regional_size"
+  | "regional_cool"
+  | "no_hokkaido_okinawa"
+  | "delivery_days"
+  | "pickup_place"
+  | "cancellation_fee_percent"
+  | "accepts_buyer_returns"
+  | "sales_stopped"
+  | "sales_stop_note"
+>;
+
+// 商品の行を、商品ページ(SCR-009)に示す項目にする。購入者に見せる読み取りと、管理者が内容を確かめる読み取り(SCR-049)で、
+// 同じ項目と同じ状態(FR-034)を示すため、どちらも、これを通す。
+async function toPublicProduct(
+  db: Pick<Db, "rpc">,
+  data: PublicProductPageRow,
+): Promise<PublicProduct> {
   const accepts = await db.rpc("producer_accepts_orders", {
     p_producer_id: data.producer_id,
   });
@@ -286,7 +325,7 @@ export async function getPublicProduct(
     data.accepts_buyer_returns === null ||
     data.photo_paths.length === 0
   ) {
-    throw new Error(`公開した商品の項目が欠けています: ${productId}`);
+    throw new Error(`公開した商品の項目が欠けています: ${data.id}`);
   }
   const state = publicProductState({
     producerAcceptsOrders: accepts.data,
@@ -320,6 +359,50 @@ export async function getPublicProduct(
     acceptsBuyerReturns: data.accepts_buyer_returns,
     salesStopNote:
       accepts.data && data.sales_stopped ? data.sales_stop_note : null,
+  };
+}
+
+// 管理者が、商品を1つ読む(SCR-049)。管理者が非公開にした商品と、保管中の商品も読める(苦情のあった内容と、森びとが修正した内容を、
+// お客さんと同じ表示で確かめるため)。下書きは読めない。その人のログインの状態で読む(AUTH-040)。行ごとの決まり
+// (products_select_admin)が、ログインを終えた管理者にだけ返す。読めないとき(記録にない、下書き、管理者でない、id の形でない値)は、null を返す。
+export type AdminProduct = {
+  product: PublicProduct;
+  // 公開(published)か、保管中(archived)か。
+  status: "published" | "archived";
+  // 管理者が非公開にした日時(FR-177)。非公開にしていないときは null。
+  hiddenAt: string | null;
+  updatedAt: string;
+};
+
+const ADMIN_PRODUCT_COLUMNS =
+  "id, producer_id, name, description, price, stock, unit_label, labeling, photo_paths, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns, sales_stopped, sales_stop_note, status, hidden_at, updated_at";
+
+export async function getAdminProduct(
+  deps: { createUserClient: (accessToken: string) => Db },
+  accessToken: string,
+  productId: string,
+): Promise<AdminProduct | null> {
+  if (!UUID_PATTERN.test(productId)) {
+    return null;
+  }
+  const db = deps.createUserClient(accessToken);
+  const { data, error } = await db
+    .from("products")
+    .select(ADMIN_PRODUCT_COLUMNS)
+    .eq("id", productId)
+    .in("status", ["published", "archived"])
+    .maybeSingle();
+  if (error) {
+    throw error;
+  }
+  if (data === null) {
+    return null;
+  }
+  return {
+    product: await toPublicProduct(db, data),
+    status: data.status === "archived" ? "archived" : "published",
+    hiddenAt: data.hidden_at,
+    updatedAt: data.updated_at,
   };
 }
 

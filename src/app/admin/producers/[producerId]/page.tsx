@@ -19,6 +19,7 @@ import {
 } from "@/modules/producer";
 
 import { adminAccessToken } from "../../access-token";
+import { adminProductsPath } from "../../products/state";
 import {
   FEE_RATE_MESSAGES,
   PRODUCER_DETAIL_RESULTS,
@@ -107,6 +108,19 @@ async function Detail({
         profile={profile}
         page={page}
       />
+      <section aria-labelledby="products-heading" className="mt-10">
+        <h2 id="products-heading" className="font-heading text-heading">
+          商品
+        </h2>
+        <p className="mt-4">
+          <Link
+            href={adminProductsPath({ producerId: producer.id })}
+            className={TEXT_LINK_CLASS}
+          >
+            この森びとの商品を見る
+          </Link>
+        </p>
+      </section>
       <PageVisibilitySection
         producerId={producer.id}
         removed={producer.removedAt !== null}

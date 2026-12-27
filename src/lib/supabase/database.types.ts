@@ -351,16 +351,54 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"products": {
+                },"product_hide_records": {
                   Row: {
-                    "accepts_buyer_returns": boolean | null,"accepts_delivery_date": boolean,"cancellation_fee_percent": number | null,"created_at": string,"delivery_days": number | null,"description": string | null,"flat_shipping_fee": number | null,"free_shipping_min_quantity": number | null,"fulfillment_method": string | null,"id": string,"labeling": string | null,"license_confirmed_at": string | null,"max_quantity": number | null,"name": string | null,"no_hokkaido_okinawa": boolean,"order_answer_required": boolean,"order_question": string | null,"photo_paths": (string)[],"pickup_place": string | null,"preparation_days": number | null,"price": number | null,"producer_id": string,"published_at": string | null,"regional_cool": boolean | null,"regional_size": number | null,"return_fee": number | null,"sales_stop_note": string | null,"sales_stopped": boolean,"same_day_order_deadline": string | null,"shipping_fee_type": string | null,"status": string,"stock": number | null,"tax_rate": string | null,"unit_label": string,"updated_at": string,"version": number
+                    "action": string,"changed_at": string,"changed_by_admin_id": string,"id": string,"notification_id": string | null,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped": boolean | null,"restored_status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepts_buyer_returns"?: boolean | null,"accepts_delivery_date"?: boolean,"cancellation_fee_percent"?: number | null,"created_at"?: string,"delivery_days"?: number | null,"description"?: string | null,"flat_shipping_fee"?: number | null,"free_shipping_min_quantity"?: number | null,"fulfillment_method"?: string | null,"id"?: string,"labeling"?: string | null,"license_confirmed_at"?: string | null,"max_quantity"?: number | null,"name"?: string | null,"no_hokkaido_okinawa"?: boolean,"order_answer_required"?: boolean,"order_question"?: string | null,"photo_paths"?: (string)[],"pickup_place"?: string | null,"preparation_days"?: number | null,"price"?: number | null,"producer_id": string,"published_at"?: string | null,"regional_cool"?: boolean | null,"regional_size"?: number | null,"return_fee"?: number | null,"sales_stop_note"?: string | null,"sales_stopped"?: boolean,"same_day_order_deadline"?: string | null,"shipping_fee_type"?: string | null,"status"?: string,"stock"?: number | null,"tax_rate"?: string | null,"unit_label"?: string,"updated_at"?: string,"version"?: number
+                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"id"?: string,"notification_id"?: string | null,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped"?: boolean | null,"restored_status"?: string | null
                   }
                   Update: {
-                    "accepts_buyer_returns"?: boolean | null,"accepts_delivery_date"?: boolean,"cancellation_fee_percent"?: number | null,"created_at"?: string,"delivery_days"?: number | null,"description"?: string | null,"flat_shipping_fee"?: number | null,"free_shipping_min_quantity"?: number | null,"fulfillment_method"?: string | null,"id"?: string,"labeling"?: string | null,"license_confirmed_at"?: string | null,"max_quantity"?: number | null,"name"?: string | null,"no_hokkaido_okinawa"?: boolean,"order_answer_required"?: boolean,"order_question"?: string | null,"photo_paths"?: (string)[],"pickup_place"?: string | null,"preparation_days"?: number | null,"price"?: number | null,"producer_id"?: string,"published_at"?: string | null,"regional_cool"?: boolean | null,"regional_size"?: number | null,"return_fee"?: number | null,"sales_stop_note"?: string | null,"sales_stopped"?: boolean,"same_day_order_deadline"?: string | null,"shipping_fee_type"?: string | null,"status"?: string,"stock"?: number | null,"tax_rate"?: string | null,"unit_label"?: string,"updated_at"?: string,"version"?: number
+                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"id"?: string,"notification_id"?: string | null,"producer_id"?: string,"product_id"?: string,"product_name"?: string,"reason"?: string,"restored_sales_stopped"?: boolean | null,"restored_status"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_hide_records_changed_by_admin_id_fkey"
+      columns: ["changed_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_hide_records_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: true
+      referencedRelation: "sent_notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_hide_records_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_hide_records_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"products": {
+                  Row: {
+                    "accepts_buyer_returns": boolean | null,"accepts_delivery_date": boolean,"cancellation_fee_percent": number | null,"created_at": string,"delivery_days": number | null,"description": string | null,"flat_shipping_fee": number | null,"free_shipping_min_quantity": number | null,"fulfillment_method": string | null,"hidden_at": string | null,"id": string,"labeling": string | null,"license_confirmed_at": string | null,"max_quantity": number | null,"name": string | null,"no_hokkaido_okinawa": boolean,"order_answer_required": boolean,"order_question": string | null,"photo_paths": (string)[],"pickup_place": string | null,"preparation_days": number | null,"price": number | null,"producer_id": string,"published_at": string | null,"regional_cool": boolean | null,"regional_size": number | null,"return_fee": number | null,"sales_stop_note": string | null,"sales_stopped": boolean,"same_day_order_deadline": string | null,"shipping_fee_type": string | null,"status": string,"stock": number | null,"tax_rate": string | null,"unit_label": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepts_buyer_returns"?: boolean | null,"accepts_delivery_date"?: boolean,"cancellation_fee_percent"?: number | null,"created_at"?: string,"delivery_days"?: number | null,"description"?: string | null,"flat_shipping_fee"?: number | null,"free_shipping_min_quantity"?: number | null,"fulfillment_method"?: string | null,"hidden_at"?: string | null,"id"?: string,"labeling"?: string | null,"license_confirmed_at"?: string | null,"max_quantity"?: number | null,"name"?: string | null,"no_hokkaido_okinawa"?: boolean,"order_answer_required"?: boolean,"order_question"?: string | null,"photo_paths"?: (string)[],"pickup_place"?: string | null,"preparation_days"?: number | null,"price"?: number | null,"producer_id": string,"published_at"?: string | null,"regional_cool"?: boolean | null,"regional_size"?: number | null,"return_fee"?: number | null,"sales_stop_note"?: string | null,"sales_stopped"?: boolean,"same_day_order_deadline"?: string | null,"shipping_fee_type"?: string | null,"status"?: string,"stock"?: number | null,"tax_rate"?: string | null,"unit_label"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "accepts_buyer_returns"?: boolean | null,"accepts_delivery_date"?: boolean,"cancellation_fee_percent"?: number | null,"created_at"?: string,"delivery_days"?: number | null,"description"?: string | null,"flat_shipping_fee"?: number | null,"free_shipping_min_quantity"?: number | null,"fulfillment_method"?: string | null,"hidden_at"?: string | null,"id"?: string,"labeling"?: string | null,"license_confirmed_at"?: string | null,"max_quantity"?: number | null,"name"?: string | null,"no_hokkaido_okinawa"?: boolean,"order_answer_required"?: boolean,"order_question"?: string | null,"photo_paths"?: (string)[],"pickup_place"?: string | null,"preparation_days"?: number | null,"price"?: number | null,"producer_id"?: string,"published_at"?: string | null,"regional_cool"?: boolean | null,"regional_size"?: number | null,"return_fee"?: number | null,"sales_stop_note"?: string | null,"sales_stopped"?: boolean,"same_day_order_deadline"?: string | null,"shipping_fee_type"?: string | null,"status"?: string,"stock"?: number | null,"tax_rate"?: string | null,"unit_label"?: string,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1005,6 +1043,32 @@ isOneToOne: true
 "producer_update_page_article":
 { Args: { "p_article_id": string,"p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
                            },
+"product_admin_hide":
+{ Args: { "p_auth_user_id": string,"p_product_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["product_hide_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "product_hide_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"product_admin_list":
+{ Args: { "p_keyword": string,"p_limit": number,"p_offset": number,"p_only_hidden": boolean,"p_producer_id": string }; Returns: {
+              "edited_at": string,"hidden_at": string,"hidden_reason": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"status": string,"stock": number,"total_count": number
+            }[]
+                           },
+"product_admin_list_hide_records":
+{ Args: { "p_product_id": string }; Returns: {
+              "action": string,"changed_at": string,"changed_by_email": string,"reason": string
+            }[]
+                           },
+"product_admin_unhide":
+{ Args: { "p_auth_user_id": string,"p_product_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["product_hide_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "product_hide_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "product_archive":
 { Args: { "p_product_id": string }; Returns: string
                            },
@@ -1022,6 +1086,11 @@ isOneToOne: true
 "product_import_shipping_rate_table":
 { Args: { "p_auth_user_id": string,"p_checked_on": string,"p_cool_fees": Json,"p_intra_prefecture_rates": Json,"p_rates": Json,"p_session_id": string }; Returns: string
                            },
+"product_list_hidden_photos":
+{ Args: { "p_limit": number,"p_product_id"?: string }; Returns: {
+              "path": string,"producer_id": string,"product_id": string
+            }[]
+                           },
 "product_list_public":
 { Args: { "p_exclude_product_id": string,"p_limit": number,"p_offset": number,"p_only_available": boolean,"p_producer_id": string }; Returns: {
               "flat_shipping_fee": number,"fulfillment_method": string,"id": string,"name": string,"photo_path": string,"price": number,"producer_accepts_orders": boolean,"producer_id": string,"published_at": string,"regional_cool": boolean,"regional_size": number,"sales_stopped": boolean,"shipping_fee_type": string,"stock": number,"total_count": number,"unit_label": string
@@ -1032,6 +1101,9 @@ isOneToOne: true
                            },
 "product_publish":
 { Args: { "p_license_confirmed": boolean,"p_product_id": string }; Returns: string
+                           },
+"product_replace_hidden_photo":
+{ Args: { "p_new_path": string,"p_old_path": string,"p_product_id": string }; Returns: string
                            },
 "product_save":
 { Args: { "p_accepts_buyer_returns"?: boolean,"p_accepts_delivery_date": boolean,"p_cancellation_fee_percent"?: number,"p_delivery_days"?: number,"p_description"?: string,"p_expected_version"?: number,"p_flat_shipping_fee"?: number,"p_free_shipping_min_quantity"?: number,"p_fulfillment_method"?: string,"p_labeling"?: string,"p_max_quantity"?: number,"p_name"?: string,"p_no_hokkaido_okinawa": boolean,"p_order_answer_required": boolean,"p_order_question"?: string,"p_photo_paths"?: (string)[],"p_pickup_place"?: string,"p_preparation_days"?: number,"p_price"?: number,"p_product_id"?: string,"p_regional_cool"?: boolean,"p_regional_size"?: number,"p_return_fee"?: number,"p_same_day_order_deadline"?: string,"p_shipping_fee_type"?: string,"p_stock"?: number,"p_tax_rate"?: string,"p_unit_label"?: string }; Returns: Database["public"]['CompositeTypes']["product_save_result"]
@@ -1089,6 +1161,8 @@ isOneToOne: true
                         "status": string | null,"notification_ids": (string)[] | null
                       },"producer_page_publish_result": {
                         "status": string | null,"missing_fields": (string)[] | null
+                      },"product_hide_result": {
+                        "status": string | null,"notification_ids": (string)[] | null
                       },"product_save_result": {
                         "status": string | null,"product_id": string | null,"version": number | null
                       }

@@ -1,12 +1,16 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { requireEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createUserClient } from "@/lib/supabase/user";
 import { getSignedInAccount } from "@/modules/account";
+import { getProducerRecipient } from "@/modules/producer";
 
 import * as photos from "./photos";
+import * as productHide from "./product-hide";
 import * as products from "./products";
 import * as publicProducts from "./public-products";
 import * as shippingRateTable from "./shipping-rate-table";
@@ -285,5 +289,126 @@ export function importShippingRateTable(
     accessToken,
     csv,
     checkedOn,
+  );
+}
+
+export type {
+  AdminProductsPage,
+  AdminProductsQuery,
+  AdminProductSummary,
+  HideProductResult,
+  ProductHideAction,
+  ProductHideNoticeRecipient,
+  ProductHideRecord,
+  UnhideProductResult,
+} from "./product-hide";
+export {
+  ADMIN_PRODUCTS_PAGE_SIZE,
+  PRODUCT_HIDE_REASON_MAX_LENGTH,
+} from "./product-hide";
+export type { AdminProduct } from "./public-products";
+
+function createProductHideDeps(): productHide.ProductHideDeps {
+  return {
+    db: createAdminClient(),
+    createUserClient,
+    getSignedInAccount,
+    replaceHiddenPhotos: (productId) =>
+      photos.replaceHiddenProductPhotos(
+        { db: createAdminClient(), newId: randomUUID },
+        productId,
+      ),
+  };
+}
+
+// 管理者が、理由を入れて、商品を非公開にする(SCR-049。FR-177、FR-178、FR-180、FR-184)。理由は、画面に入れられた文字のまま渡す。
+export function hideProduct(
+  accessToken: string,
+  productId: string,
+  reason: string,
+): Promise<productHide.HideProductResult> {
+  return productHide.hideProduct(
+    createProductHideDeps(),
+    accessToken,
+    productId,
+    reason,
+  );
+}
+
+// 管理者が、理由を入れて、商品の非公開を解く(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
+export function unhideProduct(
+  accessToken: string,
+  productId: string,
+  reason: string,
+): Promise<productHide.UnhideProductResult> {
+  return productHide.unhideProduct(
+    createProductHideDeps(),
+    accessToken,
+    productId,
+    reason,
+  );
+}
+
+// 商品の非公開の記録(SCR-049、SCR-007。FR-184)。管理者だけが読める。
+export function listProductHideRecords(
+  accessToken: string,
+  productId: string,
+): Promise<productHide.ProductHideRecord[]> {
+  return productHide.listProductHideRecords(
+    { createUserClient },
+    accessToken,
+    productId,
+  );
+}
+
+// 森びとが、自分の非公開の商品の理由を読む(SCR-037、SCR-038)。商品の id ごとの理由を返す。
+export function listOwnProductHideReasons(
+  owner: products.ProductOwner,
+  productIds: string[],
+): Promise<Map<string, string>> {
+  return productHide.listOwnProductHideReasons(
+    { createUserClient },
+    owner,
+    productIds,
+  );
+}
+
+// 管理者が、商品をさがす(SCR-049)。公開した商品と、管理者が非公開にしている商品を返す。
+export function listAdminProducts(
+  accessToken: string,
+  query: productHide.AdminProductsQuery,
+): Promise<productHide.AdminProductsPage> {
+  return productHide.listAdminProducts(
+    { createUserClient },
+    accessToken,
+    query,
+  );
+}
+
+// 管理者が、商品を1つ読む(SCR-049)。非公開の商品と保管中の商品も読める。下書きは読めない。
+export function getAdminProduct(
+  accessToken: string,
+  productId: string,
+): Promise<publicProducts.AdminProduct | null> {
+  return publicProducts.getAdminProduct(
+    { createUserClient },
+    accessToken,
+    productId,
+  );
+}
+
+// 管理者が非公開にした商品の写真のうち、置き換えが終わっていないものを置き換える(OPS-051)。5分ごとの処理が呼ぶ。
+export function replaceHiddenProductPhotos() {
+  return photos.replaceHiddenProductPhotos({
+    db: createAdminClient(),
+    newId: randomUUID,
+  });
+}
+
+// 商品の非公開と、解いた通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+export function getProductHideNoticeRecipient(notificationId: string) {
+  return productHide.getProductHideNoticeRecipient(
+    { db: createAdminClient(), getProducerRecipient },
+    notificationId,
   );
 }

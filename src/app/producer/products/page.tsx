@@ -15,6 +15,7 @@ import {
   type OwnProductsView,
   type ProductSummary,
   SALES_STOP_NOTE_MAX_LENGTH,
+  listOwnProductHideReasons,
 } from "@/modules/product";
 
 import { ProductListView } from "./product-list-view";
@@ -80,6 +81,19 @@ async function ProductList({
   }
   const siteUrl = requireEnv("SITE_URL");
   const message = resultMessage(result, product, products);
+  // 管理者が非公開にした商品があるときだけ、その理由を読む(FR-180)。
+  const hiddenIds = products
+    .filter((item) => item.hiddenAt !== null)
+    .map((item) => item.productId);
+  const hideReasons =
+    hiddenIds.length === 0
+      ? {}
+      : Object.fromEntries(
+          await listOwnProductHideReasons(
+            { accessToken, producerId: producer.producerId },
+            hiddenIds,
+          ),
+        );
   // 受け付けが止まっていると、お客さんはどの商品も買えない(FR-034)。商品ごとの札ではなく、ここで原因と直し方を示す。
   const paymentsStopped =
     producer.stripeAccountId === null || !producer.paymentsEnabled;
@@ -98,6 +112,7 @@ async function ProductList({
       }
       message={message}
       paymentsStopped={paymentsStopped}
+      hideReasons={hideReasons}
     />
   );
 }

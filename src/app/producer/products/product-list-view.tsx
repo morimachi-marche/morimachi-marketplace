@@ -21,6 +21,7 @@ import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
 import { PROFILE_PATH } from "../profile/state";
 import { DeleteDraftButton } from "./delete-draft-button";
+import { HiddenProductNotice } from "./hidden-notice";
 import {
   archiveProductAction,
   copyProductAction,
@@ -45,6 +46,7 @@ const STATUS: Record<
 > = {
   draft: { kind: "preparing", label: "下書き" },
   archived: { kind: "archived", label: "保管中" },
+  hidden: { kind: "stopped", label: "非公開" },
   selling: { kind: "selling", label: "販売中" },
   stopped: { kind: "stopped", label: "販売停止中" },
   soldOut: { kind: "soldOut", label: "在庫切れ" },
@@ -63,8 +65,11 @@ export function ProductListView({
   pageState,
   message,
   paymentsStopped,
+  hideReasons,
 }: {
   products: ProductSummary[];
+  // 管理者が非公開にした商品の、理由(FR-180)。商品の id ごと。非公開の商品がないときは、空である。
+  hideReasons: Record<string, string>;
   // 表示ごとの商品の数。
   counts: Record<OwnProductsView, number>;
   // ふだんの表示(下書きと公開した商品)か、保管中の商品だけか(FR-324)。
@@ -214,6 +219,7 @@ export function ProductListView({
                 page={page}
                 view={view}
                 siteUrl={siteUrl}
+                hideReason={hideReasons[item.productId] ?? null}
               />
             ))}
           </ul>
@@ -292,14 +298,19 @@ export function ProductItem({
   page,
   view,
   siteUrl,
+  hideReason,
 }: {
   product: ProductSummary;
   page: number;
   view: OwnProductsView;
   siteUrl: string;
+  // 管理者が非公開にした理由。非公開でない商品と、記録を読めなかったときは null。
+  hideReason: string | null;
 }) {
   const status = productListStatus(product);
   const published = product.status === "published";
+  // 管理者が非公開にしているか(FR-177)。非公開の商品は、お客さんが商品ページを開けないため、知らせるボタンを出さない。
+  const hidden = product.hiddenAt !== null;
   const name = product.name ?? "名前のない下書き";
   const url = new URL(productPagePath(product.productId), siteUrl).toString();
   // 販売を止めた商品に添える一言(FR-326)の欄に渡す値。
@@ -348,14 +359,36 @@ export function ProductItem({
         </div>
         <ChevronIcon />
       </Link>
+      {hidden ? (
+        <HiddenProductNotice reason={hideReason} className="mt-3">
+          {product.status === "archived" ? null : (
+            <p className="mt-2">
+              <TextLink
+                href={productEditPath(product.productId)}
+                className="inline-flex min-h-11 items-center"
+              >
+                この商品を編集する
+              </TextLink>
+            </p>
+          )}
+        </HiddenProductNotice>
+      ) : null}
       {published && product.salesStopped ? (
         <SalesStopNote {...noteTarget} />
       ) : null}
       <div className="mt-3 grid grid-cols-2 gap-2">
         {published ? (
           <>
-            <ShareButton url={url} text={`${name} | 森町マルシェ`} fullWidth />
-            <CopyUrlButton url={url} fullWidth />
+            {hidden ? null : (
+              <>
+                <ShareButton
+                  url={url}
+                  text={`${name} | 森町マルシェ`}
+                  fullWidth
+                />
+                <CopyUrlButton url={url} fullWidth />
+              </>
+            )}
             {product.salesStopped ? (
               <form action={setSalesStoppedAction}>
                 <input

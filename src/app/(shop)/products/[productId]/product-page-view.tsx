@@ -48,6 +48,7 @@ export function ProductPageView({
   moreProducts,
   purchase,
   purchaseAction,
+  showShare = true,
 }: {
   product: PublicProduct;
   photoUrls: readonly string[];
@@ -63,6 +64,8 @@ export function ProductPageView({
   purchase: PurchaseDelivery | null;
   // 帯に置く、「購入手続きに進む」のボタン(購入手続きを作る作業で渡す)。
   purchaseAction?: ReactNode;
+  // 「この商品をシェアする」を示すか。管理者が内容を確かめる表示(SCR-049)では、示さない(非公開の商品のアドレスは開けないため)。
+  showShare?: boolean;
 }) {
   const pickup = product.fulfillmentMethod === "pickup";
   const view = (
@@ -193,12 +196,14 @@ export function ProductPageView({
               </Row>
             </dl>
           </div>
-          <ShareButton
-            url={pageUrl}
-            text={`${product.name} | 森町マルシェ`}
-            label="この商品をシェアする"
-            fullWidth
-          />
+          {showShare ? (
+            <ShareButton
+              url={pageUrl}
+              text={`${product.name} | 森町マルシェ`}
+              label="この商品をシェアする"
+              fullWidth
+            />
+          ) : null}
         </div>
       </div>
       <div className="mx-auto w-full max-w-content pt-6 pc:px-8 pc:pt-12">

@@ -317,3 +317,61 @@ export function producerPageUnhiddenMail(
     ].join("\n"),
   };
 }
+
+// 商品を非公開にした通知(IF-082。FR-180)。理由は、管理者が入れた文のまま入れる。
+// 商品の名前は、非公開にしたときの名前である(送り直しでも同じ文面にするため。IF-105)。
+export function productHiddenMail(
+  to: string,
+  productName: string,
+  reason: string,
+  productUrl: string,
+): Mail {
+  return {
+    to,
+    subject: `【${siteName}】商品「${productName}」を非公開にしました`,
+    text: [
+      `${siteName}が、あなたの商品「${productName}」を非公開にしました。今は、お客さんには表示されず、新しい注文は受け付けません。`,
+      "すでに受けた注文は、変わりません。発送などの対応は、これまでどおり行ってください。",
+      "",
+      "理由:",
+      reason,
+      "",
+      "商品は、非公開の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
+      "",
+      productUrl,
+      "",
+      `内容を修正すると、${siteName}が確認して、非公開を解きます。`,
+    ].join("\n"),
+  };
+}
+
+// 商品の非公開を解いた通知(IF-082。FR-224)。非公開の間に森びとが保管した商品と、販売を止めた商品は、解いても、
+// お客さんが買える状態には戻らない(FR-183)。そのことと、戻し方を入れる。販売に戻ったと受け取られないようにするためである。
+export function productUnhiddenMail(
+  to: string,
+  productName: string,
+  reason: string,
+  state: { archived: boolean; salesStopped: boolean },
+  productUrl: string,
+): Mail {
+  const stateText = state.archived
+    ? "ただし、この商品は保管中のため、お客さんには表示されていません。販売するときは、商品の一覧の「保管中」で「保管を解除する」を押してください。"
+    : state.salesStopped
+      ? "商品は、お客さんに表示されています。ただし、販売停止中のため、注文は受け付けていません。販売するときは、商品の一覧で「販売を再開する」を押してください。"
+      : "商品は、お客さんに表示され、注文を受け付けています。";
+  return {
+    to,
+    subject: `【${siteName}】商品「${productName}」の非公開を解きました`,
+    text: [
+      `${siteName}が、あなたの商品「${productName}」の非公開を解きました。`,
+      stateText,
+      "",
+      "理由:",
+      reason,
+      "",
+      "商品の内容は、次のページで確かめられます。ログインしていないときは、ログインを求められます。",
+      "",
+      productUrl,
+    ].join("\n"),
+  };
+}

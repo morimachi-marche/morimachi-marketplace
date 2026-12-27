@@ -14,6 +14,7 @@ import {
   getProducerPageHideNoticeRecipient,
   getProducerStripeNoticeRecipient,
 } from "@/modules/producer";
+import { getProductHideNoticeRecipient } from "@/modules/product";
 
 import * as deliveryEvents from "./delivery-events";
 import { createResendMailSender } from "./mail-sender";
@@ -40,6 +41,7 @@ function createDeps(): send.NotificationDeps {
       getProducerInvitationRecipient,
       getProducerStripeNoticeRecipient,
       getProducerPageHideNoticeRecipient,
+      getProductHideNoticeRecipient,
     },
     recipientPolicy: {
       appEnv: process.env.APP_ENV,

@@ -10,6 +10,8 @@ import {
   producerInvitationMail,
   producerPageHiddenMail,
   producerPageUnhiddenMail,
+  productHiddenMail,
+  productUnhiddenMail,
   producerStripeRequirementsMail,
   registrationConfirmationMail,
   secondFactorAllRemovedMail,
@@ -59,6 +61,16 @@ export type RecipientReader = {
     reason: string;
     pagePublished: boolean;
     missingFields: PageMissingField[];
+  } | null>;
+  // 中身は、商品の非公開の記録(ENT-012)に残した、商品の名前、理由、解いたときの商品の状態である(IF-105)。
+  getProductHideNoticeRecipient(notificationId: string): Promise<{
+    to: string;
+    action: "hidden" | "unhidden";
+    productId: string;
+    productName: string;
+    reason: string;
+    archived: boolean;
+    salesStopped: boolean;
   } | null>;
 };
 
@@ -308,6 +320,36 @@ async function compose(
             recipient.pagePublished,
             recipient.missingFields,
             profileUrl,
+          );
+    }
+    case "product_hidden":
+    case "product_unhidden": {
+      // 宛先は生産者である(表の決まり sent_notifications_kind_recipient_check)。中身は、通知の id で読む。
+      requireRecipient(notification.recipient_producer_id, notification);
+      const recipient = await deps.recipients.getProductHideNoticeRecipient(
+        notification.id,
+      );
+      if (!recipient) {
+        return recipient;
+      }
+      // 商品の更新の画面(SCR-038)。ログインしていないときは、ログインのページを経て、ここに戻る。
+      const productUrl = new URL(
+        `/producer/products/${recipient.productId}`,
+        deps.siteUrl,
+      ).toString();
+      return notification.kind === "product_hidden"
+        ? productHiddenMail(
+            recipient.to,
+            recipient.productName,
+            recipient.reason,
+            productUrl,
+          )
+        : productUnhiddenMail(
+            recipient.to,
+            recipient.productName,
+            recipient.reason,
+            recipient,
+            productUrl,
           );
     }
   }
