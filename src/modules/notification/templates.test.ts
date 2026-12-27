@@ -120,6 +120,7 @@ describe("producerPageHiddenMail", () => {
       "p@example.com",
       "カバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
       profileUrl,
+      "https://example.com/producer-terms",
     );
 
     expect(mail.to).toBe("p@example.com");
@@ -130,6 +131,10 @@ describe("producerPageHiddenMail", () => {
       "理由:\nカバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
     );
     expect(mail.text).toContain("商品と注文は、変わりません。");
+    // 公開停止の基準は、生産者向けの利用規約にある(FR-302)。
+    expect(mail.text).toContain(
+      "公開停止の基準は、利用規約(販売者向け)をご確認ください。\n\nhttps://example.com/producer-terms",
+    );
     expect(mail.text).toContain("公開停止の間も編集できます");
     expect(mail.text).toContain(profileUrl);
   });
@@ -206,6 +211,7 @@ describe("productHiddenMail", () => {
       "おにぎりの詰め合わせ",
       "アレルギーの表示がありません。\n原材料を書いてください。",
       productUrl,
+      "https://example.com/producer-terms",
     );
 
     expect(mail.to).toBe("p@example.com");
@@ -216,6 +222,10 @@ describe("productHiddenMail", () => {
     expect(mail.text).toContain("すでに受けた注文は、変わりません。");
     expect(mail.text).toContain(
       "理由:\nアレルギーの表示がありません。\n原材料を書いてください。",
+    );
+    // 公開停止の基準は、生産者向けの利用規約にある(FR-180)。
+    expect(mail.text).toContain(
+      "公開停止の基準は、利用規約(販売者向け)をご確認ください。\n\nhttps://example.com/producer-terms",
     );
     expect(mail.text).toContain("公開停止の間も編集できます");
     expect(mail.text).toContain(productUrl);

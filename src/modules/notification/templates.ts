@@ -257,10 +257,12 @@ const pageMissingFieldLabels: Record<PageMissingField, string> = {
 };
 
 // 生産者のページを公開停止にした通知(IF-111。FR-302)。理由は、管理者が入れた文のまま入れる。
+// 公開停止にする基準は、生産者向けの利用規約にあるため、そのページへのリンクを入れる(FR-300)。
 export function producerPageHiddenMail(
   to: string,
   reason: string,
   profileUrl: string,
+  termsUrl: string,
 ): Mail {
   return {
     to,
@@ -271,6 +273,10 @@ export function producerPageHiddenMail(
       "",
       "理由:",
       reason,
+      "",
+      "公開停止の基準は、利用規約(販売者向け)をご確認ください。",
+      "",
+      termsUrl,
       "",
       "ページの内容は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
       "",
@@ -319,12 +325,14 @@ export function producerPageUnhiddenMail(
 }
 
 // 商品を公開停止にした通知(IF-082。FR-180)。理由は、管理者が入れた文のまま入れる。
+// 公開停止にする基準は、生産者向けの利用規約にあるため、そのページへのリンクを入れる(FR-177)。
 // 商品の名前は、公開停止にしたときの名前である(送り直しでも同じ文面にするため。IF-105)。
 export function productHiddenMail(
   to: string,
   productName: string,
   reason: string,
   productUrl: string,
+  termsUrl: string,
 ): Mail {
   return {
     to,
@@ -335,6 +343,10 @@ export function productHiddenMail(
       "",
       "理由:",
       reason,
+      "",
+      "公開停止の基準は、利用規約(販売者向け)をご確認ください。",
+      "",
+      termsUrl,
       "",
       "商品は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
       "",

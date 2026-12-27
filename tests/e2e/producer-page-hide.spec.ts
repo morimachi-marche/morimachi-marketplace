@@ -168,6 +168,10 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
     "カバー画像に、ほかの店の写真が使われています。",
   );
   await expect(notice).toContainText("差し替えてください。");
+  // 公開停止の基準は、利用規約(販売者向け)にある(FR-302)。
+  await expect(
+    notice.getByRole("link", { name: "利用規約(販売者向け)" }),
+  ).toHaveAttribute("href", "/producer-terms");
   await expect(
     visibleMain(producerPage).getByText("公開停止", { exact: true }),
   ).toBeVisible();

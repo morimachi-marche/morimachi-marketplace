@@ -313,7 +313,12 @@ async function compose(
       // 生産者の情報の画面(SCR-039)。ログインしていないときは、ログインのページを経て、ここに戻る。
       const profileUrl = new URL("/producer/profile", deps.siteUrl).toString();
       return notification.kind === "producer_page_hidden"
-        ? producerPageHiddenMail(recipient.to, recipient.reason, profileUrl)
+        ? producerPageHiddenMail(
+            recipient.to,
+            recipient.reason,
+            profileUrl,
+            producerTermsUrl(deps.siteUrl),
+          )
         : producerPageUnhiddenMail(
             recipient.to,
             recipient.reason,
@@ -343,6 +348,7 @@ async function compose(
             recipient.productName,
             recipient.reason,
             productUrl,
+            producerTermsUrl(deps.siteUrl),
           )
         : productUnhiddenMail(
             recipient.to,
@@ -353,6 +359,11 @@ async function compose(
           );
     }
   }
+}
+
+// 生産者向けの利用規約のページ。公開停止の通知に、基準のある場所として入れる(IF-082、IF-111)。
+function producerTermsUrl(siteUrl: string): string {
+  return new URL("/producer-terms", siteUrl).toString();
 }
 
 // 種類と宛先の組み合わせは、データベースの制約(sent_notifications_kind_recipient_check)で決まっている。

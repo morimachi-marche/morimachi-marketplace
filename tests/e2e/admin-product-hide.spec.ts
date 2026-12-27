@@ -249,6 +249,10 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("アレルギーの表示がありません。");
   await expect(notice).toContainText("原材料を、すべて書いてください。");
+  // 公開停止の基準は、利用規約(販売者向け)にある(FR-180)。
+  await expect(
+    notice.getByRole("link", { name: "利用規約(販売者向け)" }),
+  ).toHaveAttribute("href", "/producer-terms");
   await expect(item.getByText("公開停止", { exact: true })).toBeVisible();
   await expect(item.getByRole("button", { name: "シェアする" })).toHaveCount(0);
   const otherItem = visibleMain(producerPage)

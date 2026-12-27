@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Notice } from "@/components/notice";
+import { TextLink } from "@/components/text-link";
 
 // 管理者が公開停止にした商品に示す案内(SCR-037、SCR-038。FR-180、FR-181)。
 // 森びとが、何が起きているか、なぜか、どうすれば戻るかを、通知のメールを開かなくても分かるようにする。
@@ -28,6 +29,11 @@ export function HiddenProductNotice({
       {reason ? (
         <p className="mt-2 break-all whitespace-pre-wrap">理由: {reason}</p>
       ) : null}
+      <p className="mt-2">
+        公開停止の基準は、
+        <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
+        をご確認ください。
+      </p>
       <p className="mt-2">
         内容を修正して保存すると、森町マルシェが確認して、公開停止を解除します。
       </p>

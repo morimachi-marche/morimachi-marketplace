@@ -133,6 +133,7 @@ describe("sendNotification", () => {
       "理由:\nカバー画像を差し替えてください。\n2行目",
     );
     expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer/profile`);
+    expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer-terms`);
   });
 
   it("生産者のページの公開停止を解除した通知には、理由と、記録に残した足りない項目を入れる(IF-111、FR-306)", async () => {
@@ -219,6 +220,7 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.text).toContain(
       `${testSiteUrl}/producer/products/${productId}`,
     );
+    expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer-terms`);
   });
 
   it("商品の公開停止を解除した通知には、理由と、記録に残した、解除したときの商品の状態を入れる(IF-082、FR-224)", async () => {
