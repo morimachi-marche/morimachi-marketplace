@@ -233,14 +233,17 @@ describe("productUnhiddenMail", () => {
       productUrl,
     );
 
-  it("販売中の商品は、お客さんに表示され、注文を受け付けていることと、理由を書く(FR-224)", () => {
+  it("販売中の商品は、お客さんに表示されていることと、理由を書く(FR-224)", () => {
     const mail = mailFor({ archived: false, salesStopped: false });
 
     expect(mail.to).toBe("p@example.com");
     expect(mail.subject).toBe(
       "【森町マルシェ】商品「おにぎりの詰め合わせ」の非公開を解きました",
     );
-    expect(mail.text).toContain("注文を受け付けています");
+    // 注文を受け付けているかは、森びとの状態でも変わるため、書かない。
+    expect(mail.text).toContain("商品は、お客さんに表示されています。");
+    expect(mail.text).not.toContain("ただし");
+    expect(mail.text).not.toContain("注文を受け付けています");
     expect(mail.text).toContain("理由:\n修正を確認しました。");
     expect(mail.text).not.toContain("保管中");
     expect(mail.text).not.toContain("販売停止中");
