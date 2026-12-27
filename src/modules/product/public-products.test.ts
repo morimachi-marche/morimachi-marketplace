@@ -11,6 +11,7 @@ import {
   createTestSupabase,
 } from "../../../tests/support/supabase";
 import {
+  getAdminProduct,
   getPublicProduct,
   listPublicProducts,
   type PublicProductDeps,
@@ -263,6 +264,8 @@ function fakeProductClient(row: Result, accepts: Result) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
+    is: vi.fn(() => query),
+    in: vi.fn(() => query),
     maybeSingle: vi.fn(async () => row),
   };
   const from = vi.fn(() => query);
@@ -385,6 +388,8 @@ describe("getPublicProduct", () => {
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
     expect(fake.query.eq).toHaveBeenCalledWith("status", "published");
+    // 管理者が非公開にした商品は、読まない(FR-178)。
+    expect(fake.query.is).toHaveBeenCalledWith("hidden_at", null);
     expect(fake.rpc).toHaveBeenCalledWith("producer_accepts_orders", {
       p_producer_id: PRODUCER_ID,
     });
@@ -544,6 +549,116 @@ describe("getPublicProduct", () => {
   });
 });
 
+describe("getAdminProduct(SCR-049)", () => {
+  const ACCESS_TOKEN = "access-token";
+  const adminRow = {
+    ...productRow,
+    status: "published",
+    hidden_at: "2026-12-27T01:00:00Z" as string | null,
+    updated_at: "2026-12-27T02:00:00Z",
+  };
+
+  function fakeAdminClient(row: Result, accepts: Result) {
+    const query = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      in: vi.fn(() => query),
+      maybeSingle: vi.fn(async () => row),
+    };
+    const from = vi.fn(() => query);
+    const rpc = vi.fn(async () => accepts);
+    const createUserClient = vi.fn(() => ({ from, rpc }));
+    const deps = { createUserClient } as unknown as Parameters<
+      typeof getAdminProduct
+    >[0];
+    return { deps, createUserClient, from, query, rpc };
+  }
+
+  it("その人のログインの状態で、公開した商品と保管中の商品を読み、非公開の商品も、お客さんと同じ項目で返す", async () => {
+    const fake = fakeAdminClient(
+      { data: adminRow, error: null },
+      { data: true, error: null },
+    );
+    const found = await getAdminProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID);
+    expect(fake.createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(fake.from).toHaveBeenCalledWith("products");
+    expect(fake.query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
+    // 下書きは読まない。非公開にした日時では、絞らない。
+    expect(fake.query.in).toHaveBeenCalledWith("status", [
+      "published",
+      "archived",
+    ]);
+    expect(fake.rpc).toHaveBeenCalledWith("producer_accepts_orders", {
+      p_producer_id: PRODUCER_ID,
+    });
+    expect(found).toMatchObject({
+      status: "published",
+      hiddenAt: "2026-12-27T01:00:00Z",
+      updatedAt: "2026-12-27T02:00:00Z",
+      product: {
+        productId: PRODUCT_ID,
+        producerId: PRODUCER_ID,
+        name: "おにぎりの詰め合わせ",
+        state: "available",
+        stock: 20,
+        photoPaths: productRow.photo_paths,
+      },
+    });
+  });
+
+  it("保管中の商品と、非公開でない商品も返す", async () => {
+    const fake = fakeAdminClient(
+      {
+        data: {
+          ...adminRow,
+          status: "archived",
+          hidden_at: null,
+          sales_stopped: true,
+        },
+        error: null,
+      },
+      { data: true, error: null },
+    );
+    expect(
+      await getAdminProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).toMatchObject({
+      status: "archived",
+      hiddenAt: null,
+      product: { state: "stopped" },
+    });
+  });
+
+  it("読めない商品(記録にない、下書き、管理者でない)には、null を返す", async () => {
+    const fake = fakeAdminClient(
+      { data: null, error: null },
+      { data: true, error: null },
+    );
+    expect(
+      await getAdminProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).toBeNull();
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
+  it("id の形でない値は、データベースを呼ばずに null を返す", async () => {
+    const fake = fakeAdminClient(
+      { data: adminRow, error: null },
+      { data: true, error: null },
+    );
+    expect(await getAdminProduct(fake.deps, ACCESS_TOKEN, "x")).toBeNull();
+    expect(fake.createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("データベースの誤りは、そのまま投げる", async () => {
+    const fake = fakeAdminClient(
+      { data: null, error: new Error("読めない") },
+      { data: true, error: null },
+    );
+    await expect(
+      getAdminProduct(fake.deps, ACCESS_TOKEN, PRODUCT_ID),
+    ).rejects.toThrow("読めない");
+  });
+});
+
 describe("ローカルの Supabase での、購入者に見せる商品", () => {
   const db = createTestSupabase();
   const deps: PublicProductDeps = {
@@ -660,6 +775,50 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
     for (const hidden of [draft, archived, gone]) {
       expect(await getPublicProduct(deps, hidden)).toBeNull();
     }
+  });
+
+  it("ログインしていない人は、管理者が非公開にした商品を、一覧でも、検索でも、商品ページでも読めない(FR-178)", async () => {
+    // ほかのテストの商品と重ならない言葉にする。
+    const word = `非公開${Date.now().toString(36)}`;
+    const producer = await createProducer(db);
+    await setStripeAccountState(producer.producerId, {
+      requirementsDue: false,
+      requirementsDeadline: null,
+      paymentsEnabled: true,
+    });
+    const shown = await createProduct(producer.producerId, {
+      name: `${word} 出ている商品`,
+      status: "published",
+    });
+    const hiddenByAdmin = await createProduct(producer.producerId, {
+      name: `${word} 非公開にした商品`,
+      status: "published",
+      hiddenAt: new Date(),
+    });
+
+    const listed = await listPublicProducts(deps, {
+      producerId: producer.producerId,
+      limit: 100,
+    });
+    expect(listed.products.map(({ productId }) => productId)).toEqual([shown]);
+    expect(listed.total).toBe(1);
+    const searched = await searchPublicProducts(deps, {
+      keyword: word,
+      limit: 100,
+      offset: 0,
+    });
+    expect(searched.products.map(({ productId }) => productId)).toEqual([
+      shown,
+    ]);
+    expect(await getPublicProduct(deps, shown)).not.toBeNull();
+    expect(await getPublicProduct(deps, hiddenByAdmin)).toBeNull();
+    // 行ごとの決まりも、非公開の商品の行を返さない(アプリの絞り込みに頼らない)。
+    const direct = await createTestAnonClient()
+      .from("products")
+      .select("id")
+      .in("id", [shown, hiddenByAdmin]);
+    expect(direct.error).toBeNull();
+    expect(direct.data).toEqual([{ id: shown }]);
   });
 
   it("ログインしていない人は、商品の一覧に出ている商品だけを、名前と説明の言葉で検索できる(FR-297)", async () => {

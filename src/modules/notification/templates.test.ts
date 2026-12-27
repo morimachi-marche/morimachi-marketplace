@@ -5,6 +5,8 @@ import {
   producerPageHiddenMail,
   producerPageUnhiddenMail,
   producerStripeRequirementsMail,
+  productHiddenMail,
+  productUnhiddenMail,
   secondFactorAllRemovedMail,
   secondFactorRemovedMail,
 } from "./templates";
@@ -191,5 +193,76 @@ describe("producerPageUnhiddenMail", () => {
       "次の項目を入れて保存してから、下のページで「ページを公開する」を押すと、公開されます: 表示名、売っているもの、カバー画像、プロフィール画像、紹介文",
     );
     expect(mail.text).not.toContain("公開に戻りました");
+  });
+});
+
+// 商品の非公開と、解いた通知(IF-082)の文面。商品の名前、理由、解いたときの商品の状態は、非公開の記録に残した値である(IF-105)。
+describe("productHiddenMail", () => {
+  const productUrl = "https://example.com/producer/products/p1";
+
+  it("非公開にした商品の名前、理由、すでに受けた注文は変わらないこと、編集できること、商品の更新の画面へのリンクを書く(FR-180、FR-181、FR-182)", () => {
+    const mail = productHiddenMail(
+      "p@example.com",
+      "おにぎりの詰め合わせ",
+      "アレルギーの表示がありません。\n原材料を書いてください。",
+      productUrl,
+    );
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「おにぎりの詰め合わせ」を非公開にしました",
+    );
+    expect(mail.text).toContain("新しい注文は受け付けません");
+    expect(mail.text).toContain("すでに受けた注文は、変わりません。");
+    expect(mail.text).toContain(
+      "理由:\nアレルギーの表示がありません。\n原材料を書いてください。",
+    );
+    expect(mail.text).toContain("非公開の間も編集できます");
+    expect(mail.text).toContain(productUrl);
+  });
+});
+
+describe("productUnhiddenMail", () => {
+  const productUrl = "https://example.com/producer/products/p1";
+  const mailFor = (state: { archived: boolean; salesStopped: boolean }) =>
+    productUnhiddenMail(
+      "p@example.com",
+      "おにぎりの詰め合わせ",
+      "修正を確認しました。",
+      state,
+      productUrl,
+    );
+
+  it("販売中の商品は、お客さんに表示され、注文を受け付けていることと、理由を書く(FR-224)", () => {
+    const mail = mailFor({ archived: false, salesStopped: false });
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「おにぎりの詰め合わせ」の非公開を解きました",
+    );
+    expect(mail.text).toContain("注文を受け付けています");
+    expect(mail.text).toContain("理由:\n修正を確認しました。");
+    expect(mail.text).not.toContain("保管中");
+    expect(mail.text).not.toContain("販売停止中");
+    expect(mail.text).toContain(productUrl);
+  });
+
+  it("非公開の間に販売を止めた商品は、販売停止中であることと、再開の仕方を書く(FR-183)", () => {
+    const mail = mailFor({ archived: false, salesStopped: true });
+
+    expect(mail.text).toContain("販売停止中のため、注文は受け付けていません");
+    expect(mail.text).toContain("販売を再開する");
+    expect(mail.text).not.toContain("注文を受け付けています");
+    expect(mail.text).not.toContain("保管中");
+  });
+
+  it("非公開の間に保管した商品は、お客さんに表示されていないことと、戻し方を書く(FR-183)", () => {
+    // 保管中の商品は、販売も止まっている。保管中であることだけを書く。
+    const mail = mailFor({ archived: true, salesStopped: true });
+
+    expect(mail.text).toContain("保管中のため、お客さんには表示されていません");
+    expect(mail.text).toContain("保管を解除する");
+    expect(mail.text).not.toContain("販売停止中");
+    expect(mail.text).not.toContain("注文を受け付けています");
   });
 });

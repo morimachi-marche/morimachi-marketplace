@@ -175,14 +175,14 @@
 | FR-174 | SYS-041、AUTH-012、AUTH-031 |  |  |  |
 | FR-175 | SYS-041、ENT-025、AUTH-039、SCR-057 |  |  |  |
 | FR-176 | SYS-041、AUTH-030、AUTH-031 |  |  |  |
-| FR-177 | SYS-035、TRN-048、ENT-009、AUTH-039、SCR-049 |  |  |  |
-| FR-178 | SYS-035、TRN-048、AUTH-039、SCR-008、SCR-009 |  |  |  |
+| FR-177 | SYS-035、TRN-048、ENT-009、AUTH-039、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、非公開にするボタンが出ない(FR-177)」 |
+| FR-178 | SYS-025、SYS-035、TRN-048、AUTH-039、OPS-051、SCR-008、SCR-009 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
 | FR-179 | SYS-035、TRN-048 |  |  |  |
-| FR-180 | SYS-035、SYS-040、TRN-048、IF-082 |  |  |  |
-| FR-181 | SYS-035、TRN-048、SCR-038 |  |  |  |
+| FR-180 | SYS-035、SYS-040、TRN-048、ENT-012、IF-082、SCR-037、SCR-038 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
+| FR-181 | SYS-035、TRN-048、SCR-038 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
 | FR-182 | SYS-035、TRN-048 |  |  |  |
-| FR-183 | SYS-035、TRN-048、SCR-049 |  |  |  |
-| FR-184 | SYS-035、TRN-048、ENT-012、SCR-049 |  |  |  |
+| FR-183 | SYS-035、TRN-048、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
+| FR-184 | SYS-035、TRN-048、ENT-012、AUTH-036、SCR-007、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
 | FR-185 | SYS-041、ENT-027、AUTH-039、SCR-006、SCR-017、SCR-020 |  |  |  |
 | FR-186 | SYS-041、ENT-027、AUTH-039、SCR-006、SCR-017、SCR-034 |  |  |  |
 | FR-187 | SYS-041、ENT-027、AUTH-039、SCR-006、SCR-017、SCR-033 |  |  |  |
@@ -201,7 +201,7 @@
 | FR-200 | SYS-039、AUTH-039、SCR-055 |  |  |  |
 | FR-201 | SYS-041 |  |  |  |
 | FR-202 | SYS-033、SYS-041、AUTH-014、AUTH-018 |  |  |  |
-| FR-203 | SYS-035、TRN-048、SCR-049 |  |  |  |
+| FR-203 | SYS-035、TRN-048、AUTH-039、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」 |
 | FR-204 | SYS-041、ENT-025、AUTH-035、AUTH-036、AUTH-037 |  |  |  |
 | FR-205 | SYS-041、AUTH-035 |  |  |  |
 | FR-206 | SYS-033、TRN-034 | `supabase/tests/database/producer_consent.test.sql`「退会した会員のメールアドレスへの招待は、会員がいないものとして返す(FR-206)」<br>`supabase/tests/database/producer_consent.test.sql`「退会した会員のアカウントには、生産者の役割を付けない(FR-206)」<br>`supabase/tests/database/producer_consent.test.sql`「退会した会員を指しているアカウントを渡しても、会員にしない(FR-206)」 |  |  |
@@ -219,10 +219,10 @@
 | FR-218 | SYS-033、SYS-034、TRN-034、AUTH-016、SCR-032 | `supabase/tests/database/producer_consent.test.sql`「期限を過ぎたリンクでは、同意できない」 |  |  |
 | FR-219 | SYS-033、SYS-034、AUTH-014、AUTH-018 | `src/modules/producer/invitations.test.ts`「送り直すと、前のメールは送らず(IF-106)、新しいリンクのメールだけを送る(FR-219、FR-249)」<br>`src/modules/producer/invitations.test.ts`「あとの書き込みは先の確定を待ち、招待は1つ、使えるリンクも1つになる」<br>`supabase/tests/database/producer_invitations.test.sql`「送り直すと、前のリンクは使えなくなる(FR-219、FR-249)」<br>`src/modules/producer/invitations.test.ts`「一覧の行から送り直すと、同じ招待に新しいリンクを出し、前のメールは送らない(FR-219、FR-249、IF-106)」<br>`supabase/tests/database/producer_invitations.test.sql`「まだ受けられていない招待は、一覧の行から送り直せる(FR-219)」<br>`supabase/tests/database/producer_invitations.test.sql`「一覧の行から送り直すと、前のリンクは使えなくなり、新しいリンクだけが使える(FR-219、FR-249)」 |  | `tests/e2e/producer-invitation.spec.ts`「生産者の一覧から招待を送り、送り直し、取り消す(FR-001、FR-004、FR-219、FR-230、FR-231)」 |
 | FR-220 | SYS-033、AUTH-016、SCR-023 | `src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
-| FR-221 | SYS-035、TRN-048、SCR-049 |  |  |  |
+| FR-221 | SYS-035、TRN-048、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
 | FR-222 | SYS-039、TRN-053、TRN-057、SCR-020、SCR-034 |  |  |  |
 | FR-223 | SYS-034、SYS-040、TRN-038、IF-081 |  |  |  |
-| FR-224 | SYS-035、SYS-040、TRN-048、IF-082 |  |  |  |
+| FR-224 | SYS-035、SYS-040、TRN-048、ENT-012、IF-082 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
 | FR-225 | SYS-036、IF-024、IF-025、SCR-018、ADR-0012 |  |  |  |
 | FR-226 | SYS-033、AUTH-022、SCR-004、SCR-028 | `src/app/second-factor/methods/actions.test.ts`「追加を終えたら、新しいトークンを置き、登録の知らせを送って、手段の画面を開き直す(FR-226、FR-228)」<br>`src/modules/account/second-factor-name.test.ts`「手段の名前と発行者の名前に、同じ日時を入れる。コロンとスラッシュは入らない(FR-226、FR-247、SCR-004)」<br>`src/modules/account/second-factor-name.test.ts`「手段の名前から、認証アプリの行に出る発行者の名前を求める。番号も同じにする(FR-226、FR-247、SCR-004)」<br>`src/modules/account/second-factor-name.test.ts`「今の手段の名前と重なるときは、手段の名前と発行者の名前に同じ番号を付ける(FR-226、SCR-004)」<br>`src/modules/account/second-factor-methods.test.ts`「追加を始める操作は、not_signed_in を返し、手段を作らない」<br>`src/modules/account/second-factor-methods.test.ts`「追加を終える操作は、not_signed_in を返し、追加を記録しない」<br>`src/modules/account/second-factor-methods.test.ts`「違うコードは、間違いを1回数え、invalid_code を返す」<br>`src/modules/account/second-factor-methods.test.ts`「違うコードで、間違いの数が止める数に届いたときは、locked を返す」<br>`src/modules/account/second-factor-methods.test.ts`「間違いが続いて止まっているときは、正しいコードでも locked を返し、追加を記録しない」<br>`src/modules/account/second-factor-methods.test.ts`「追加の記録を%sときは、rejected と新しいトークンを返す」<br>`src/modules/account/second-factor-methods.test.ts`「%sには、null を返す」<br>`src/modules/account/second-factor-methods.test.ts`「追加を始めるときに、Supabase の認証が%sときは、%s を返す」<br>`src/modules/account/second-factor-methods.test.ts`「追加を終える操作で、形の違うコードは、Supabase の認証に送らず、間違いとして数えずに、invalid_code を返す」<br>`src/modules/account/second-factor-methods.test.ts`「追加を終える操作で、%sときは、コードを送らず、間違いとして数えずに、restart を返す」<br>`src/modules/account/second-factor-methods.test.ts`「追加を終える操作で、Supabase の認証が手段を見つけられないときは、間違いとして数えずに、restart を返す」<br>`src/modules/account/second-factor-methods.test.ts`「追加を終える操作で、Supabase の認証が回数の制限で断ったときは、間違いとして数えずに、rate_limited を返す」<br>`src/modules/account/second-factor-methods.test.ts`「手段の画面は、その人の確認済みの手段だけを並べ、確かめ直しから10分の間かを返す(FR-226、SCR-028)」<br>`src/modules/account/second-factor-methods.test.ts`「追加を始めると、前に終えなかった手段を消し、今の手段と重ならない名前で、認証アプリの手段を作る(FR-226、SCR-004)」<br>`src/modules/account/second-factor-methods.test.ts`「追加を終えると、データベースに記録し、新しいトークンと登録の知らせの id を返す(FR-226、FR-228)」<br>`src/app/second-factor/methods/actions.test.ts`「この画面のログインの状態を渡し、モジュールの結果をそのまま返す(FR-226)」 | `tests/integration/second-factor-methods.test.ts`「パスワードと今の手段のコードで確かめ直してから10分の間だけ、2つ目の手段を足せる。足すと登録の知らせを記録する(FR-226、FR-228、FR-251)」 | `tests/e2e/second-factor.spec.ts`「2つ目の手段を足すと、どちらの手段でもログインでき、1つを消すと、ほかの端末はログインを求められる(FR-226、FR-227、FR-244、FR-250、FR-251)」 |
 | FR-227 | SYS-033、SCR-004、SCR-028 | `src/app/second-factor/methods/actions.test.ts`「コードの空白を除いて渡し、合ったら、トークンを置き、印の Cookie を両方の入口のパスで消し、知らせを送って、手段の画面へ移る(AUTH-027、AUTH-029、FR-227)」 |  | `tests/e2e/second-factor.spec.ts`「手段のない管理者は、リンクを開いて認証アプリを登録すると、2つ目の登録を勧められ、管理者の画面に入れ、次からはコードでログインできる(FR-147、FR-227、FR-236、FR-247)」<br>`tests/e2e/second-factor.spec.ts`「2つ目の手段を足すと、どちらの手段でもログインでき、1つを消すと、ほかの端末はログインを求められる(FR-226、FR-227、FR-244、FR-250、FR-251)」 |
@@ -345,6 +345,7 @@
 | FR-345 | SCR-061 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
 | FR-346 | SYS-035、ENT-009、SCR-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-034、FR-346)」 |
 | FR-347 | SYS-035、ENT-009、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
+| FR-348 | SYS-035、AUTH-039、SCR-048、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、非公開にするボタンが出ない(FR-177)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |

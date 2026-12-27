@@ -14,6 +14,10 @@ import {
   createProducer,
 } from "../../../tests/support/producer-fixtures";
 import {
+  addProductHideNotice,
+  createProduct,
+} from "../../../tests/support/product-fixtures";
+import {
   createTestNotificationDeps,
   fakeMailSender,
   findNotification,
@@ -179,6 +183,87 @@ describe("sendNotification", () => {
 
     expect(delivered[0].mail.text).toContain("公開に戻りました");
     expect(delivered[0].mail.text).not.toContain("まだ準備中です");
+  });
+
+  it("商品を非公開にした通知には、記録に残した商品の名前と理由と、商品の更新の画面へのリンクを入れる(IF-082、FR-180)", async () => {
+    const producer = await createProducer(db);
+    const productId = await createProduct(producer.producerId, {
+      name: "今の名前",
+      status: "published",
+    });
+    const notificationId = await addProductHideNotice(
+      db,
+      {
+        productId,
+        producerId: producer.producerId,
+        name: "非公開にしたときの名前",
+      },
+      { action: "hidden", reason: "アレルギーの表示がありません。\n2行目" },
+    );
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, notificationId)).toBe("sent");
+
+    expect(delivered[0].mail.to).toBe(producer.email);
+    // 商品の名前は、記録に残した、非公開にしたときの名前である(IF-105)。
+    expect(delivered[0].mail.subject).toBe(
+      "【森町マルシェ】商品「非公開にしたときの名前」を非公開にしました",
+    );
+    expect(delivered[0].mail.text).toContain(
+      "理由:\nアレルギーの表示がありません。\n2行目",
+    );
+    expect(delivered[0].mail.text).toContain(
+      `${testSiteUrl}/producer/products/${productId}`,
+    );
+  });
+
+  it("商品の非公開を解いた通知には、理由と、記録に残した、解いたときの商品の状態を入れる(IF-082、FR-224)", async () => {
+    const producer = await createProducer(db);
+    const productId = await createProduct(producer.producerId, {
+      name: "りんご",
+      status: "published",
+    });
+    const product = {
+      productId,
+      producerId: producer.producerId,
+      name: "りんご",
+    };
+    const selling = await addProductHideNotice(db, product, {
+      action: "unhidden",
+      reason: "修正を確認しました。",
+      restoredStatus: "published",
+      restoredSalesStopped: false,
+    });
+    const archived = await addProductHideNotice(db, product, {
+      action: "unhidden",
+      reason: "修正を確認しました。",
+      restoredStatus: "archived",
+      restoredSalesStopped: true,
+    });
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, selling)).toBe("sent");
+    expect(await sendNotification(deps, archived)).toBe("sent");
+
+    expect(delivered[0].mail.to).toBe(producer.email);
+    expect(delivered[0].mail.subject).toBe(
+      "【森町マルシェ】商品「りんご」の非公開を解きました",
+    );
+    expect(delivered[0].mail.text).toContain("理由:\n修正を確認しました。");
+    expect(delivered[0].mail.text).toContain("注文を受け付けています");
+    expect(delivered[0].mail.text).toContain(
+      `${testSiteUrl}/producer/products/${productId}`,
+    );
+    expect(delivered[1].mail.text).toContain("保管中のため");
+    expect(delivered[1].mail.text).not.toContain("注文を受け付けています");
   });
 
   it("会員に登録できない知らせは、管理者のメールアドレスに送る(IF-085)", async () => {

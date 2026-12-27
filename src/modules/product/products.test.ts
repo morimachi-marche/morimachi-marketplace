@@ -824,7 +824,7 @@ describe("getOwnProduct と listOwnProducts", () => {
     expect(fake.from).toHaveBeenCalledWith("products");
     expect(fake.query.select).toHaveBeenNthCalledWith(
       1,
-      "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at, photo_paths",
+      "id, status, name, price, stock, unit_label, sales_stopped, sales_stop_note, updated_at, hidden_at, photo_paths",
       { count: "exact" },
     );
     // 行ごとの決まりに任せず、その森びとの商品に絞る。件数も、その森びとの商品の数になる。
@@ -1069,6 +1069,46 @@ describe("productListStatus", () => {
     ).toBe("soldOut");
     expect(
       productListStatus({ status: "published", salesStopped: false, stock: 1 }),
+    ).toBe("selling");
+  });
+
+  it("管理者が非公開にした商品は、販売中でも、販売を止めていても、在庫が0でも「非公開」(FR-177)", () => {
+    const hiddenAt = "2026-12-27T01:00:00Z";
+    for (const [salesStopped, stock] of [
+      [false, 5],
+      [true, 5],
+      [false, 0],
+    ] as const) {
+      expect(
+        productListStatus({
+          status: "published",
+          salesStopped,
+          stock,
+          hiddenAt,
+        }),
+      ).toBe("hidden");
+    }
+  });
+
+  it("保管中の商品は、非公開でも「保管中」(森びとが自分で下げたことが分かるようにする)", () => {
+    expect(
+      productListStatus({
+        status: "archived",
+        salesStopped: true,
+        stock: 5,
+        hiddenAt: "2026-12-27T01:00:00Z",
+      }),
+    ).toBe("archived");
+  });
+
+  it("非公開にした日時が null の商品は、今までどおりの札になる", () => {
+    expect(
+      productListStatus({
+        status: "published",
+        salesStopped: false,
+        stock: 1,
+        hiddenAt: null,
+      }),
     ).toBe("selling");
   });
 });
