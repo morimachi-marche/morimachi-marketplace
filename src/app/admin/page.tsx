@@ -40,7 +40,7 @@ async function AdminHome() {
       <Link href={PRODUCERS_PATH} className="mt-6 block underline">
         森びとの一覧
       </Link>
-      {/* 商品(管理者)(SCR-049)へ移る。商品をさがし、非公開にし、非公開を解く */}
+      {/* 商品(管理者)(SCR-049)へ移る。商品をさがし、公開停止にし、公開停止を解除する */}
       <Link href={ADMIN_PRODUCTS_PATH} className="mt-6 block underline">
         商品
       </Link>

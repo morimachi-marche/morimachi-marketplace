@@ -16,7 +16,7 @@ import {
   PRODUCT_HIDE_MESSAGES,
 } from "../state";
 
-// 商品の詳細と、理由を入れるページ(非公開にする、解く)と、内容を確かめるページで使う読み取りと表示。
+// 商品の詳細と、理由を入れるページ(公開停止にする、解除する)と、内容を確かめるページで使う読み取りと表示。
 export type AdminProductTarget = {
   accessToken: string;
   admin: AdminProduct;
@@ -58,7 +58,7 @@ export async function readAdminProductTarget(
       producerId: product.producerId,
       producerName:
         profile?.displayName ?? profile?.legalNotice?.sellerName ?? null,
-      // 森びとの行は、商品が指すため、ないことは起きない。起きたときは、役割が外れたものとして扱う(非公開にする入口を出さない)。
+      // 森びとの行は、商品が指すため、ないことは起きない。起きたときは、役割が外れたものとして扱う(公開停止にする入口を出さない)。
       producerRemoved: producer === null || producer.removedAt !== null,
     },
   };

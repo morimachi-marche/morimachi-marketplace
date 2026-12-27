@@ -62,7 +62,7 @@ describe("5分ごとの処理の入口", () => {
     expect(productMocks.replaceHiddenProductPhotos).not.toHaveBeenCalled();
   });
 
-  it("秘密の値が合う呼び出しは、メールの送り直しと、非公開にしたページの画像と、非公開にした商品の写真の置き換えを呼び、成功を返す(OPS-035、OPS-051)", async () => {
+  it("秘密の値が合う呼び出しは、メールの送り直しと、公開停止にしたページの画像と、公開停止にした商品の写真の置き換えを呼び、成功を返す(OPS-035、OPS-051)", async () => {
     const response = await GET(request(`Bearer ${secret}`));
 
     expect(response.status).toBe(200);

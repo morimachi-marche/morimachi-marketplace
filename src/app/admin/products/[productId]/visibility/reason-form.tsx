@@ -19,16 +19,16 @@ const TEXTS = {
   hide: {
     action: submitProductHide,
     hint: "森びとに、メールと、商品の画面で、そのまま伝わります。どこを、どう修正すればよいかが分かるように書いてください。",
-    button: "商品を非公開にする",
+    button: "商品を公開停止にする",
   },
   unhide: {
     action: submitProductUnhide,
     hint: "森びとに、メールで、そのまま伝わります。",
-    button: "非公開を解く",
+    button: "公開停止を解除する",
   },
 } as const;
 
-// 商品を非公開にする理由と、解く理由のフォーム(SCR-049。FR-177、FR-221)。理由は必須で、上限は maxLength 文字。
+// 商品を公開停止にする理由と、解除する理由のフォーム(SCR-049。FR-177、FR-221)。理由は必須で、上限は maxLength 文字。
 // 誤りを返したときは、入れた理由を入力欄に残す。送信の間は押せなくし、続けて2回送られないようにする。
 // 2回送られても、2回目は何も変えず、記録と通知は増えない(データベースの関数)。
 export function ReasonForm({

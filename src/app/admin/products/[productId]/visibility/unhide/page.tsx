@@ -12,20 +12,20 @@ import {
 import { UnhideConfirmation } from "../confirmation-view";
 
 export const metadata: Metadata = {
-  title: "商品の非公開を解く",
+  title: "商品の公開停止を解除する",
   robots: { index: false, follow: false },
 };
 
-// 商品の非公開を解く前の、理由を入れるページ(SCR-049 の操作。FR-183、FR-221)。
-// 解くと、お客さんに商品が見えるようになるため、何が起きるかを示し、理由を入れてから解く。
-// 開いただけでは、何も変えない。解くのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
+// 商品の公開停止を解除する前の、理由を入れるページ(SCR-049 の操作。FR-183、FR-221)。
+// 解除すると、お客さんに商品が見えるようになるため、何が起きるかを示し、理由を入れてから解除する。
+// 開いただけでは、何も変えない。解除するのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function ProductUnhidePage({
   params,
 }: PageProps<"/admin/products/[productId]/visibility/unhide">) {
   return (
     <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">商品の非公開を解く</h1>
+      <h1 className="font-heading text-title">商品の公開停止を解除する</h1>
       {/* セッションは、リクエストのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
         <Confirmation params={params} />

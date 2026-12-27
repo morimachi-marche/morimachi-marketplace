@@ -1072,7 +1072,7 @@ describe("productListStatus", () => {
     ).toBe("selling");
   });
 
-  it("管理者が非公開にした商品は、販売中でも、販売を止めていても、在庫が0でも「非公開」(FR-177)", () => {
+  it("管理者が公開停止にした商品は、販売中でも、販売を止めていても、在庫が0でも「公開停止」(FR-177)", () => {
     const hiddenAt = "2026-12-27T01:00:00Z";
     for (const [salesStopped, stock] of [
       [false, 5],
@@ -1090,7 +1090,7 @@ describe("productListStatus", () => {
     }
   });
 
-  it("保管中の商品は、非公開でも「保管中」(森びとが自分で下げたことが分かるようにする)", () => {
+  it("保管中の商品は、公開停止でも「保管中」(森びとが自分で下げたことが分かるようにする)", () => {
     expect(
       productListStatus({
         status: "archived",
@@ -1101,7 +1101,7 @@ describe("productListStatus", () => {
     ).toBe("archived");
   });
 
-  it("非公開にした日時が null の商品は、今までどおりの札になる", () => {
+  it("公開停止にした日時が null の商品は、今までどおりの札になる", () => {
     expect(
       productListStatus({
         status: "published",

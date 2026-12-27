@@ -17,8 +17,8 @@ import {
 // 状態を変える操作は、GET では受けず、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者かは、求めのたびに確かめ(AUTH-030)、モジュールとデータベースの関数の両方でも確かめる(AUTH-039、SYS-018)。
 
-// 商品を非公開にする(FR-177、FR-178、FR-180、FR-184)。理由を入れるページのフォームから受ける。
-// オーナーとスタッフの両方が使える。非公開にしたときは、応答のあとに、森びとへ通知を送る(IF-082、IF-105)。
+// 商品を公開停止にする(FR-177、FR-178、FR-180、FR-184)。理由を入れるページのフォームから受ける。
+// オーナーとスタッフの両方が使える。公開停止にしたときは、応答のあとに、森びとへ通知を送る(IF-082、IF-105)。
 // 結果は、商品の詳細のページに示す。
 export async function submitProductHide(
   _previous: ProductHideFormState,
@@ -47,8 +47,8 @@ export async function submitProductHide(
   }
 }
 
-// 商品の非公開を解く(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、非公開にする操作と同じである。
-// 役割が外れた森びとの商品の非公開を解いたときは、通知はない(FR-224)。
+// 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、公開停止にする操作と同じである。
+// 役割が外れた森びとの商品の公開停止を解除したときは、通知はない(FR-224)。
 export async function submitProductUnhide(
   _previous: ProductHideFormState,
   formData: FormData,

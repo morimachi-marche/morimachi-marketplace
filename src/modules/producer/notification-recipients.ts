@@ -107,16 +107,16 @@ export async function getProducerStripeNoticeRecipient(
   };
 }
 
-// 生産者のページの非公開と、解いた通知(IF-111)の宛先と、伝える中身。中身は、非公開の記録(ENT-037)から読む。
-// 理由と、解いたときに生産者がページを公開していたか、足りなかった公開の項目は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。
+// 生産者のページの公開停止と、解除した通知(IF-111)の宛先と、伝える中身。中身は、公開停止の記録(ENT-037)から読む。
+// 理由と、解除したときに生産者がページを公開していたか、足りなかった公開の項目は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。
 // 宛先は、生産者の会員のメールアドレスである。会員を読めないとき(退会した会員)は null を返し、メールを送らない。
 export type ProducerPageHideNoticeRecipient = {
   to: string;
   action: PageHideAction;
   reason: string;
-  // 解いたときに、生産者がページを公開していたか。公開していたページは、解くと公開に戻っている(FR-305)。非公開にした通知では false。
+  // 解除したときに、生産者がページを公開していたか。公開していたページは、解除すると公開に戻っている(FR-305)。公開停止にした通知では false。
   pagePublished: boolean;
-  // 解いたときに、公開の5つの項目(FR-294)のうち足りなかった項目。公開していたページでは、空である。
+  // 解除したときに、公開の5つの項目(FR-294)のうち足りなかった項目。公開していたページでは、空である。
   missingFields: PagePublishField[];
 };
 
@@ -138,7 +138,7 @@ export async function getProducerPageHideNoticeRecipient(
     return null;
   }
   if (record.action !== "hidden" && record.action !== "unhidden") {
-    throw new Error(`非公開の記録の操作が分かりません: ${record.action}`);
+    throw new Error(`公開停止の記録の操作が分かりません: ${record.action}`);
   }
   const recipient = await deps.getMemberRecipient(record.producers.member_id);
   if (!recipient) {
@@ -153,7 +153,7 @@ export async function getProducerPageHideNoticeRecipient(
   };
 }
 
-// 生産者に送る通知の宛先。ほかのモジュールが持つ通知(商品の非公開と、解いた通知。IF-082)が、宛先を読むのに使う(SYS-043)。
+// 生産者に送る通知の宛先。ほかのモジュールが持つ通知(商品の公開停止と、解除した通知。IF-082)が、宛先を読むのに使う(SYS-043)。
 // 宛先は、生産者の会員のメールアドレスである。記録にない生産者と、会員を読めないとき(退会した会員)は null を返す。
 export async function getProducerRecipient(
   deps: Pick<ProducerReadDeps, "db" | "getMemberRecipient">,

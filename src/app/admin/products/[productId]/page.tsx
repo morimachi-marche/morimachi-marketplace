@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// 商品の詳細(SCR-049)。管理者が、商品を非公開にし、非公開を解くページへ進め(FR-177、FR-183)、その記録を示す(FR-184、SCR-007)。
-// 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。役割が外れた森びとの商品も開ける(非公開のまま残った商品を解くため)。
+// 商品の詳細(SCR-049)。管理者が、商品を公開停止にし、公開停止を解除するページへ進め(FR-177、FR-183)、その記録を示す(FR-184、SCR-007)。
+// 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。役割が外れた森びとの商品も開ける(公開停止のまま残った商品を解除するため)。
 export default function AdminProductPage({
   params,
   searchParams,

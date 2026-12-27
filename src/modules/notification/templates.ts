@@ -256,7 +256,7 @@ const pageMissingFieldLabels: Record<PageMissingField, string> = {
   introduction: "紹介文",
 };
 
-// 生産者のページを非公開にした通知(IF-111。FR-302)。理由は、管理者が入れた文のまま入れる。
+// 生産者のページを公開停止にした通知(IF-111。FR-302)。理由は、管理者が入れた文のまま入れる。
 export function producerPageHiddenMail(
   to: string,
   reason: string,
@@ -264,25 +264,25 @@ export function producerPageHiddenMail(
 ): Mail {
   return {
     to,
-    subject: `【${siteName}】あなたのページを非公開にしました`,
+    subject: `【${siteName}】あなたのページを公開停止にしました`,
     text: [
-      `${siteName}が、あなたの森びとのページを非公開にしました。今は、お客さんには「準備中」と表示されます。`,
+      `${siteName}が、あなたの森びとのページを公開停止にしました。今は、お客さんには「準備中」と表示されます。`,
       "商品と注文は、変わりません。",
       "",
       "理由:",
       reason,
       "",
-      "ページの内容は、非公開の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
+      "ページの内容は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
       "",
       profileUrl,
       "",
-      `内容を修正すると、${siteName}が確認して、非公開を解きます。`,
+      `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
 
-// 生産者のページの非公開を解いた通知(IF-111。FR-306)。ページは、非公開にする前の状態に戻る(FR-305)。
-// 生産者が公開していなかったページは、解いても準備中のままのため、まだ準備中であることと、公開の仕方(足りない項目があれば、
+// 生産者のページの公開停止を解除した通知(IF-111。FR-306)。ページは、公開停止にする前の状態に戻る(FR-305)。
+// 生産者が公開していなかったページは、解除しても準備中のままのため、まだ準備中であることと、公開の仕方(足りない項目があれば、
 // その項目)を入れる。公開に戻ったと受け取られないようにするためである。
 export function producerPageUnhiddenMail(
   to: string,
@@ -303,9 +303,9 @@ export function producerPageUnhiddenMail(
       ];
   return {
     to,
-    subject: `【${siteName}】あなたのページの非公開を解きました`,
+    subject: `【${siteName}】あなたのページの公開停止を解除しました`,
     text: [
-      `${siteName}が、あなたの森びとのページの非公開を解きました。`,
+      `${siteName}が、あなたの森びとのページの公開停止を解除しました。`,
       ...state,
       "",
       "理由:",
@@ -318,8 +318,8 @@ export function producerPageUnhiddenMail(
   };
 }
 
-// 商品を非公開にした通知(IF-082。FR-180)。理由は、管理者が入れた文のまま入れる。
-// 商品の名前は、非公開にしたときの名前である(送り直しでも同じ文面にするため。IF-105)。
+// 商品を公開停止にした通知(IF-082。FR-180)。理由は、管理者が入れた文のまま入れる。
+// 商品の名前は、公開停止にしたときの名前である(送り直しでも同じ文面にするため。IF-105)。
 export function productHiddenMail(
   to: string,
   productName: string,
@@ -328,24 +328,24 @@ export function productHiddenMail(
 ): Mail {
   return {
     to,
-    subject: `【${siteName}】商品「${productName}」を非公開にしました`,
+    subject: `【${siteName}】商品「${productName}」を公開停止にしました`,
     text: [
-      `${siteName}が、あなたの商品「${productName}」を非公開にしました。今は、お客さんには表示されず、新しい注文は受け付けません。`,
+      `${siteName}が、あなたの商品「${productName}」を公開停止にしました。今は、お客さんには表示されず、新しい注文は受け付けません。`,
       "すでに受けた注文は、変わりません。発送などの対応は、これまでどおり行ってください。",
       "",
       "理由:",
       reason,
       "",
-      "商品は、非公開の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
+      "商品は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
       "",
       productUrl,
       "",
-      `内容を修正すると、${siteName}が確認して、非公開を解きます。`,
+      `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
 
-// 商品の非公開を解いた通知(IF-082。FR-224)。非公開の間に森びとが保管した商品と、販売を止めた商品は、解いても、
+// 商品の公開停止を解除した通知(IF-082。FR-224)。公開停止の間に森びとが保管した商品と、販売を止めた商品は、解除しても、
 // お客さんが買える状態には戻らない(FR-183)。そのことと、戻し方を入れる。販売に戻ったと受け取られないようにするためである。
 export function productUnhiddenMail(
   to: string,
@@ -361,9 +361,9 @@ export function productUnhiddenMail(
       : "商品は、お客さんに表示されています。";
   return {
     to,
-    subject: `【${siteName}】商品「${productName}」の非公開を解きました`,
+    subject: `【${siteName}】商品「${productName}」の公開停止を解除しました`,
     text: [
-      `${siteName}が、あなたの商品「${productName}」の非公開を解きました。`,
+      `${siteName}が、あなたの商品「${productName}」の公開停止を解除しました。`,
       stateText,
       "",
       "理由:",

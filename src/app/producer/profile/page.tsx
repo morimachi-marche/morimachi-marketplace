@@ -90,7 +90,7 @@ async function ProducerProfile({
     // 行は、生産者の役割が付くときに作るため、役割が外れていない生産者では起きない。
     throw new Error("生産者の公開の情報の行がありません");
   }
-  // 管理者が非公開にしているときだけ、理由を読む(FR-302)。
+  // 管理者が公開停止にしているときだけ、理由を読む(FR-302)。
   const pageState = producerPageState(page);
   const hideReason =
     pageState === "hidden" ? await getOwnProducerPageHideReason(owner) : null;

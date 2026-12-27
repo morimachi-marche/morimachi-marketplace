@@ -112,7 +112,7 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.text).not.toContain(`${testSiteUrl}/login`);
   });
 
-  it("生産者のページを非公開にした通知には、記録に残した理由と、生産者の情報の画面へのリンクを入れる(IF-111、FR-302)", async () => {
+  it("生産者のページを公開停止にした通知には、記録に残した理由と、生産者の情報の画面へのリンクを入れる(IF-111、FR-302)", async () => {
     const producer = await createProducer(db);
     const notificationId = await addProducerPageHideNotice(
       db,
@@ -128,14 +128,14 @@ describe("sendNotification", () => {
     expect(await sendNotification(deps, notificationId)).toBe("sent");
 
     expect(delivered[0].mail.to).toBe(producer.email);
-    expect(delivered[0].mail.subject).toContain("非公開にしました");
+    expect(delivered[0].mail.subject).toContain("公開停止にしました");
     expect(delivered[0].mail.text).toContain(
       "理由:\nカバー画像を差し替えてください。\n2行目",
     );
     expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer/profile`);
   });
 
-  it("生産者のページの非公開を解いた通知には、理由と、記録に残した足りない項目を入れる(IF-111、FR-306)", async () => {
+  it("生産者のページの公開停止を解除した通知には、理由と、記録に残した足りない項目を入れる(IF-111、FR-306)", async () => {
     const producer = await createProducer(db);
     const notificationId = await addProducerPageHideNotice(
       db,
@@ -155,13 +155,13 @@ describe("sendNotification", () => {
     expect(await sendNotification(deps, notificationId)).toBe("sent");
 
     expect(delivered[0].mail.to).toBe(producer.email);
-    expect(delivered[0].mail.subject).toContain("非公開を解きました");
+    expect(delivered[0].mail.subject).toContain("公開停止を解除しました");
     expect(delivered[0].mail.text).toContain("理由:\n修正を確認しました。");
     expect(delivered[0].mail.text).toContain("まだ準備中です");
     expect(delivered[0].mail.text).toContain("カバー画像、紹介文");
   });
 
-  it("森びとが公開していたページの非公開を解いた通知には、公開に戻ったことを入れる(IF-111、FR-306)", async () => {
+  it("森びとが公開していたページの公開停止を解除した通知には、公開に戻ったことを入れる(IF-111、FR-306)", async () => {
     const producer = await createProducer(db);
     const notificationId = await addProducerPageHideNotice(
       db,
@@ -185,7 +185,7 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.text).not.toContain("まだ準備中です");
   });
 
-  it("商品を非公開にした通知には、記録に残した商品の名前と理由と、商品の更新の画面へのリンクを入れる(IF-082、FR-180)", async () => {
+  it("商品を公開停止にした通知には、記録に残した商品の名前と理由と、商品の更新の画面へのリンクを入れる(IF-082、FR-180)", async () => {
     const producer = await createProducer(db);
     const productId = await createProduct(producer.producerId, {
       name: "今の名前",
@@ -196,7 +196,7 @@ describe("sendNotification", () => {
       {
         productId,
         producerId: producer.producerId,
-        name: "非公開にしたときの名前",
+        name: "公開停止にしたときの名前",
       },
       { action: "hidden", reason: "アレルギーの表示がありません。\n2行目" },
     );
@@ -209,9 +209,9 @@ describe("sendNotification", () => {
     expect(await sendNotification(deps, notificationId)).toBe("sent");
 
     expect(delivered[0].mail.to).toBe(producer.email);
-    // 商品の名前は、記録に残した、非公開にしたときの名前である(IF-105)。
+    // 商品の名前は、記録に残した、公開停止にしたときの名前である(IF-105)。
     expect(delivered[0].mail.subject).toBe(
-      "【森町マルシェ】商品「非公開にしたときの名前」を非公開にしました",
+      "【森町マルシェ】商品「公開停止にしたときの名前」を公開停止にしました",
     );
     expect(delivered[0].mail.text).toContain(
       "理由:\nアレルギーの表示がありません。\n2行目",
@@ -221,7 +221,7 @@ describe("sendNotification", () => {
     );
   });
 
-  it("商品の非公開を解いた通知には、理由と、記録に残した、解いたときの商品の状態を入れる(IF-082、FR-224)", async () => {
+  it("商品の公開停止を解除した通知には、理由と、記録に残した、解除したときの商品の状態を入れる(IF-082、FR-224)", async () => {
     const producer = await createProducer(db);
     const productId = await createProduct(producer.producerId, {
       name: "りんご",
@@ -255,7 +255,7 @@ describe("sendNotification", () => {
 
     expect(delivered[0].mail.to).toBe(producer.email);
     expect(delivered[0].mail.subject).toBe(
-      "【森町マルシェ】商品「りんご」の非公開を解きました",
+      "【森町マルシェ】商品「りんご」の公開停止を解除しました",
     );
     expect(delivered[0].mail.text).toContain("理由:\n修正を確認しました。");
     expect(delivered[0].mail.text).toContain(

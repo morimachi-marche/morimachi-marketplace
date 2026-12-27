@@ -111,11 +111,11 @@ describe("producerInvitationMail", () => {
   });
 });
 
-// 生産者のページの非公開と、解いた通知(IF-111)の文面。理由と足りない項目は、非公開の記録に残した値である(IF-105)。
+// 生産者のページの公開停止と、解除した通知(IF-111)の文面。理由と足りない項目は、公開停止の記録に残した値である(IF-105)。
 describe("producerPageHiddenMail", () => {
   const profileUrl = "https://example.com/producer/profile";
 
-  it("非公開にしたこと、理由、商品と注文は変わらないこと、編集できること、生産者の情報の画面へのリンクを書く(FR-302、FR-303)", () => {
+  it("公開停止にしたこと、理由、商品と注文は変わらないこと、編集できること、生産者の情報の画面へのリンクを書く(FR-302、FR-303)", () => {
     const mail = producerPageHiddenMail(
       "p@example.com",
       "カバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
@@ -124,13 +124,13 @@ describe("producerPageHiddenMail", () => {
 
     expect(mail.to).toBe("p@example.com");
     expect(mail.subject).toBe(
-      "【森町マルシェ】あなたのページを非公開にしました",
+      "【森町マルシェ】あなたのページを公開停止にしました",
     );
     expect(mail.text).toContain(
       "理由:\nカバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
     );
     expect(mail.text).toContain("商品と注文は、変わりません。");
-    expect(mail.text).toContain("非公開の間も編集できます");
+    expect(mail.text).toContain("公開停止の間も編集できます");
     expect(mail.text).toContain(profileUrl);
   });
 });
@@ -148,7 +148,7 @@ describe("producerPageUnhiddenMail", () => {
     );
 
     expect(mail.subject).toBe(
-      "【森町マルシェ】あなたのページの非公開を解きました",
+      "【森町マルシェ】あなたのページの公開停止を解除しました",
     );
     expect(mail.text).toContain("公開に戻りました");
     expect(mail.text).toContain("理由:\n修正を確認しました。");
@@ -196,11 +196,11 @@ describe("producerPageUnhiddenMail", () => {
   });
 });
 
-// 商品の非公開と、解いた通知(IF-082)の文面。商品の名前、理由、解いたときの商品の状態は、非公開の記録に残した値である(IF-105)。
+// 商品の公開停止と、解除した通知(IF-082)の文面。商品の名前、理由、解除したときの商品の状態は、公開停止の記録に残した値である(IF-105)。
 describe("productHiddenMail", () => {
   const productUrl = "https://example.com/producer/products/p1";
 
-  it("非公開にした商品の名前、理由、すでに受けた注文は変わらないこと、編集できること、商品の更新の画面へのリンクを書く(FR-180、FR-181、FR-182)", () => {
+  it("公開停止にした商品の名前、理由、すでに受けた注文は変わらないこと、編集できること、商品の更新の画面へのリンクを書く(FR-180、FR-181、FR-182)", () => {
     const mail = productHiddenMail(
       "p@example.com",
       "おにぎりの詰め合わせ",
@@ -210,14 +210,14 @@ describe("productHiddenMail", () => {
 
     expect(mail.to).toBe("p@example.com");
     expect(mail.subject).toBe(
-      "【森町マルシェ】商品「おにぎりの詰め合わせ」を非公開にしました",
+      "【森町マルシェ】商品「おにぎりの詰め合わせ」を公開停止にしました",
     );
     expect(mail.text).toContain("新しい注文は受け付けません");
     expect(mail.text).toContain("すでに受けた注文は、変わりません。");
     expect(mail.text).toContain(
       "理由:\nアレルギーの表示がありません。\n原材料を書いてください。",
     );
-    expect(mail.text).toContain("非公開の間も編集できます");
+    expect(mail.text).toContain("公開停止の間も編集できます");
     expect(mail.text).toContain(productUrl);
   });
 });
@@ -238,7 +238,7 @@ describe("productUnhiddenMail", () => {
 
     expect(mail.to).toBe("p@example.com");
     expect(mail.subject).toBe(
-      "【森町マルシェ】商品「おにぎりの詰め合わせ」の非公開を解きました",
+      "【森町マルシェ】商品「おにぎりの詰め合わせ」の公開停止を解除しました",
     );
     // 注文を受け付けているかは、森びとの状態でも変わるため、書かない。
     expect(mail.text).toContain("商品は、お客さんに表示されています。");
@@ -250,7 +250,7 @@ describe("productUnhiddenMail", () => {
     expect(mail.text).toContain(productUrl);
   });
 
-  it("非公開の間に販売を止めた商品は、販売停止中であることと、再開の仕方を書く(FR-183)", () => {
+  it("公開停止の間に販売を止めた商品は、販売停止中であることと、再開の仕方を書く(FR-183)", () => {
     const mail = mailFor({ archived: false, salesStopped: true });
 
     expect(mail.text).toContain("販売停止中のため、注文は受け付けていません");
@@ -259,7 +259,7 @@ describe("productUnhiddenMail", () => {
     expect(mail.text).not.toContain("保管中");
   });
 
-  it("非公開の間に保管した商品は、お客さんに表示されていないことと、戻し方を書く(FR-183)", () => {
+  it("公開停止の間に保管した商品は、お客さんに表示されていないことと、戻し方を書く(FR-183)", () => {
     // 保管中の商品は、販売も止まっている。保管中であることだけを書く。
     const mail = mailFor({ archived: true, salesStopped: true });
 

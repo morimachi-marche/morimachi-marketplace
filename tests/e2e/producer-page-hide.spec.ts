@@ -9,7 +9,7 @@ import {
 } from "../support/producer-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
-// 管理者が、生産者の詳細(SCR-048)から、生産者のページを非公開にし、非公開を解く流れを、本番と同じビルドで、
+// 管理者が、生産者の詳細(SCR-048)から、生産者のページを公開停止にし、公開停止を解除する流れを、本番と同じビルドで、
 // 画面から確かめる(基本設計書の TST-003。FR-300〜FR-307)。
 // 管理者は、スタッフで作る(TST-023)。生産者は、別のブラウザーでログインする。
 // 管理者だけが変えられること、読める範囲、記録と通知の中身は、pgTAP のテスト
@@ -19,8 +19,8 @@ test.use({ actionTimeout: 10_000 });
 
 const password = "correct-horse-battery";
 
-const hideLink = "ページを非公開にする";
-const unhideLink = "非公開を解く";
+const hideLink = "ページを公開停止にする";
+const unhideLink = "公開停止を解除する";
 const hideReason =
   "カバー画像に、ほかの店の写真が使われています。\n差し替えてください。";
 
@@ -53,7 +53,7 @@ async function signInAsProducer(page: Page, email: string): Promise<void> {
   ).toBeVisible();
 }
 
-test("スタッフが、理由を入れて、生産者のページを非公開にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)", async ({
+test("スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)", async ({
   page,
   browser,
 }) => {
@@ -61,7 +61,7 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   const staff = await createStaff(db, { password });
   const producer = await createProducer(db, { password });
   await setProducerPage(producer.producerId, {
-    displayName: "非公開の確かめ農園",
+    displayName: "公開停止の確かめ農園",
     introduction: "山の上で育てています。",
   });
   await addProducerPageArticles(producer.producerId, [
@@ -75,7 +75,7 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   const visitor = await visitorContext.newPage();
   await visitor.goto(publicPath);
   await expect(
-    visitor.getByRole("heading", { level: 1, name: "非公開の確かめ農園" }),
+    visitor.getByRole("heading", { level: 1, name: "公開停止の確かめ農園" }),
   ).toBeVisible();
 
   const producerContext = await browser.newContext();
@@ -88,13 +88,13 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   await signInAsAdmin(page, staff);
   await page.goto(detailPath);
   await expect(
-    visibleMain(page).getByText("今の状態: 非公開にしていない"),
+    visibleMain(page).getByText("今の状態: 公開停止にしていない"),
   ).toBeVisible();
   await expect(
-    visibleMain(page).getByText("非公開にした記録はありません。"),
+    visibleMain(page).getByText("公開停止にした記録はありません。"),
   ).toBeVisible();
 
-  // 理由を入れるページを開いただけでは、何も変えない。理由を入れないと、非公開にできない(FR-300)。
+  // 理由を入れるページを開いただけでは、何も変えない。理由を入れないと、公開停止にできない(FR-300)。
   await page.getByRole("link", { name: hideLink, exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`${detailPath}/page-visibility/hide$`),
@@ -108,17 +108,17 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   ).toBeVisible();
   await visitor.reload();
   await expect(
-    visitor.getByRole("heading", { level: 1, name: "非公開の確かめ農園" }),
+    visitor.getByRole("heading", { level: 1, name: "公開停止の確かめ農園" }),
   ).toBeVisible();
 
-  // 理由を入れて押すと、非公開になり、記録が、理由と操作した管理者とともに出る(FR-300、FR-307)。
+  // 理由を入れて押すと、公開停止になり、記録が、理由と操作した管理者とともに出る(FR-300、FR-307)。
   await page.getByLabel("理由").fill(hideReason);
   await page.getByRole("button", { name: hideLink, exact: true }).click();
   await expect(page).toHaveURL(/\?result=page_hidden$/);
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "森びとのページを非公開にしました。" }),
+      .filter({ hasText: "森びとのページを公開停止にしました。" }),
   ).toBeVisible();
   const records = visibleMain(page)
     .getByRole("listitem")
@@ -126,7 +126,7 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
       hasText: `操作した管理者: ${staff.email}`,
     });
   await expect(records).toHaveCount(1);
-  await expect(records.first()).toContainText("非公開にした");
+  await expect(records.first()).toContainText("公開停止にした");
   await expect(records.first()).toContainText("差し替えてください。");
   await expect(
     page.getByRole("link", { name: hideLink, exact: true }),
@@ -148,20 +148,20 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   );
   await expect(visitor.locator('meta[property="og:image"]')).toHaveCount(0);
 
-  // 管理者は、非公開のページの内容を、お客さんと同じ表示で確かめられる。
+  // 管理者は、公開停止のページの内容を、お客さんと同じ表示で確かめられる。
   await page.getByRole("link", { name: "ページの内容を確かめる" }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/page-preview$`));
   await expect(
-    page.getByRole("heading", { level: 1, name: "非公開の確かめ農園" }),
+    page.getByRole("heading", { level: 1, name: "公開停止の確かめ農園" }),
   ).toBeVisible();
-  await expect(page.getByText("このページは、非公開です。")).toBeVisible();
+  await expect(page.getByText("このページは、公開停止です。")).toBeVisible();
   await expect(page.getByText("土へのこだわり")).toBeVisible();
   await expect(page.getByRole("button", { name: "シェアする" })).toHaveCount(0);
 
-  // 生産者の情報の画面に、非公開であることと理由が出る。自分のページへのリンクは出ない(FR-302)。
+  // 生産者の情報の画面に、公開停止であることと理由が出る。自分のページへのリンクは出ない(FR-302)。
   await producerPage.reload();
   const notice = producerPage.getByRole("note").filter({
-    hasText: "森町マルシェが、あなたのページを非公開にしています",
+    hasText: "森町マルシェが、あなたのページを公開停止にしています",
   });
   await expect(notice).toBeVisible();
   await expect(notice).toContainText(
@@ -169,12 +169,12 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   );
   await expect(notice).toContainText("差し替えてください。");
   await expect(
-    visibleMain(producerPage).getByText("非公開", { exact: true }),
+    visibleMain(producerPage).getByText("公開停止", { exact: true }),
   ).toBeVisible();
   await expect(
     producerPage.getByRole("link", { name: "自分のページを見る" }),
   ).toHaveCount(0);
-  // 非公開の間は、公開の操作を出さず、解かれると公開に戻ることを示す(FR-304、FR-305)。
+  // 公開停止の間は、公開の操作を出さず、解除されると公開に戻ることを示す(FR-304、FR-305)。
   await expect(
     producerPage.getByRole("button", { name: "ページを公開する" }),
   ).toHaveCount(0);
@@ -183,11 +183,11 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   ).toHaveCount(0);
   await expect(
     visibleMain(producerPage).getByText(
-      "非公開が解かれると、ページは公開に戻ります。",
+      "公開停止が解除されると、ページは公開に戻ります。",
     ),
   ).toBeVisible();
 
-  // 非公開の間も、生産者は、ページの情報を更新できる(FR-303)。保存しても、公開には戻らない(FR-304)。
+  // 公開停止の間も、生産者は、ページの情報を更新できる(FR-303)。保存しても、公開には戻らない(FR-304)。
   await producerPage
     .getByLabel("売っているもの", { exact: true })
     .fill("直した野菜");
@@ -203,18 +203,18 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
     visitor.getByRole("heading", { level: 1, name: "準備中の森びと" }),
   ).toBeVisible();
 
-  // 商品の一覧でも、「シェアする」の代わりに、非公開であることを示す(FR-309)。
+  // 商品の一覧でも、「シェアする」の代わりに、公開停止であることを示す(FR-309)。
   await producerPage.goto("/producer/products");
   await expect(
     producerPage.getByRole("heading", {
-      name: "あなたのページは、非公開になっています",
+      name: "あなたのページは、公開停止になっています",
     }),
   ).toBeVisible();
   await expect(
     producerPage.getByRole("button", { name: "シェアする" }),
   ).toHaveCount(0);
 
-  // 管理者が、理由を入れて解くと、公開に戻り、非公開の間に生産者が変えた内容が出る(FR-304、FR-305)。
+  // 管理者が、理由を入れて解除すると、公開に戻り、公開停止の間に生産者が変えた内容が出る(FR-304、FR-305)。
   await page.goto(detailPath);
   await page.getByRole("link", { name: unhideLink, exact: true }).click();
   await expect(page).toHaveURL(
@@ -230,13 +230,13 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "森びとのページの非公開を解きました。" }),
+      .filter({ hasText: "森びとのページの公開停止を解除しました。" }),
   ).toBeVisible();
   await expect(records).toHaveCount(2);
-  await expect(records.first()).toContainText("非公開を解いた");
+  await expect(records.first()).toContainText("公開停止を解除した");
   await expect(records.first()).toContainText("差し替えを確認しました。");
   await expect(
-    visibleMain(page).getByText("今の状態: 非公開にしていない"),
+    visibleMain(page).getByText("今の状態: 公開停止にしていない"),
   ).toBeVisible();
 
   const unhiddenNotifications = await db
@@ -249,14 +249,14 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
 
   await visitor.reload();
   await expect(
-    visitor.getByRole("heading", { level: 1, name: "非公開の確かめ農園" }),
+    visitor.getByRole("heading", { level: 1, name: "公開停止の確かめ農園" }),
   ).toBeVisible();
   await expect(visitor.getByText("直した野菜")).toBeVisible();
 
   await producerPage.goto("/producer/profile");
   await expect(
     producerPage.getByRole("note").filter({
-      hasText: "森町マルシェが、あなたのページを非公開にしています",
+      hasText: "森町マルシェが、あなたのページを公開停止にしています",
     }),
   ).toHaveCount(0);
   await expect(
@@ -267,7 +267,7 @@ test("スタッフが、理由を入れて、生産者のページを非公開�
   await producerContext.close();
 });
 
-test("役割が外れた生産者と、記録にない生産者では、非公開にする入口もボタンも出ない(FR-300)", async ({
+test("役割が外れた生産者と、記録にない生産者では、公開停止にする入口もボタンも出ない(FR-300)", async ({
   page,
 }) => {
   const db = createTestSupabase();
@@ -275,7 +275,7 @@ test("役割が外れた生産者と、記録にない生産者では、非公�
   const removed = await createProducer(db, { removed: true });
   await signInAsAdmin(page, staff);
   const message =
-    "役割が外れた森びとのページは、お客さんが開けないため、非公開にできません。";
+    "役割が外れた森びとのページは、お客さんが開けないため、公開停止にできません。";
 
   await page.goto(`/admin/producers/${removed.producerId}`);
   await expect(visibleMain(page).getByText(message)).toBeVisible();
@@ -294,12 +294,12 @@ test("役割が外れた生産者と、記録にない生産者では、非公�
     page.getByRole("button", { name: hideLink, exact: true }),
   ).toHaveCount(0);
 
-  // 非公開でないページの、解くページを直接開いても、ボタンは出ない。
+  // 公開停止でないページの、解除するページを直接開いても、ボタンは出ない。
   await page.goto(
     `/admin/producers/${removed.producerId}/page-visibility/unhide`,
   );
   await expect(
-    page.getByRole("alert").filter({ hasText: "非公開ではないため" }),
+    page.getByRole("alert").filter({ hasText: "公開停止ではないため" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: unhideLink, exact: true }),
@@ -314,11 +314,11 @@ test("役割が外れた生産者と、記録にない生産者では、非公�
         .getByRole("alert")
         .filter({ hasText: "この森びとは見つかりません。" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: /非公開/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /公開停止/ })).toHaveCount(0);
   }
 });
 
-test("ログインしていない人と、生産者の本人は、非公開に関わる管理者のページを開けず、管理者の入口へ移る(AUTH-008、FR-304)", async ({
+test("ログインしていない人と、生産者の本人は、公開停止に関わる管理者のページを開けず、管理者の入口へ移る(AUTH-008、FR-304)", async ({
   page,
 }) => {
   const db = createTestSupabase();

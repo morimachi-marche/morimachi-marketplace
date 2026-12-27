@@ -46,7 +46,7 @@ const STATUS: Record<
 > = {
   draft: { kind: "preparing", label: "下書き" },
   archived: { kind: "archived", label: "保管中" },
-  hidden: { kind: "stopped", label: "非公開" },
+  hidden: { kind: "stopped", label: "公開停止" },
   selling: { kind: "selling", label: "販売中" },
   stopped: { kind: "stopped", label: "販売停止中" },
   soldOut: { kind: "soldOut", label: "在庫切れ" },
@@ -68,7 +68,7 @@ export function ProductListView({
   hideReasons,
 }: {
   products: ProductSummary[];
-  // 管理者が非公開にした商品の、理由(FR-180)。商品の id ごと。非公開の商品がないときは、空である。
+  // 管理者が公開停止にした商品の、理由(FR-180)。商品の id ごと。公開停止の商品がないときは、空である。
   hideReasons: Record<string, string>;
   // 表示ごとの商品の数。
   counts: Record<OwnProductsView, number>;
@@ -80,7 +80,7 @@ export function ProductListView({
   producerId: string;
   displayName: string | null;
   // 森びとのページの状態。「シェアする」は、公開しているときだけ示す(FR-309)。準備中のページは、広めても中身がないため、
-  // 公開への案内を示す。管理者が非公開にしているページでは、非公開であることを示す(FR-301)。
+  // 公開への案内を示す。管理者が公開停止にしているページでは、公開停止であることを示す(FR-301)。
   pageState: ProducerPageState;
   // 操作のあとに示す文。
   message: string | null;
@@ -141,7 +141,7 @@ export function ProductListView({
             {pageState === "public"
               ? "あなたのページを、Instagram や LINE で知らせましょう"
               : pageState === "hidden"
-                ? "あなたのページは、非公開になっています"
+                ? "あなたのページは、公開停止になっています"
                 : "ページを公開すると、Instagram や LINE で知らせられます"}
           </h2>
           {pageState === "public" ? (
@@ -169,7 +169,7 @@ export function ProductListView({
           ) : pageState === "hidden" ? (
             <>
               <p>
-                森町マルシェが、あなたのページを非公開にしています。商品と注文は、変わりません。
+                森町マルシェが、あなたのページを公開停止にしています。商品と注文は、変わりません。
               </p>
               <TextLink
                 href={PROFILE_PATH}
@@ -304,12 +304,12 @@ export function ProductItem({
   page: number;
   view: OwnProductsView;
   siteUrl: string;
-  // 管理者が非公開にした理由。非公開でない商品と、記録を読めなかったときは null。
+  // 管理者が公開停止にした理由。公開停止でない商品と、記録を読めなかったときは null。
   hideReason: string | null;
 }) {
   const status = productListStatus(product);
   const published = product.status === "published";
-  // 管理者が非公開にしているか(FR-177)。非公開の商品は、お客さんが商品ページを開けないため、知らせるボタンを出さない。
+  // 管理者が公開停止にしているか(FR-177)。公開停止の商品は、お客さんが商品ページを開けないため、知らせるボタンを出さない。
   const hidden = product.hiddenAt !== null;
   const name = product.name ?? "名前のない下書き";
   const url = new URL(productPagePath(product.productId), siteUrl).toString();

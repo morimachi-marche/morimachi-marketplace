@@ -77,7 +77,7 @@ from unnest(array[
 ]::regprocedure[]) f;
 
 -- 用意: 管理者 A(オーナー。ログインを終えた a1 と、2段階認証の途中の a2)、B(スタッフ)、C(外されたスタッフ)、会員 D。
--- 森びと P1(公開。支払いの受け付けが有効)、P2(公開。支払いの受け付けが無効)、P3(準備中)、P4(管理者が非公開にした)、
+-- 森びと P1(公開。支払いの受け付けが有効)、P2(公開。支払いの受け付けが無効)、P3(準備中)、P4(管理者が公開停止にした)、
 -- P5(商品を公開したあとで、役割が外れた)、P6(公開)。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
@@ -145,7 +145,7 @@ create function pg_temp.photo(p_producer integer, p_number integer) returns text
 $$;
 grant execute on function pg_temp.photo(integer, integer) to anon, authenticated;
 
--- 森びとのページ。どの森びとも、5つの項目を持ち、公開している。そのあと、P3 を準備中に、P4 を管理者の非公開にする。
+-- 森びとのページ。どの森びとも、5つの項目を持ち、公開している。そのあと、P3 を準備中に、P4 を管理者の公開停止にする。
 update public.producer_profiles pp
 set display_name = '店' || right(pp.producer_id::text, 1)
 where pp.producer_id::text like '30000000-0000-0000-0000-00000000000_';
@@ -274,7 +274,7 @@ select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id)
    from private.producer_list_public_matching(now(), null,
      array[pg_temp.producer(2), pg_temp.producer(3), pg_temp.producer(4), pg_temp.producer(5)], 100, 0)),
-  '2', 'id で絞り込んでも、一覧に出ていない森びと(準備中、非公開、役割が外れた)は返さない'
+  '2', 'id で絞り込んでも、一覧に出ていない森びと(準備中、公開停止、役割が外れた)は返さない'
 );
 
 -- セクションを作る: 管理者だけ。
@@ -413,7 +413,7 @@ select is(pg_temp.add_item('商品', pg_temp.producer(1)), 'not_listed', '商品
 select is(pg_temp.add_item('商品', gen_random_uuid()), 'not_listed', '記録にない商品は、足せない');
 select is(pg_temp.add_item('商品', null), 'not_listed', 'id が空(null)のときは、足せない');
 select is(pg_temp.add_item('店', pg_temp.producer(3)), 'not_listed', '準備中のページの森びとは、足せない');
-select is(pg_temp.add_item('店', pg_temp.producer(4)), 'not_listed', '管理者が非公開にしたページの森びとは、足せない');
+select is(pg_temp.add_item('店', pg_temp.producer(4)), 'not_listed', '管理者が公開停止にしたページの森びとは、足せない');
 select is(pg_temp.add_item('店', pg_temp.producer(5)), 'not_listed', '役割が外れた森びとは、足せない');
 select is(pg_temp.add_item('店', pg_temp.product('A')), 'not_listed', '森びとのセクションに、商品は足せない');
 select is((select count(*)::integer from public.home_section_items), 0, '断ったときは、何も足さない');
@@ -509,12 +509,12 @@ update public.products set status = 'archived', sales_stopped = true where name 
 update public.producer_pages set hidden_at = now() where producer_id = pg_temp.producer(2);
 set local role anon;
 select is(pg_temp.public_products('商品', 24), 'A1,C2,F3,G4/4', '保管中に移した商品は返さず、残りを詰めて数える');
-select is(pg_temp.public_producers('店', 24), '61,12/2', '管理者が非公開にした森びとは返さず、残りを詰めて数える');
+select is(pg_temp.public_producers('店', 24), '61,12/2', '管理者が公開停止にした森びとは返さず、残りを詰めて数える');
 reset role;
 select is(pg_temp.items('商品') || '/' || pg_temp.items('店'), 'A,B,C,F,G/6,2,1', '一覧に出なくなっても、登録は残る');
 update public.producer_pages set hidden_at = null where producer_id = pg_temp.producer(2);
 set local role anon;
-select is(pg_temp.public_producers('店', 24), '61,22,13/3', '非公開を解くと、もとの位置に戻る');
+select is(pg_temp.public_producers('店', 24), '61,22,13/3', '公開停止を解除すると、もとの位置に戻る');
 reset role;
 
 -- 出すものが1件もないセクションは、返さない。

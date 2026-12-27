@@ -223,7 +223,7 @@ function fakeClient(result: Result) {
 describe("producerPageState", () => {
   const publishedAt = "2026-12-24T03:00:00+00:00";
 
-  it("森びとが公開し、管理者が非公開にしていなければ、公開している", () => {
+  it("森びとが公開し、管理者が公開停止にしていなければ、公開している", () => {
     expect(producerPageState({ publishedAt, hiddenAt: null })).toBe("public");
   });
 
@@ -233,7 +233,7 @@ describe("producerPageState", () => {
     );
   });
 
-  it("管理者が非公開にしたページは、森びとが公開していても、していなくても、非公開である", () => {
+  it("管理者が公開停止にしたページは、森びとが公開していても、していなくても、公開停止である", () => {
     const hiddenAt = "2026-12-23T03:00:00+00:00";
     expect(producerPageState({ publishedAt, hiddenAt })).toBe("hidden");
     expect(producerPageState({ publishedAt: null, hiddenAt })).toBe("hidden");
@@ -276,7 +276,7 @@ describe("ページの情報の読み取り", () => {
     publishedAt: "2026-12-24T03:00:00+00:00",
   };
 
-  it("管理者が非公開にした日時を、そのまま返す(FR-300)", async () => {
+  it("管理者が公開停止にした日時を、そのまま返す(FR-300)", async () => {
     const fake = fakeClient({
       data: { ...row, hidden_at: "2026-12-23T03:00:00+00:00" },
       error: null,

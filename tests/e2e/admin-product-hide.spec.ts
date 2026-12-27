@@ -12,7 +12,7 @@ import {
 import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase, openTestDatabase } from "../support/supabase";
 
-// 管理者が、「商品」のページ(SCR-049)で商品をさがし、理由を入れて非公開にし、非公開を解く流れを、本番と同じビルドで、
+// 管理者が、「商品」のページ(SCR-049)で商品をさがし、理由を入れて公開停止にし、公開停止を解除する流れを、本番と同じビルドで、
 // 画面から確かめる(基本設計書の TST-003。FR-177〜FR-184、FR-203、FR-221、FR-224)。
 // 管理者は、スタッフで作る(TST-023)。森びとと、お客さんは、別のブラウザーで開く。
 // 管理者だけが変えられること、読める範囲、記録と通知の中身は、pgTAP のテスト
@@ -22,8 +22,8 @@ test.use({ actionTimeout: 10_000 });
 
 const password = "correct-horse-battery";
 
-const hideLink = "商品を非公開にする";
-const unhideLink = "非公開を解く";
+const hideLink = "商品を公開停止にする";
+const unhideLink = "公開停止を解除する";
 const hideReason =
   "アレルギーの表示がありません。\n原材料を、すべて書いてください。";
 
@@ -77,13 +77,13 @@ function uniqueWord(): string {
   return `e2e${randomUUID().replaceAll("-", "").slice(0, 10)}`;
 }
 
-test("スタッフが、商品をさがし、理由を入れて非公開にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)", async ({
+test("スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)", async ({
   page,
   browser,
 }) => {
   const db = createTestSupabase();
   const staff = await createStaff(db, { password });
-  const producer = await createSellingProducer("非公開の確かめ農園");
+  const producer = await createSellingProducer("公開停止の確かめ農園");
   const word = uniqueWord();
   const name = `${word} おにぎりの詰め合わせ`;
   const otherName = `${word} 梅干し`;
@@ -110,7 +110,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await signInAsProducer(producerPage, producer.email);
   await expect(
     producerPage.getByRole("note").filter({
-      hasText: "この商品は、非公開になっています",
+      hasText: "この商品は、公開停止になっています",
     }),
   ).toHaveCount(0);
 
@@ -121,7 +121,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
     .click();
   await expect(page).toHaveURL(/\/admin\/products$/);
   await expect(
-    page.getByRole("heading", { level: 2, name: "非公開にしている商品" }),
+    page.getByRole("heading", { level: 2, name: "公開停止にしている商品" }),
   ).toBeVisible();
   const search = page.getByRole("search");
   await search.getByLabel("商品の名前か、商品ページのアドレス").fill(word);
@@ -147,18 +147,18 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   ).toBeVisible();
   await expect(visibleMain(page).getByText(name).first()).toBeVisible();
   await expect(
-    visibleMain(page).getByText("今の状態: 非公開にしていない"),
+    visibleMain(page).getByText("今の状態: 公開停止にしていない"),
   ).toBeVisible();
   await expect(
-    visibleMain(page).getByText("非公開にした記録はありません。"),
+    visibleMain(page).getByText("公開停止にした記録はありません。"),
   ).toBeVisible();
 
-  // 理由を入れるページを開いただけでは、何も変えない。理由を入れないと、非公開にできない(FR-177)。
+  // 理由を入れるページを開いただけでは、何も変えない。理由を入れないと、公開停止にできない(FR-177)。
   await page.getByRole("link", { name: hideLink, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/visibility/hide$`));
   await expect(
     visibleMain(page).getByText(
-      "テキストの誤りや説明の不足は、非公開の理由になりません。",
+      "テキストの誤りや説明の不足は、公開停止の理由になりません。",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: hideLink, exact: true }).click();
@@ -168,18 +168,18 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await visitor.reload();
   await expect(visitor.getByRole("heading", { level: 1, name })).toBeVisible();
 
-  // 理由を入れて押すと、非公開になり、記録が、理由と操作した管理者とともに出る(FR-177、FR-184)。
+  // 理由を入れて押すと、公開停止になり、記録が、理由と操作した管理者とともに出る(FR-177、FR-184)。
   await page.getByLabel("理由").fill(hideReason);
   await page.getByRole("button", { name: hideLink, exact: true }).click();
   await expect(page).toHaveURL(/\?result=hidden$/);
   await expect(
-    page.getByRole("status").filter({ hasText: "商品を非公開にしました。" }),
+    page.getByRole("status").filter({ hasText: "商品を公開停止にしました。" }),
   ).toBeVisible();
   const records = visibleMain(page)
     .getByRole("listitem")
     .filter({ hasText: `操作した管理者: ${staff.email}` });
   await expect(records).toHaveCount(1);
-  await expect(records.first()).toContainText("非公開にした");
+  await expect(records.first()).toContainText("公開停止にした");
   await expect(records.first()).toContainText(
     "原材料を、すべて書いてください。",
   );
@@ -212,42 +212,44 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
     visitor.getByRole("main").getByRole("link", { name: new RegExp(name) }),
   ).toHaveCount(0);
 
-  // 管理者は、非公開の商品の内容を、お客さんと同じ表示で確かめられる。
+  // 管理者は、公開停止の商品の内容を、お客さんと同じ表示で確かめられる。
   await page.getByRole("link", { name: "商品の内容を確かめる" }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/preview$`));
   // 管理者に向けた案内は、お客さんと同じ表示(main)の外に置いてある。
   await expect(
-    page.getByText("この商品は、非公開です。お客さんには表示されていません。"),
+    page.getByText(
+      "この商品は、公開停止です。お客さんには表示されていません。",
+    ),
   ).toBeVisible();
   await expect(visibleMain(page).getByText(name).first()).toBeVisible();
   await expect(
     page.getByRole("button", { name: "この商品をシェアする" }),
   ).toHaveCount(0);
 
-  // 「商品」のページの「非公開にしている商品」に、理由とともに並ぶ。
+  // 「商品」のページの「公開停止にしている商品」に、理由とともに並ぶ。
   await page.goto("/admin/products");
   const hiddenList = visibleMain(page).getByRole("list", {
-    name: "非公開にしている商品",
+    name: "公開停止にしている商品",
   });
   const hiddenItem = hiddenList.getByRole("listitem").filter({ hasText: name });
   await expect(hiddenItem).toHaveCount(1);
   await expect(hiddenItem).toContainText("アレルギーの表示がありません。");
   await expect(
-    hiddenItem.getByText("森びとが、非公開のあとに編集しました"),
+    hiddenItem.getByText("森びとが、公開停止のあとに編集しました"),
   ).toHaveCount(0);
 
-  // 森びとの商品の一覧に、非公開であることと理由が出る。お客さんに知らせるボタンは出ない(FR-180)。
+  // 森びとの商品の一覧に、公開停止であることと理由が出る。お客さんに知らせるボタンは出ない(FR-180)。
   await producerPage.reload();
   const item = visibleMain(producerPage)
     .getByRole("listitem")
     .filter({ hasText: name });
   const notice = item.getByRole("note").filter({
-    hasText: "この商品は、非公開になっています",
+    hasText: "この商品は、公開停止になっています",
   });
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("アレルギーの表示がありません。");
   await expect(notice).toContainText("原材料を、すべて書いてください。");
-  await expect(item.getByText("非公開", { exact: true })).toBeVisible();
+  await expect(item.getByText("公開停止", { exact: true })).toBeVisible();
   await expect(item.getByRole("button", { name: "シェアする" })).toHaveCount(0);
   const otherItem = visibleMain(producerPage)
     .getByRole("listitem")
@@ -255,7 +257,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await expect(otherItem.getByRole("note")).toHaveCount(0);
   await expect(otherItem.getByText("販売中", { exact: true })).toBeVisible();
 
-  // 非公開の間も、森びとは、商品を編集できる(FR-181)。保存しても、表示には戻らない(FR-203)。
+  // 公開停止の間も、森びとは、商品を編集できる(FR-181)。保存しても、表示には戻らない(FR-203)。
   await notice.getByRole("link", { name: "この商品を編集する" }).click();
   await expect(producerPage).toHaveURL(
     new RegExp(`/producer/products/${productId}$`),
@@ -263,7 +265,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await expect(
     producerPage.getByRole("heading", {
       level: 1,
-      name: "非公開の商品を編集する",
+      name: "公開停止の商品を編集する",
     }),
   ).toBeVisible();
   await expect(
@@ -303,10 +305,10 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await expect(
     visibleMain(page)
       .getByRole("note")
-      .filter({ hasText: "森びとが、非公開のあとに商品を編集しました" }),
+      .filter({ hasText: "森びとが、公開停止のあとに商品を編集しました" }),
   ).toBeVisible();
 
-  // 管理者が、理由を入れて解くと、非公開の間に森びとが変えた内容で、表示に戻る(FR-183、FR-221)。
+  // 管理者が、理由を入れて解除すると、公開停止の間に森びとが変えた内容で、表示に戻る(FR-183、FR-221)。
   await page.getByRole("link", { name: unhideLink, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/visibility/unhide$`));
   await page.getByRole("button", { name: unhideLink, exact: true }).click();
@@ -317,10 +319,12 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await page.getByRole("button", { name: unhideLink, exact: true }).click();
   await expect(page).toHaveURL(/\?result=unhidden$/);
   await expect(
-    page.getByRole("status").filter({ hasText: "商品の非公開を解きました。" }),
+    page
+      .getByRole("status")
+      .filter({ hasText: "商品の公開停止を解除しました。" }),
   ).toBeVisible();
   await expect(
-    visibleMain(page).getByText("今の状態: 非公開にしていない"),
+    visibleMain(page).getByText("今の状態: 公開停止にしていない"),
   ).toBeVisible();
   await expect(
     visibleMain(page)
@@ -328,7 +332,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
       .filter({ hasText: `操作した管理者: ${staff.email}` }),
   ).toHaveCount(2);
 
-  // 解いた通知が、1件記録される(FR-224)。
+  // 解除した通知が、1件記録される(FR-224)。
   const unhiddenNotifications = await db
     .from("sent_notifications")
     .select("id")
@@ -344,7 +348,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await producerPage.goto("/producer/products");
   await expect(
     visibleMain(producerPage).getByRole("note").filter({
-      hasText: "この商品は、非公開になっています",
+      hasText: "この商品は、公開停止になっています",
     }),
   ).toHaveCount(0);
 
@@ -352,7 +356,7 @@ test("スタッフが、商品をさがし、理由を入れて非公開にす�
   await producerContext.close();
 });
 
-test("森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、非公開にするボタンが出ない(FR-177)", async ({
+test("森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)", async ({
   page,
 }) => {
   const db = createTestSupabase();
@@ -378,7 +382,7 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
   });
 
   await signInAsAdmin(page, staff);
-  // 森びとの詳細から移ると、その森びとの、公開した商品だけが並ぶ(下書きと、非公開でない保管中の商品は並ばない)。
+  // 森びとの詳細から移ると、その森びとの、公開した商品だけが並ぶ(下書きと、公開停止でない保管中の商品は並ばない)。
   await page.goto(`/admin/producers/${producer.producerId}`);
   await page.getByRole("link", { name: "この森びとの商品を見る" }).click();
   await expect(page).toHaveURL(
@@ -407,12 +411,12 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
     {
       productId: archived,
       message:
-        "保管中の商品は、お客さんに表示されていないため、非公開にできません。",
+        "保管中の商品は、お客さんに表示されていないため、公開停止にできません。",
     },
     {
       productId: removedProduct,
       message:
-        "役割が外れた森びとの商品は、お客さんが開けないため、非公開にできません。",
+        "役割が外れた森びとの商品は、お客さんが開けないため、公開停止にできません。",
     },
   ];
   for (const { productId, message } of cases) {
@@ -431,10 +435,10 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
       page.getByRole("button", { name: hideLink, exact: true }),
     ).toHaveCount(0);
   }
-  // 非公開でない商品の、解くページを直接開いても、ボタンは出ない。
+  // 公開停止でない商品の、解除するページを直接開いても、ボタンは出ない。
   await page.goto(`/admin/products/${published}/visibility/unhide`);
   await expect(
-    page.getByRole("alert").filter({ hasText: "非公開ではないため" }),
+    page.getByRole("alert").filter({ hasText: "公開停止ではないため" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: unhideLink, exact: true }),
@@ -447,7 +451,7 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
     await expect(
       page.getByRole("alert").filter({ hasText: "この商品は見つかりません。" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: /非公開/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /公開停止/ })).toHaveCount(0);
   }
 });
 

@@ -18,20 +18,22 @@ import {
 } from "../target";
 
 export const metadata: Metadata = {
-  title: "森びとのページを非公開にする",
+  title: "森びとのページを公開停止にする",
   robots: { index: false, follow: false },
 };
 
-// 森びとのページを非公開にする前の、理由を入れるページ(SCR-048 の操作。FR-300)。
-// 非公開にすると、お客さんにページが見えなくなり、森びとに理由が伝わるため、何が起きるかを示し、理由を入れてから非公開にする。
-// 開いただけでは、何も変えない。非公開にするのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
+// 森びとのページを公開停止にする前の、理由を入れるページ(SCR-048 の操作。FR-300)。
+// 公開停止にすると、お客さんにページが見えなくなり、森びとに理由が伝わるため、何が起きるかを示し、理由を入れてから公開停止にする。
+// 開いただけでは、何も変えない。公開停止にするのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function PageHidePage({
   params,
 }: PageProps<"/admin/producers/[producerId]/page-visibility/hide">) {
   return (
     <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">森びとのページを非公開にする</h1>
+      <h1 className="font-heading text-title">
+        森びとのページを公開停止にする
+      </h1>
       {/* セッションは、リクエストのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
         <Confirmation params={params} />
@@ -70,7 +72,7 @@ async function Confirmation({
   return (
     <>
       <TargetSummary target={target} />
-      <p className="mt-6">非公開にすると、次のことが起きます。</p>
+      <p className="mt-6">公開停止にすると、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
         <li>
           お客さんには、この森びとのページが「準備中」と表示され、内容は見えなくなります。
@@ -78,9 +80,9 @@ async function Confirmation({
         <li>この森びとの商品と注文は、変わりません。</li>
         <li>この森びとに、下に入れた理由が、メールで届きます。</li>
         <li>
-          この森びとは、非公開の間もページの内容を編集できますが、自分では非公開を解けません。
+          この森びとは、公開停止の間もページの内容を編集できますが、自分では公開停止を解除できません。
         </li>
-        <li>非公開にした日時、操作した管理者、理由が記録されます。</li>
+        <li>公開停止にした日時、操作した管理者、理由が記録されます。</li>
       </ul>
       <ReasonForm
         mode="hide"
@@ -89,7 +91,7 @@ async function Confirmation({
       />
       <p className="mt-6">
         <BackLink href={producerDetailPath(producer.id)}>
-          非公開にせずに、森びとの詳細に戻る
+          公開停止にせずに、森びとの詳細に戻る
         </BackLink>
       </p>
     </>

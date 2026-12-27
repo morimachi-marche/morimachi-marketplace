@@ -9,12 +9,12 @@ import type { SignedInAccount } from "@/modules/account";
 // ページの情報のファイルに置く。
 export { toMissingPublishFields } from "./page";
 
-// 管理者が、生産者のページを非公開にし、非公開を解く(SCR-048。FR-300〜FR-307。基本設計書の TRN-065、TRN-066、SYS-048)。
+// 管理者が、生産者のページを公開停止にし、公開停止を解除する(SCR-048。FR-300〜FR-307。基本設計書の TRN-065、TRN-066、SYS-048)。
 // 作りの決定は、Issue #420 にある。
 // Next.js のアプリが、この画面がログインを終えた管理者かを確かめてから(AUTH-030)、シークレットキーでデータベースの関数を呼ぶ(AUTH-041)。
 // データベースの関数も、この画面のセッションが、外されていない管理者かを、もう一度確かめる(SYS-018)。
-// 片方の確かめに誤りがあっても、管理者でない人に、非公開にさせず、解かせないためである(NFR-011)。
-// 状態の変更、非公開の記録(ENT-037)、通知(IF-111)は、関数1つの書き込みで変える(SYS-022)。
+// 片方の確かめに誤りがあっても、管理者でない人に、公開停止にさせず、解除させないためである(NFR-011)。
+// 状態の変更、公開停止の記録(ENT-037)、通知(IF-111)は、関数1つの書き込みで変える(SYS-022)。
 
 type Db = SupabaseClient<Database>;
 
@@ -22,7 +22,7 @@ export type PageHideDeps = {
   db: Db;
   createUserClient: (accessToken: string) => Db;
   getSignedInAccount: (accessToken: string) => Promise<SignedInAccount | null>;
-  // 非公開にしたページの画像を、前の URL で読めなくする(page-photos.ts の replaceHiddenPagePhotos)。
+  // 公開停止にしたページの画像を、前の URL で読めなくする(page-photos.ts の replaceHiddenPagePhotos)。
   replaceHiddenPhotos: (producerId: string) => Promise<unknown>;
 };
 
@@ -40,11 +40,11 @@ export function normalizePageHideReason(input: string): string | null {
     : null;
 }
 
-// 非公開にした結果、解いた結果。
-// hidden、unhidden: 変えた。notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの非公開を解いたときは、空である(FR-306)。
-// already_hidden: すでに非公開のため、何も変えなかった。not_hidden: 非公開でないため、何も変えなかった。
+// 公開停止にした結果、解除した結果。
+// hidden、unhidden: 変えた。notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの公開停止を解除したときは、空である(FR-306)。
+// already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
 // invalid_reason: 理由が空か、長すぎる。
-// not_found: 記録にない生産者。removed: 役割が外れた生産者のページは開けないため、非公開にしなかった。
+// not_found: 記録にない生産者。removed: 役割が外れた生産者のページは開けないため、公開停止にしなかった。
 // not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
 export type HidePageResult =
   | { status: "hidden"; notificationIds: string[] }
@@ -108,8 +108,8 @@ async function callOperation(
   };
 }
 
-// 生産者のページを非公開にする(FR-300〜FR-302、FR-307)。オーナーとスタッフの両方が使える。
-// 非公開にしたあと、続けて、画像を前の URL で読めなくする(FR-301)。この処理が失敗しても、非公開にした結果は変えない。
+// 生産者のページを公開停止にする(FR-300〜FR-302、FR-307)。オーナーとスタッフの両方が使える。
+// 公開停止にしたあと、続けて、画像を前の URL で読めなくする(FR-301)。この処理が失敗しても、公開停止にした結果は変えない。
 // ページは、すでに準備中の表示になっており、残った画像は、5分ごとの処理が置き換える(OPS-051)。
 export async function hidePage(
   deps: Pick<PageHideDeps, "db" | "getSignedInAccount" | "replaceHiddenPhotos">,
@@ -133,7 +133,7 @@ export async function hidePage(
         await deps.replaceHiddenPhotos(producerId);
       } catch (error) {
         console.error(
-          `非公開にしたページの画像を置き換えられなかった(生産者 ${producerId})`,
+          `公開停止にしたページの画像を置き換えられなかった(生産者 ${producerId})`,
           error,
         );
       }
@@ -145,12 +145,12 @@ export async function hidePage(
       return { status: called.result };
     default:
       throw new Error(
-        `生産者のページを非公開にした結果が分かりません: ${called.result}`,
+        `生産者のページを公開停止にした結果が分かりません: ${called.result}`,
       );
   }
 }
 
-// 生産者のページの非公開を解く(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
+// 生産者のページの公開停止を解除する(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
 export async function unhidePage(
   deps: Pick<PageHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
@@ -176,7 +176,7 @@ export async function unhidePage(
       return { status: called.result };
     default:
       throw new Error(
-        `生産者のページの非公開を解いた結果が分かりません: ${called.result}`,
+        `生産者のページの公開停止を解除した結果が分かりません: ${called.result}`,
       );
   }
 }
@@ -185,12 +185,12 @@ export type PageHideAction = "hidden" | "unhidden";
 
 function toAction(value: string): PageHideAction {
   if (value !== "hidden" && value !== "unhidden") {
-    throw new Error(`非公開の記録の操作が分かりません: ${value}`);
+    throw new Error(`公開停止の記録の操作が分かりません: ${value}`);
   }
   return value;
 }
 
-// 非公開の記録(ENT-037)の1件。changedByEmail は、操作した管理者のアカウントが消えているときは null である。
+// 公開停止の記録(ENT-037)の1件。changedByEmail は、操作した管理者のアカウントが消えているときは null である。
 export type PageHideRecord = {
   changedAt: string;
   action: PageHideAction;
@@ -198,7 +198,7 @@ export type PageHideRecord = {
   changedByEmail: string | null;
 };
 
-// 生産者のページの非公開の記録を、新しい順に返す(SCR-048、SCR-007。FR-307)。
+// 生産者のページの公開停止の記録を、新しい順に返す(SCR-048、SCR-007。FR-307)。
 // その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときは、空の一覧になる。
 export async function listPageHideRecords(
   deps: Pick<PageHideDeps, "createUserClient">,
@@ -223,9 +223,9 @@ export async function listPageHideRecords(
   }));
 }
 
-// 生産者が、自分のページが非公開のときに、その理由を読む(SCR-039)。その人のセッションで読み、生産者の id でも絞る。
-// いちばん新しい「非公開にした」記録の理由を返す。記録がないときは、null を返す。
-// ページが非公開かどうかは、ページの情報(ProducerPage の hiddenAt)で確かめてから呼ぶ。
+// 生産者が、自分のページが公開停止のときに、その理由を読む(SCR-039)。その人のセッションで読み、生産者の id でも絞る。
+// いちばん新しい「公開停止にした」記録の理由を返す。記録がないときは、null を返す。
+// ページが公開停止かどうかは、ページの情報(ProducerPage の hiddenAt)で確かめてから呼ぶ。
 export async function getOwnPageHideReason(
   deps: Pick<PageHideDeps, "createUserClient">,
   owner: { accessToken: string; producerId: string },

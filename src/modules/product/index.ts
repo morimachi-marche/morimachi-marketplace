@@ -321,7 +321,7 @@ function createProductHideDeps(): productHide.ProductHideDeps {
   };
 }
 
-// 管理者が、理由を入れて、商品を非公開にする(SCR-049。FR-177、FR-178、FR-180、FR-184)。理由は、画面に入れられた文字のまま渡す。
+// 管理者が、理由を入れて、商品を公開停止にする(SCR-049。FR-177、FR-178、FR-180、FR-184)。理由は、画面に入れられた文字のまま渡す。
 export function hideProduct(
   accessToken: string,
   productId: string,
@@ -335,7 +335,7 @@ export function hideProduct(
   );
 }
 
-// 管理者が、理由を入れて、商品の非公開を解く(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
+// 管理者が、理由を入れて、商品の公開停止を解除する(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
 export function unhideProduct(
   accessToken: string,
   productId: string,
@@ -349,7 +349,7 @@ export function unhideProduct(
   );
 }
 
-// 商品の非公開の記録(SCR-049、SCR-007。FR-184)。管理者だけが読める。
+// 商品の公開停止の記録(SCR-049、SCR-007。FR-184)。管理者だけが読める。
 export function listProductHideRecords(
   accessToken: string,
   productId: string,
@@ -361,7 +361,7 @@ export function listProductHideRecords(
   );
 }
 
-// 森びとが、自分の非公開の商品の理由を読む(SCR-037、SCR-038)。商品の id ごとの理由を返す。
+// 森びとが、自分の公開停止の商品の理由を読む(SCR-037、SCR-038)。商品の id ごとの理由を返す。
 export function listOwnProductHideReasons(
   owner: products.ProductOwner,
   productIds: string[],
@@ -373,7 +373,7 @@ export function listOwnProductHideReasons(
   );
 }
 
-// 管理者が、商品をさがす(SCR-049)。公開した商品と、管理者が非公開にしている商品を返す。
+// 管理者が、商品をさがす(SCR-049)。公開した商品と、管理者が公開停止にしている商品を返す。
 export function listAdminProducts(
   accessToken: string,
   query: productHide.AdminProductsQuery,
@@ -385,7 +385,7 @@ export function listAdminProducts(
   );
 }
 
-// 管理者が、商品を1つ読む(SCR-049)。非公開の商品と保管中の商品も読める。下書きは読めない。
+// 管理者が、商品を1つ読む(SCR-049)。公開停止の商品と保管中の商品も読める。下書きは読めない。
 export function getAdminProduct(
   accessToken: string,
   productId: string,
@@ -397,7 +397,7 @@ export function getAdminProduct(
   );
 }
 
-// 管理者が非公開にした商品の写真のうち、置き換えが終わっていないものを置き換える(OPS-051)。5分ごとの処理が呼ぶ。
+// 管理者が公開停止にした商品の写真のうち、置き換えが終わっていないものを置き換える(OPS-051)。5分ごとの処理が呼ぶ。
 export function replaceHiddenProductPhotos() {
   return photos.replaceHiddenProductPhotos({
     db: createAdminClient(),
@@ -405,7 +405,7 @@ export function replaceHiddenProductPhotos() {
   });
 }
 
-// 商品の非公開と、解いた通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+// 商品の公開停止と、解除した通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProductHideNoticeRecipient(notificationId: string) {
   return productHide.getProductHideNoticeRecipient(
     { db: createAdminClient(), getProducerRecipient },

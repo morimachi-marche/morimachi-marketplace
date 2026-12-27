@@ -5,12 +5,12 @@ import type { Database } from "@/lib/supabase/database.types";
 import { characterLength } from "@/lib/text-length";
 import type { SignedInAccount } from "@/modules/account";
 
-// 管理者が、商品を非公開にし、非公開を解く(SCR-049。FR-177〜FR-184、FR-203、FR-221、FR-224。基本設計書の TRN-048)。
-// 作りは、生産者のページの非公開(src/modules/producer/page-hide.ts)にそろえる。
+// 管理者が、商品を公開停止にし、公開停止を解除する(SCR-049。FR-177〜FR-184、FR-203、FR-221、FR-224。基本設計書の TRN-048)。
+// 作りは、生産者のページの公開停止(src/modules/producer/page-hide.ts)にそろえる。
 // Next.js のアプリが、この画面がログインを終えた管理者かを確かめてから(AUTH-030)、シークレットキーでデータベースの関数を呼ぶ(AUTH-041)。
 // データベースの関数も、この画面のセッションが、外されていない管理者かを、もう一度確かめる(SYS-018)。
-// 片方の確かめに誤りがあっても、管理者でない人に、非公開にさせず、解かせないためである(NFR-011)。
-// 状態の変更、非公開の記録(ENT-012)、通知(IF-082)は、関数1つの書き込みで変える(SYS-022)。
+// 片方の確かめに誤りがあっても、管理者でない人に、公開停止にさせず、解除させないためである(NFR-011)。
+// 状態の変更、公開停止の記録(ENT-012)、通知(IF-082)は、関数1つの書き込みで変える(SYS-022)。
 
 type Db = SupabaseClient<Database>;
 
@@ -18,7 +18,7 @@ export type ProductHideDeps = {
   db: Db;
   createUserClient: (accessToken: string) => Db;
   getSignedInAccount: (accessToken: string) => Promise<SignedInAccount | null>;
-  // 非公開にした商品の写真を、前の URL で読めなくする(photos.ts の replaceHiddenProductPhotos)。
+  // 公開停止にした商品の写真を、前の URL で読めなくする(photos.ts の replaceHiddenProductPhotos)。
   replaceHiddenPhotos: (productId: string) => Promise<unknown>;
 };
 
@@ -36,12 +36,12 @@ export function normalizeProductHideReason(input: string): string | null {
     : null;
 }
 
-// 非公開にした結果、解いた結果。
-// hidden、unhidden: 変えた。notificationIds の通知(IF-082)を、応答のあとに送る。役割が外れた生産者の商品の非公開を解いたときは、空である(FR-224)。
-// already_hidden: すでに非公開のため、何も変えなかった。not_hidden: 非公開でないため、何も変えなかった。
+// 公開停止にした結果、解除した結果。
+// hidden、unhidden: 変えた。notificationIds の通知(IF-082)を、応答のあとに送る。役割が外れた生産者の商品の公開停止を解除したときは、空である(FR-224)。
+// already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
 // invalid_reason: 理由が空か、長すぎる。
-// not_found: 記録にない商品。not_published: 公開した商品でない(下書きと保管中の商品は、お客さんに見えないため、非公開にしない)。
-// removed: 役割が外れた生産者の商品は開けないため、非公開にしなかった。
+// not_found: 記録にない商品。not_published: 公開した商品でない(下書きと保管中の商品は、お客さんに見えないため、公開停止にしない)。
+// removed: 役割が外れた生産者の商品は開けないため、公開停止にしなかった。
 // not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
 export type HideProductResult =
   | { status: "hidden"; notificationIds: string[] }
@@ -106,8 +106,8 @@ async function callOperation(
   };
 }
 
-// 商品を非公開にする(FR-177、FR-178、FR-180、FR-184)。オーナーとスタッフの両方が使える。
-// 非公開にしたあと、続けて、写真を前の URL で読めなくする(FR-178)。この処理が失敗しても、非公開にした結果は変えない。
+// 商品を公開停止にする(FR-177、FR-178、FR-180、FR-184)。オーナーとスタッフの両方が使える。
+// 公開停止にしたあと、続けて、写真を前の URL で読めなくする(FR-178)。この処理が失敗しても、公開停止にした結果は変えない。
 // 商品は、すでに一覧と商品ページに出ておらず、残った写真は、5分ごとの処理が置き換える(OPS-051)。
 export async function hideProduct(
   deps: Pick<
@@ -134,7 +134,7 @@ export async function hideProduct(
         await deps.replaceHiddenPhotos(productId);
       } catch (error) {
         console.error(
-          `非公開にした商品の写真を置き換えられなかった(商品 ${productId})`,
+          `公開停止にした商品の写真を置き換えられなかった(商品 ${productId})`,
           error,
         );
       }
@@ -146,11 +146,13 @@ export async function hideProduct(
     case "removed":
       return { status: called.result };
     default:
-      throw new Error(`商品を非公開にした結果が分かりません: ${called.result}`);
+      throw new Error(
+        `商品を公開停止にした結果が分かりません: ${called.result}`,
+      );
   }
 }
 
-// 商品の非公開を解く(FR-183、FR-184、FR-203、FR-221、FR-224)。オーナーとスタッフの両方が使える。
+// 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。オーナーとスタッフの両方が使える。
 export async function unhideProduct(
   deps: Pick<ProductHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
@@ -176,7 +178,7 @@ export async function unhideProduct(
       return { status: called.result };
     default:
       throw new Error(
-        `商品の非公開を解いた結果が分かりません: ${called.result}`,
+        `商品の公開停止を解除した結果が分かりません: ${called.result}`,
       );
   }
 }
@@ -185,12 +187,12 @@ export type ProductHideAction = "hidden" | "unhidden";
 
 function toAction(value: string): ProductHideAction {
   if (value !== "hidden" && value !== "unhidden") {
-    throw new Error(`非公開の記録の操作が分かりません: ${value}`);
+    throw new Error(`公開停止の記録の操作が分かりません: ${value}`);
   }
   return value;
 }
 
-// 非公開の記録(ENT-012)の1件。changedByEmail は、操作した管理者のアカウントが消えているときは null である。
+// 公開停止の記録(ENT-012)の1件。changedByEmail は、操作した管理者のアカウントが消えているときは null である。
 export type ProductHideRecord = {
   changedAt: string;
   action: ProductHideAction;
@@ -198,7 +200,7 @@ export type ProductHideRecord = {
   changedByEmail: string | null;
 };
 
-// 商品の非公開の記録を、新しい順に返す(SCR-049、SCR-007。FR-184)。
+// 商品の公開停止の記録を、新しい順に返す(SCR-049、SCR-007。FR-184)。
 // その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときは、空の一覧になる。
 export async function listProductHideRecords(
   deps: Pick<ProductHideDeps, "createUserClient">,
@@ -223,9 +225,9 @@ export async function listProductHideRecords(
   }));
 }
 
-// 生産者が、自分の非公開の商品の理由を読む(SCR-037、SCR-038)。その人のセッションで読み、生産者の id でも絞る。
-// 商品ごとに、いちばん新しい「非公開にした」記録の理由を返す。記録がない商品は、返す値に入らない。
-// 商品が非公開かどうかは、商品(Product、ProductSummary の hiddenAt)で確かめ、非公開の商品の id だけを渡す。
+// 生産者が、自分の公開停止の商品の理由を読む(SCR-037、SCR-038)。その人のセッションで読み、生産者の id でも絞る。
+// 商品ごとに、いちばん新しい「公開停止にした」記録の理由を返す。記録がない商品は、返す値に入らない。
+// 商品が公開停止かどうかは、商品(Product、ProductSummary の hiddenAt)で確かめ、公開停止の商品の id だけを渡す。
 export async function listOwnProductHideReasons(
   deps: Pick<ProductHideDeps, "createUserClient">,
   owner: { accessToken: string; producerId: string },
@@ -271,10 +273,10 @@ export type AdminProductSummary = {
   status: "published" | "archived";
   salesStopped: boolean;
   stock: number;
-  // 管理者が非公開にした日時と、その理由。非公開にしていないときは null。
+  // 管理者が公開停止にした日時と、その理由。公開停止にしていないときは null。
   hiddenAt: string | null;
   hiddenReason: string | null;
-  // 非公開にしたあとに、生産者が商品を変えた日時。変えていないときは null。
+  // 公開停止にしたあとに、生産者が商品を変えた日時。変えていないときは null。
   editedAt: string | null;
 };
 
@@ -284,7 +286,7 @@ export type AdminProductsPage = {
 };
 
 export type AdminProductsQuery = {
-  // true のときは、管理者が非公開にしている商品だけを、非公開にした日時の新しい順に返す。
+  // true のときは、管理者が公開停止にしている商品だけを、公開停止にした日時の新しい順に返す。
   onlyHidden: boolean;
   // この生産者の商品だけにする。
   producerId?: string;
@@ -294,7 +296,7 @@ export type AdminProductsQuery = {
   page: number;
 };
 
-// 管理者が、商品をさがす(SCR-049)。返すのは、公開した商品と、管理者が非公開にしている商品である。
+// 管理者が、商品をさがす(SCR-049)。返すのは、公開した商品と、管理者が公開停止にしている商品である。
 // その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときは、空の一覧になる。
 export async function listAdminProducts(
   deps: Pick<ProductHideDeps, "createUserClient">,
@@ -351,8 +353,8 @@ export async function listAdminProducts(
   };
 }
 
-// 商品の非公開と、解いた通知(IF-082)の宛先と、伝える中身。中身は、非公開の記録(ENT-012)から読む。
-// 商品の名前、理由、解いたときの商品の状態は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。
+// 商品の公開停止と、解除した通知(IF-082)の宛先と、伝える中身。中身は、公開停止の記録(ENT-012)から読む。
+// 商品の名前、理由、解除したときの商品の状態は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。
 // 宛先は、生産者の会員のメールアドレスである。読めないとき(退会した会員)は null を返し、メールを送らない。
 export type ProductHideNoticeRecipient = {
   to: string;
@@ -360,7 +362,7 @@ export type ProductHideNoticeRecipient = {
   productId: string;
   productName: string;
   reason: string;
-  // 解いたときに、商品が保管中だったか、販売を止めていたか。非公開にした通知では、どちらも false。
+  // 解除したときに、商品が保管中だったか、販売を止めていたか。公開停止にした通知では、どちらも false。
   archived: boolean;
   salesStopped: boolean;
 };

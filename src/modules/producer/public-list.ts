@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 
 // 森びとの一覧の読み取り(Issue #440。FR-296)。ログインしていない人の立場で読む(AUTH-040)。
-// 返るのは、ページを公開している森びとだけである(FR-294)。準備中のページ、管理者が非公開にしたページ(FR-301)、
+// 返るのは、ページを公開している森びとだけである(FR-294)。準備中のページ、管理者が公開停止にしたページ(FR-301)、
 // 役割が外れた森びと(FR-163)は、データベースの関数が返さない。ログインしている人にも、同じものを見せる。
 
 type Db = SupabaseClient<Database>;

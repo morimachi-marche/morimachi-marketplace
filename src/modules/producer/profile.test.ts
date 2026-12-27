@@ -750,7 +750,7 @@ describe("listPublicProducerSellers", () => {
       profilePhotoPath: `${PRODUCER_ID}/photo.jpg`,
       shopAddress: "森町森1-1",
     });
-    // ページの情報を読めない森びと(準備中、管理者が非公開にした)は、プロフィール画像と所在地がない。
+    // ページの情報を読めない森びと(準備中、管理者が公開停止にした)は、プロフィール画像と所在地がない。
     expect(sellers.get(OTHER_ID)).toEqual({
       producerId: OTHER_ID,
       name: "鈴木 花子",

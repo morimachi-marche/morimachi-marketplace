@@ -34,7 +34,7 @@ export function ProducerPageView({
   products?: readonly ProductCardData[];
   pageUrl: string;
   legalNoticePath: string;
-  // 管理者が内容を確かめるための表示(非公開や準備中のページを含む)では、「シェアする」を出さない。
+  // 管理者が内容を確かめるための表示(公開停止や準備中のページを含む)では、「シェアする」を出さない。
   showShare?: boolean;
 }) {
   return (

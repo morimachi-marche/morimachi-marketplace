@@ -17,7 +17,7 @@ from unnest(array[
   'private.producer_reject_page_write_after_role_removal()'
 ]::regprocedure[]) f;
 
--- 用意: オーナー O(ログインを終えた a1)、生産者 P1(11。役割を外す)、P2(21。役割が外れない)、P3(31。非公開のまま役割を外す)、
+-- 用意: オーナー O(ログインを終えた a1)、生産者 P1(11。役割を外す)、P2(21。役割が外れない)、P3(31。公開停止のまま役割を外す)、
 -- P4(41。役割を外す書き込みを、途中で取り消す)。どの生産者も、ページの情報のすべての項目、記事2件、表記、発送元の都道府県を持つ。
 delete from public.login_sessions;
 delete from public.producer_page_hide_records;
@@ -268,18 +268,18 @@ select is(public.producer_save_shop('見本町'), 'not_producer', '役割が外�
 select is(public.producer_create_page_article(pg_temp.photo(1, 3), '記事', '本文'), 'not_producer', '役割が外れた生産者は、記事を登録できない');
 reset role;
 
--- 管理者が非公開にしたページ(P3)。非公開にした日時と、非公開の記録は、役割が外れても削除しない(FR-307)。
-select is((pg_temp.hide(3, '苦情があったため')).status, 'hidden', '用意: P3 のページを非公開にする');
+-- 管理者が公開停止にしたページ(P3)。公開停止にした日時と、公開停止の記録は、役割が外れても削除しない(FR-307)。
+select is((pg_temp.hide(3, '苦情があったため')).status, 'hidden', '用意: P3 のページを公開停止にする');
 update public.producers set removed_at = now() where id = pg_temp.producer(3);
-select is(pg_temp.page_values(3) + pg_temp.articles(3), 0, '非公開のページも、役割が外れると、ページの情報と記事を削除する');
+select is(pg_temp.page_values(3) + pg_temp.articles(3), 0, '公開停止のページも、役割が外れると、ページの情報と記事を削除する');
 select ok(
   (select hidden_at is not null from public.producer_pages where producer_id = pg_temp.producer(3)),
-  '管理者が非公開にした日時は、役割が外れても削除しない'
+  '管理者が公開停止にした日時は、役割が外れても削除しない'
 );
 select results_eq(
   $$select action, reason, changed_by_admin_id from public.producer_page_hide_records where producer_id = pg_temp.producer(3)$$,
   $$values ('hidden'::text, '苦情があったため'::text, '00000000-0000-0000-0000-0000000000a2'::uuid)$$,
-  '非公開の記録は、役割が外れても削除しない(FR-307)'
+  '公開停止の記録は、役割が外れても削除しない(FR-307)'
 );
 set local role service_role;
 select is(
@@ -287,18 +287,18 @@ select is(
   0, '役割が外れた生産者のページには、置き換える画像がない'
 );
 reset role;
-select is(pg_temp.unused_photos(3), 4, '非公開のまま役割が外れた生産者の画像も、1日1回の処理が削除する(OPS-043)');
-select is((pg_temp.hide(1, '理由')).status, 'removed', '役割が外れた生産者のページは、非公開にしない(TRN-065)');
-select is((pg_temp.unhide(3, '退会のため')).status, 'unhidden', '非公開のまま役割が外れたページの非公開は、解ける(FR-305)');
+select is(pg_temp.unused_photos(3), 4, '公開停止のまま役割が外れた生産者の画像も、1日1回の処理が削除する(OPS-043)');
+select is((pg_temp.hide(1, '理由')).status, 'removed', '役割が外れた生産者のページは、公開停止にしない(TRN-065)');
+select is((pg_temp.unhide(3, '退会のため')).status, 'unhidden', '公開停止のまま役割が外れたページの公開停止は、解除できる(FR-305)');
 select is(
   (select hidden_at from public.producer_pages where producer_id = pg_temp.producer(3)), null,
-  '解くと、非公開にした日時が消える'
+  '解除すると、公開停止にした日時が消える'
 );
 select is(
   (select count(*)::integer from public.producer_page_hide_records where producer_id = pg_temp.producer(3)),
-  2, '解いたことも記録し、非公開にした記録は残る(FR-307)'
+  2, '解除したことも記録し、公開停止にした記録は残る(FR-307)'
 );
-select ok(not private.producer_page_is_public(pg_temp.producer(3)), '役割が外れた生産者のページは、解いても公開に戻らない(FR-305)');
+select ok(not private.producer_page_is_public(pg_temp.producer(3)), '役割が外れた生産者のページは、解除しても公開に戻らない(FR-305)');
 
 -- 生産者の行を消すと、ページの情報の行と記事も消える(残す期間を過ぎたとき。NFR-006)。
 delete from public.producers where id = pg_temp.producer(4);

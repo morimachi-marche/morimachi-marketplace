@@ -79,9 +79,9 @@ export async function submitSecondFactorRemoval(
   }
 }
 
-// 森びとのページを非公開にする(FR-300〜FR-302、FR-307)。理由を入れるページのフォームから受ける。
+// 森びとのページを公開停止にする(FR-300〜FR-302、FR-307)。理由を入れるページのフォームから受ける。
 // オーナーとスタッフの両方が使える。管理者かは、モジュールとデータベースの関数の両方で確かめる(AUTH-039、SYS-018)。
-// 非公開にしたときは、応答のあとに、本人へ通知を送る(IF-111、IF-105)。結果は、森びとの詳細のページに示す。
+// 公開停止にしたときは、応答のあとに、本人へ通知を送る(IF-111、IF-105)。結果は、森びとの詳細のページに示す。
 export async function submitPageHide(
   _previous: PageHideFormState,
   formData: FormData,
@@ -109,8 +109,8 @@ export async function submitPageHide(
   }
 }
 
-// 森びとのページの非公開を解く(FR-304〜FR-307)。作りは、非公開にする操作と同じである。
-// 役割が外れた森びとのページの非公開を解いたときは、通知はない(FR-306)。
+// 森びとのページの公開停止を解除する(FR-304〜FR-307)。作りは、公開停止にする操作と同じである。
+// 役割が外れた森びとのページの公開停止を解除したときは、通知はない(FR-306)。
 export async function submitPageUnhide(
   _previous: PageHideFormState,
   formData: FormData,

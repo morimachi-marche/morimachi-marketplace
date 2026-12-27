@@ -10,11 +10,11 @@ import type { PagePublishField, ProducerPageState } from "@/modules/producer";
 import { PublishPageButton, UnpublishPage } from "./page-publish-controls";
 import { missingFieldLinks, PAGE_PREVIEW_PATH, PAGE_STATUS_ID } from "./state";
 
-// 森びとのページが公開中か、準備中か、非公開かと、公開の操作を示す(FR-294、FR-301、FR-334、FR-335)。
+// 森びとのページが公開中か、準備中か、公開停止かと、公開の操作を示す(FR-294、FR-301、FR-334、FR-335)。
 // 準備中: プレビューと「ページを公開する」。公開の5つの項目が足りないときは、足りない項目を並べ(押すとその欄に移る)、公開のボタンは押せない。
 // 公開中: 自分のページへのリンクと「準備中にする」。
-// 非公開: 管理者だけが解けるため、公開の操作は出さない。解かれると、非公開にする前の状態に戻る(FR-305)。
-// 非公開の理由は、この画面のいちばん上の帯(PageHiddenNotice)に示す。
+// 公開停止: 管理者だけが解除できるため、公開の操作は出さない。解除されると、公開停止にする前の状態に戻る(FR-305)。
+// 公開停止の理由は、この画面のいちばん上の帯(PageHiddenNotice)に示す。
 export function PageStatus({
   state,
   published,
@@ -23,7 +23,7 @@ export function PageStatus({
   result,
 }: {
   state: ProducerPageState;
-  // 森びとがページを公開しているか(非公開の間も、公開した状態は残る)。
+  // 森びとがページを公開しているか(公開停止の間も、公開した状態は残る)。
   published: boolean;
   missing: PagePublishField[];
   pagePath: string;
@@ -51,17 +51,17 @@ export function PageStatus({
         className="flex scroll-mt-4 flex-col gap-3 rounded-card bg-brand-surface p-4"
       >
         <p>
-          <StatusBadge kind="stopped">非公開</StatusBadge>
+          <StatusBadge kind="stopped">公開停止</StatusBadge>
         </p>
         <p>
-          森町マルシェが非公開にしているため、お客さんには見えていません。理由は、この画面のいちばん上にあります。内容は、このまま編集できます。
+          森町マルシェが公開停止にしているため、お客さんには見えていません。理由は、この画面のいちばん上にあります。内容は、このまま編集できます。
         </p>
         {published ? (
-          <p>非公開が解かれると、ページは公開に戻ります。</p>
+          <p>公開停止が解除されると、ページは公開に戻ります。</p>
         ) : (
           <>
             <p>
-              非公開が解かれたあと、「ページを公開する」を押すと公開されます。
+              公開停止が解除されたあと、「ページを公開する」を押すと公開されます。
             </p>
             {missing.length > 0 ? (
               <>
@@ -133,14 +133,14 @@ export function PageStatus({
   );
 }
 
-// 管理者がページを非公開にしていることと、その理由(FR-302)。森びとの情報の画面のいちばん上に示す。
+// 管理者がページを公開停止にしていることと、その理由(FR-302)。森びとの情報の画面のいちばん上に示す。
 // 理由は、管理者が入れた文のまま示す。記録を読めなかったとき(null)は、理由の行を出さない。
 export function PageHiddenNotice({ reason }: { reason: string | null }) {
   return (
     <Notice
       kind="info"
       role="note"
-      title="森町マルシェが、あなたのページを非公開にしています"
+      title="森町マルシェが、あなたのページを公開停止にしています"
       className="mt-6"
     >
       <p>
@@ -153,7 +153,7 @@ export function PageHiddenNotice({ reason }: { reason: string | null }) {
         </>
       ) : null}
       <p className="mt-3">
-        内容を修正すると、森町マルシェが確認して、非公開を解きます。
+        内容を修正すると、森町マルシェが確認して、公開停止を解除します。
       </p>
     </Notice>
   );

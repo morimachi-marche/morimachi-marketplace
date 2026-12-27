@@ -28,18 +28,18 @@ export type AdminProductDetail = {
   salesStopped: boolean;
   stock: number;
   hiddenAt: string | null;
-  // 非公開にしたあとに、森びとが商品を変えた日時。変えていないときは null。
+  // 公開停止にしたあとに、森びとが商品を変えた日時。変えていないときは null。
   editedAt: string | null;
   producerId: string;
   producerName: string | null;
   producerRemoved: boolean;
 };
 
-// 商品の詳細(SCR-049)の中身。商品の非公開(FR-177、FR-183)と、その記録(FR-184、SCR-007)。
-// 非公開にする操作と、解く操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
-// 保管中の商品と、役割が外れた森びとの商品では、非公開にする入口を示さない(お客さんに見えていないため)。
-// 非公開のまま保管された商品と、非公開のまま役割が外れた森びとの商品では、解く入口を示す。
-// 商品の内容は、お客さんと同じ表示で確かめられる(非公開の間は、お客さんの商品ページを開けないため)。
+// 商品の詳細(SCR-049)の中身。商品の公開停止(FR-177、FR-183)と、その記録(FR-184、SCR-007)。
+// 公開停止にする操作と、解除する操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
+// 保管中の商品と、役割が外れた森びとの商品では、公開停止にする入口を示さない(お客さんに見えていないため)。
+// 公開停止のまま保管された商品と、公開停止のまま役割が外れた森びとの商品では、解除する入口を示す。
+// 商品の内容は、お客さんと同じ表示で確かめられる(公開停止の間は、お客さんの商品ページを開けないため)。
 // ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
 export function AdminProductDetailView({
   product,
@@ -111,22 +111,22 @@ export function AdminProductDetailView({
           id="product-visibility-heading"
           className="font-heading text-heading"
         >
-          商品の非公開
+          商品の公開停止
         </h2>
         <p className="mt-4">
-          商品の表示に問題があるときに、この商品だけを非公開にします。非公開の間、お客さんには表示されず、新しい注文は受け付けません。すでにある注文は、変わりません。
+          商品の表示に問題があるときに、この商品だけを公開停止にします。公開停止の間、お客さんには表示されず、新しい注文は受け付けません。すでにある注文は、変わりません。
         </p>
         <p className="mt-4">
           今の状態:{" "}
           {product.hiddenAt
-            ? `非公開(${formatAdminDateTime(product.hiddenAt)}から)`
-            : "非公開にしていない"}
+            ? `公開停止(${formatAdminDateTime(product.hiddenAt)}から)`
+            : "公開停止にしていない"}
         </p>
         {product.hiddenAt && product.editedAt ? (
           <Notice kind="info" role="note" className="mt-4">
-            森びとが、非公開のあとに商品を編集しました(
+            森びとが、公開停止のあとに商品を編集しました(
             {formatAdminDateTime(product.editedAt)}
-            )。内容を確かめてから、非公開を解いてください。
+            )。内容を確かめてから、公開停止を解除してください。
           </Notice>
         ) : null}
         {product.hiddenAt ? (
@@ -135,7 +135,7 @@ export function AdminProductDetailView({
               href={adminProductUnhidePath(product.productId)}
               className={TEXT_LINK_CLASS}
             >
-              非公開を解く
+              公開停止を解除する
             </Link>
           </p>
         ) : product.producerRemoved ? (
@@ -152,16 +152,16 @@ export function AdminProductDetailView({
               href={adminProductHidePath(product.productId)}
               className={TEXT_LINK_CLASS}
             >
-              商品を非公開にする
+              商品を公開停止にする
             </Link>
           </p>
         )}
 
         <h3 className="mt-8 font-heading text-price">
-          非公開にした記録と、解いた記録
+          公開停止にした記録と、解除した記録
         </h3>
         {records.length === 0 ? (
-          <p className="mt-2">非公開にした記録はありません。</p>
+          <p className="mt-2">公開停止にした記録はありません。</p>
         ) : (
           <ul className="mt-2 space-y-3">
             {records.map((record) => (
@@ -171,8 +171,8 @@ export function AdminProductDetailView({
               >
                 <p className="font-bold">
                   {record.action === "hidden"
-                    ? "非公開にした"
-                    : "非公開を解いた"}
+                    ? "公開停止にした"
+                    : "公開停止を解除した"}
                 </p>
                 <p className="mt-1 break-all whitespace-pre-wrap">
                   理由: {record.reason}
