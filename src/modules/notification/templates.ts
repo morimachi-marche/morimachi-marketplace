@@ -276,13 +276,13 @@ export function producerPageHiddenMail(
       "",
       profileUrl,
       "",
-      `内容を修正すると、${siteName}が確認して、公開停止を解きます。`,
+      `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
 
-// 生産者のページの公開停止を解いた通知(IF-111。FR-306)。ページは、公開停止にする前の状態に戻る(FR-305)。
-// 生産者が公開していなかったページは、解いても準備中のままのため、まだ準備中であることと、公開の仕方(足りない項目があれば、
+// 生産者のページの公開停止を解除した通知(IF-111。FR-306)。ページは、公開停止にする前の状態に戻る(FR-305)。
+// 生産者が公開していなかったページは、解除しても準備中のままのため、まだ準備中であることと、公開の仕方(足りない項目があれば、
 // その項目)を入れる。公開に戻ったと受け取られないようにするためである。
 export function producerPageUnhiddenMail(
   to: string,
@@ -303,9 +303,9 @@ export function producerPageUnhiddenMail(
       ];
   return {
     to,
-    subject: `【${siteName}】あなたのページの公開停止を解きました`,
+    subject: `【${siteName}】あなたのページの公開停止を解除しました`,
     text: [
-      `${siteName}が、あなたの森びとのページの公開停止を解きました。`,
+      `${siteName}が、あなたの森びとのページの公開停止を解除しました。`,
       ...state,
       "",
       "理由:",
@@ -340,12 +340,12 @@ export function productHiddenMail(
       "",
       productUrl,
       "",
-      `内容を修正すると、${siteName}が確認して、公開停止を解きます。`,
+      `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
 
-// 商品の公開停止を解いた通知(IF-082。FR-224)。公開停止の間に森びとが保管した商品と、販売を止めた商品は、解いても、
+// 商品の公開停止を解除した通知(IF-082。FR-224)。公開停止の間に森びとが保管した商品と、販売を止めた商品は、解除しても、
 // お客さんが買える状態には戻らない(FR-183)。そのことと、戻し方を入れる。販売に戻ったと受け取られないようにするためである。
 export function productUnhiddenMail(
   to: string,
@@ -361,9 +361,9 @@ export function productUnhiddenMail(
       : "商品は、お客さんに表示されています。";
   return {
     to,
-    subject: `【${siteName}】商品「${productName}」の公開停止を解きました`,
+    subject: `【${siteName}】商品「${productName}」の公開停止を解除しました`,
     text: [
-      `${siteName}が、あなたの商品「${productName}」の公開停止を解きました。`,
+      `${siteName}が、あなたの商品「${productName}」の公開停止を解除しました。`,
       stateText,
       "",
       "理由:",

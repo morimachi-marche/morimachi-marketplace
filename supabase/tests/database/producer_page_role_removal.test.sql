@@ -289,16 +289,16 @@ select is(
 reset role;
 select is(pg_temp.unused_photos(3), 4, '公開停止のまま役割が外れた生産者の画像も、1日1回の処理が削除する(OPS-043)');
 select is((pg_temp.hide(1, '理由')).status, 'removed', '役割が外れた生産者のページは、公開停止にしない(TRN-065)');
-select is((pg_temp.unhide(3, '退会のため')).status, 'unhidden', '公開停止のまま役割が外れたページの公開停止は、解ける(FR-305)');
+select is((pg_temp.unhide(3, '退会のため')).status, 'unhidden', '公開停止のまま役割が外れたページの公開停止は、解除できる(FR-305)');
 select is(
   (select hidden_at from public.producer_pages where producer_id = pg_temp.producer(3)), null,
-  '解くと、公開停止にした日時が消える'
+  '解除すると、公開停止にした日時が消える'
 );
 select is(
   (select count(*)::integer from public.producer_page_hide_records where producer_id = pg_temp.producer(3)),
-  2, '解いたことも記録し、公開停止にした記録は残る(FR-307)'
+  2, '解除したことも記録し、公開停止にした記録は残る(FR-307)'
 );
-select ok(not private.producer_page_is_public(pg_temp.producer(3)), '役割が外れた生産者のページは、解いても公開に戻らない(FR-305)');
+select ok(not private.producer_page_is_public(pg_temp.producer(3)), '役割が外れた生産者のページは、解除しても公開に戻らない(FR-305)');
 
 -- 生産者の行を消すと、ページの情報の行と記事も消える(残す期間を過ぎたとき。NFR-006)。
 delete from public.producers where id = pg_temp.producer(4);

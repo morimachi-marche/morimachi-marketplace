@@ -514,7 +514,7 @@ reset role;
 select is(pg_temp.items('商品') || '/' || pg_temp.items('店'), 'A,B,C,F,G/6,2,1', '一覧に出なくなっても、登録は残る');
 update public.producer_pages set hidden_at = null where producer_id = pg_temp.producer(2);
 set local role anon;
-select is(pg_temp.public_producers('店', 24), '61,22,13/3', '公開停止を解くと、もとの位置に戻る');
+select is(pg_temp.public_producers('店', 24), '61,22,13/3', '公開停止を解除すると、もとの位置に戻る');
 reset role;
 
 -- 出すものが1件もないセクションは、返さない。

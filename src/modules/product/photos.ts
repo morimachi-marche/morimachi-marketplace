@@ -112,7 +112,7 @@ export async function replaceHiddenProductPhotos(
       ) {
         // 書き換えなかったときは、コピーしたファイルを消す。消せなくても、1日1回の処理が消す(OPS-043)。
         await bucket.remove([newPath]);
-        // 公開停止が解かれた、森びとが写真を差し替えた、ほかの処理が先に書き換えたときは、置き換える必要がなくなっている。
+        // 公開停止が解除された、森びとが写真を差し替えた、ほかの処理が先に書き換えたときは、置き換える必要がなくなっている。
         if (
           replaceError ||
           (outcome !== "not_hidden" && outcome !== "not_used")

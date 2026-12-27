@@ -215,7 +215,7 @@ update public.producer_pages set hidden_at = null where producer_id = '30000000-
 set local role anon;
 select is(
   (select string_agg(right(producer_id::text, 1), ',' order by producer_id) from public.producer_list_public(100, 0)),
-  '1,2,3,4,6', '公開したページと、公開停止を解いたページは、並ぶ'
+  '1,2,3,4,6', '公開したページと、公開停止を解除したページは、並ぶ'
 );
 select is(
   (select array_agg(distinct total_count) from public.producer_list_public(100, 0)), array[5::bigint], '全体の人数も増える'

@@ -20,7 +20,7 @@ export function adminProductsPath(
   return search ? `${ADMIN_PRODUCTS_PATH}?${search}` : ADMIN_PRODUCTS_PATH;
 }
 
-// 商品の詳細(公開停止にする、解く操作の入口と、記録)。
+// 商品の詳細(公開停止にする、解除する操作の入口と、記録)。
 export function adminProductPath(productId: string): string {
   return `${ADMIN_PRODUCTS_PATH}/${productId}`;
 }
@@ -30,7 +30,7 @@ export function adminProductPreviewPath(productId: string): string {
   return `${adminProductPath(productId)}/preview`;
 }
 
-// 商品を公開停止にする前と、公開停止を解く前の、理由を入れるページ(FR-177、FR-221)。
+// 商品を公開停止にする前と、公開停止を解除する前の、理由を入れるページ(FR-177、FR-221)。
 export function adminProductHidePath(productId: string): string {
   return `${adminProductPath(productId)}/visibility/hide`;
 }
@@ -75,13 +75,13 @@ export const PRODUCT_HIDE_MESSAGES = {
 
 // 詳細のページに戻ったときに示す結果(?result=)。
 //   hidden: 商品を公開停止にした(FR-177)。already_hidden: すでに公開停止だったため、何も変えなかった。
-//   unhidden: 公開停止を解いた(FR-183)。not_hidden: 公開停止でなかったため、何も変えなかった。
+//   unhidden: 公開停止を解除した(FR-183)。not_hidden: 公開停止でなかったため、何も変えなかった。
 //   not_published、removed: 公開停止にできない商品のため、何も変えなかった。
 export const ADMIN_PRODUCT_RESULTS = {
   hidden: "商品を公開停止にしました。森びとには、理由をメールで知らせます。",
   already_hidden: "この商品は、すでに公開停止のため、何も変えていません。",
   unhidden:
-    "商品の公開停止を解きました。森びとには、理由をメールで知らせます。",
+    "商品の公開停止を解除しました。森びとには、理由をメールで知らせます。",
   not_hidden: "この商品は、公開停止ではないため、何も変えていません。",
   not_published: PRODUCT_HIDE_MESSAGES.archived,
   removed: PRODUCT_HIDE_MESSAGES.removed,

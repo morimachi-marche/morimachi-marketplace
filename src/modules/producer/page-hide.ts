@@ -9,11 +9,11 @@ import type { SignedInAccount } from "@/modules/account";
 // ページの情報のファイルに置く。
 export { toMissingPublishFields } from "./page";
 
-// 管理者が、生産者のページを公開停止にし、公開停止を解く(SCR-048。FR-300〜FR-307。基本設計書の TRN-065、TRN-066、SYS-048)。
+// 管理者が、生産者のページを公開停止にし、公開停止を解除する(SCR-048。FR-300〜FR-307。基本設計書の TRN-065、TRN-066、SYS-048)。
 // 作りの決定は、Issue #420 にある。
 // Next.js のアプリが、この画面がログインを終えた管理者かを確かめてから(AUTH-030)、シークレットキーでデータベースの関数を呼ぶ(AUTH-041)。
 // データベースの関数も、この画面のセッションが、外されていない管理者かを、もう一度確かめる(SYS-018)。
-// 片方の確かめに誤りがあっても、管理者でない人に、公開停止にさせず、解かせないためである(NFR-011)。
+// 片方の確かめに誤りがあっても、管理者でない人に、公開停止にさせず、解除させないためである(NFR-011)。
 // 状態の変更、公開停止の記録(ENT-037)、通知(IF-111)は、関数1つの書き込みで変える(SYS-022)。
 
 type Db = SupabaseClient<Database>;
@@ -40,8 +40,8 @@ export function normalizePageHideReason(input: string): string | null {
     : null;
 }
 
-// 公開停止にした結果、解いた結果。
-// hidden、unhidden: 変えた。notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの公開停止を解いたときは、空である(FR-306)。
+// 公開停止にした結果、解除した結果。
+// hidden、unhidden: 変えた。notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの公開停止を解除したときは、空である(FR-306)。
 // already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
 // invalid_reason: 理由が空か、長すぎる。
 // not_found: 記録にない生産者。removed: 役割が外れた生産者のページは開けないため、公開停止にしなかった。
@@ -150,7 +150,7 @@ export async function hidePage(
   }
 }
 
-// 生産者のページの公開停止を解く(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
+// 生産者のページの公開停止を解除する(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
 export async function unhidePage(
   deps: Pick<PageHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
@@ -176,7 +176,7 @@ export async function unhidePage(
       return { status: called.result };
     default:
       throw new Error(
-        `生産者のページの公開停止を解いた結果が分かりません: ${called.result}`,
+        `生産者のページの公開停止を解除した結果が分かりません: ${called.result}`,
       );
   }
 }

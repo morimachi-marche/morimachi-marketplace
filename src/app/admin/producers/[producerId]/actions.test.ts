@@ -150,7 +150,7 @@ describe("submitSecondFactorRemoval", () => {
   });
 });
 
-// 生産者のページを公開停止にする入口と、解く入口(FR-300、FR-304)。理由の形と、管理者かの確かめは、モジュールの単体テスト
+// 生産者のページを公開停止にする入口と、解除する入口(FR-300、FR-304)。理由の形と、管理者かの確かめは、モジュールの単体テスト
 // (src/modules/producer/page-hide.test.ts)と pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめる。
 function reasonForm(producerId: string, reason: string): FormData {
   const formData = form(producerId);
@@ -248,7 +248,7 @@ describe("submitPageHide の、公開停止にするときだけの結果", () =
   );
 });
 
-describe("submitPageUnhide の、解くときだけの結果", () => {
+describe("submitPageUnhide の、解除するときだけの結果", () => {
   it("not_hidden のときは、通知を送らず、生産者の詳細に、変えていないことを示す", async () => {
     mocks.unhideProducerPage.mockResolvedValue({ status: "not_hidden" });
 
@@ -260,7 +260,7 @@ describe("submitPageUnhide の、解くときだけの結果", () => {
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
 
-  it("役割が外れた生産者のページを解いたときは、通知がないため、送らない(FR-306)", async () => {
+  it("役割が外れた生産者のページを解除したときは、通知がないため、送らない(FR-306)", async () => {
     mocks.unhideProducerPage.mockResolvedValue({
       status: "unhidden",
       notificationIds: [],

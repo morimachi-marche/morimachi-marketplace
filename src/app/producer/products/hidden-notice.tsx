@@ -29,7 +29,7 @@ export function HiddenProductNotice({
         <p className="mt-2 break-all whitespace-pre-wrap">理由: {reason}</p>
       ) : null}
       <p className="mt-2">
-        内容を修正して保存すると、森町マルシェが確認して、公開停止を解きます。
+        内容を修正して保存すると、森町マルシェが確認して、公開停止を解除します。
       </p>
       {children}
     </Notice>

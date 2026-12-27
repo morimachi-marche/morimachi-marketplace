@@ -12,7 +12,7 @@ import {
 import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase, openTestDatabase } from "../support/supabase";
 
-// 管理者が、「商品」のページ(SCR-049)で商品をさがし、理由を入れて公開停止にし、公開停止を解く流れを、本番と同じビルドで、
+// 管理者が、「商品」のページ(SCR-049)で商品をさがし、理由を入れて公開停止にし、公開停止を解除する流れを、本番と同じビルドで、
 // 画面から確かめる(基本設計書の TST-003。FR-177〜FR-184、FR-203、FR-221、FR-224)。
 // 管理者は、スタッフで作る(TST-023)。森びとと、お客さんは、別のブラウザーで開く。
 // 管理者だけが変えられること、読める範囲、記録と通知の中身は、pgTAP のテスト
@@ -23,7 +23,7 @@ test.use({ actionTimeout: 10_000 });
 const password = "correct-horse-battery";
 
 const hideLink = "商品を公開停止にする";
-const unhideLink = "公開停止を解く";
+const unhideLink = "公開停止を解除する";
 const hideReason =
   "アレルギーの表示がありません。\n原材料を、すべて書いてください。";
 
@@ -77,7 +77,7 @@ function uniqueWord(): string {
   return `e2e${randomUUID().replaceAll("-", "").slice(0, 10)}`;
 }
 
-test("スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解くと、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)", async ({
+test("スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)", async ({
   page,
   browser,
 }) => {
@@ -308,7 +308,7 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
       .filter({ hasText: "森びとが、公開停止のあとに商品を編集しました" }),
   ).toBeVisible();
 
-  // 管理者が、理由を入れて解くと、公開停止の間に森びとが変えた内容で、表示に戻る(FR-183、FR-221)。
+  // 管理者が、理由を入れて解除すると、公開停止の間に森びとが変えた内容で、表示に戻る(FR-183、FR-221)。
   await page.getByRole("link", { name: unhideLink, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/visibility/unhide$`));
   await page.getByRole("button", { name: unhideLink, exact: true }).click();
@@ -321,7 +321,7 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "商品の公開停止を解きました。" }),
+      .filter({ hasText: "商品の公開停止を解除しました。" }),
   ).toBeVisible();
   await expect(
     visibleMain(page).getByText("今の状態: 公開停止にしていない"),
@@ -332,7 +332,7 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
       .filter({ hasText: `操作した管理者: ${staff.email}` }),
   ).toHaveCount(2);
 
-  // 解いた通知が、1件記録される(FR-224)。
+  // 解除した通知が、1件記録される(FR-224)。
   const unhiddenNotifications = await db
     .from("sent_notifications")
     .select("id")
@@ -435,7 +435,7 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
       page.getByRole("button", { name: hideLink, exact: true }),
     ).toHaveCount(0);
   }
-  // 公開停止でない商品の、解くページを直接開いても、ボタンは出ない。
+  // 公開停止でない商品の、解除するページを直接開いても、ボタンは出ない。
   await page.goto(`/admin/products/${published}/visibility/unhide`);
   await expect(
     page.getByRole("alert").filter({ hasText: "公開停止ではないため" }),

@@ -307,7 +307,7 @@ describe("replaceHiddenProductPhotos", () => {
         replaced: 0,
         failed: 0,
       });
-      // 前のファイルは消さない(公開停止を解いた商品と、森びとが差し替えた写真を、失わない)。
+      // 前のファイルは消さない(公開停止を解除した商品と、森びとが差し替えた写真を、失わない)。
       expect(calls).toEqual([
         "list",
         `copy ${OLD} -> ${NEW}`,

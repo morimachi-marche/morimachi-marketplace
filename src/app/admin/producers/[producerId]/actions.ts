@@ -109,8 +109,8 @@ export async function submitPageHide(
   }
 }
 
-// 森びとのページの公開停止を解く(FR-304〜FR-307)。作りは、公開停止にする操作と同じである。
-// 役割が外れた森びとのページの公開停止を解いたときは、通知はない(FR-306)。
+// 森びとのページの公開停止を解除する(FR-304〜FR-307)。作りは、公開停止にする操作と同じである。
+// 役割が外れた森びとのページの公開停止を解除したときは、通知はない(FR-306)。
 export async function submitPageUnhide(
   _previous: PageHideFormState,
   formData: FormData,

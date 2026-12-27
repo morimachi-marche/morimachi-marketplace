@@ -249,7 +249,7 @@ export function getProducerStripeNoticeRecipient(notificationId: string) {
   );
 }
 
-// 生産者のページの公開停止と、解いた通知(IF-111)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+// 生産者のページの公開停止と、解除した通知(IF-111)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProducerPageHideNoticeRecipient(notificationId: string) {
   return recipients.getProducerPageHideNoticeRecipient(
     createReadDeps(),
@@ -257,7 +257,7 @@ export function getProducerPageHideNoticeRecipient(notificationId: string) {
   );
 }
 
-// 生産者に送る通知の宛先(IF-057)。ほかのモジュールが持つ通知(商品の公開停止と、解いた通知。IF-082)が、宛先を読むのに使う。
+// 生産者に送る通知の宛先(IF-057)。ほかのモジュールが持つ通知(商品の公開停止と、解除した通知。IF-082)が、宛先を読むのに使う。
 export function getProducerRecipient(producerId: string) {
   return recipients.getProducerRecipient(createReadDeps(), producerId);
 }
@@ -297,7 +297,7 @@ export function hideProducerPage(
   );
 }
 
-// 管理者が、理由を入れて、生産者のページの公開停止を解く(SCR-048。FR-304〜FR-307)。
+// 管理者が、理由を入れて、生産者のページの公開停止を解除する(SCR-048。FR-304〜FR-307)。
 export function unhideProducerPage(
   accessToken: string,
   producerId: string,

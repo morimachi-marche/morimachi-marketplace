@@ -1,6 +1,6 @@
 -- 生産者が、自分のページを公開し、準備中に戻す操作(Issue #445。FR-294、FR-334、FR-335)を確かめる。
 -- 公開できるのは、公開の5つの項目がそろい、管理者が公開停止にしていない、自分のページだけであること、公開中は公開の項目を空にできないこと、
--- 準備中に戻しても内容が残ること、管理者が公開停止を解くと、公開停止にする前の状態に戻ること(FR-305)、役割が外れると公開の状態も外れること(TRN-041)を確かめる。
+-- 準備中に戻しても内容が残ること、管理者が公開停止を解除すると、公開停止にする前の状態に戻ること(FR-305)、役割が外れると公開の状態も外れること(TRN-041)を確かめる。
 begin;
 select plan(82);
 
@@ -239,7 +239,7 @@ select is(public.producer_save_page_content('店1', '野菜', '紹介です。',
 select ok(not pg_temp.published(1), '保存しただけでは、公開されない(FR-334)');
 select is((public.producer_publish_page()).status, 'published', '準備中に戻したページを、もう一度公開できる(FR-335)');
 
--- 管理者が公開停止にしている間は、公開も、準備中に戻すこともできない。解くと、公開停止にする前の状態に戻る(FR-304、FR-305)。
+-- 管理者が公開停止にしている間は、公開も、準備中に戻すこともできない。解除すると、公開停止にする前の状態に戻る(FR-304、FR-305)。
 reset role;
 select is(pg_temp.hide(1), 'hidden', '管理者が、公開中の P1 のページを公開停止にする');
 select is(pg_temp.hide(3), 'hidden', '管理者が、準備中の P3 のページを公開停止にする');
@@ -255,23 +255,23 @@ select ok(
   not private.producer_page_is_public(pg_temp.producer(1)) and not private.producer_page_is_public(pg_temp.producer(3)),
   '公開停止の間は、公開していたページも、公開していない(FR-301)'
 );
-select is(pg_temp.unhide(1), 'unhidden', '管理者が、P1 のページの公開停止を解く');
-select is(pg_temp.unhide(3), 'unhidden', '管理者が、P3 のページの公開停止を解く');
-select ok(private.producer_page_is_public(pg_temp.producer(1)), '公開していたページは、解くと公開に戻る(FR-305)');
+select is(pg_temp.unhide(1), 'unhidden', '管理者が、P1 のページの公開停止を解除する');
+select is(pg_temp.unhide(3), 'unhidden', '管理者が、P3 のページの公開停止を解除する');
+select ok(private.producer_page_is_public(pg_temp.producer(1)), '公開していたページは、解除すると公開に戻る(FR-305)');
 select ok(
   not private.producer_page_is_public(pg_temp.producer(3)),
-  '準備中だったページは、5つの項目がそろっていても、解いても準備中のままである(FR-305)'
+  '準備中だったページは、5つの項目がそろっていても、解除しても準備中のままである(FR-305)'
 );
 select results_eq(
   $$select right(producer_id::text, 1), page_published, missing_fields from public.producer_page_hide_records
     where action = 'unhidden' order by producer_id$$,
   $$values ('1', true, '{}'::text[]), ('3', false, '{}'::text[])$$,
-  '解いたときに、生産者がページを公開していたかを記録する(通知を送り直しても同じ文面にするため。FR-306)'
+  '解除したときに、生産者がページを公開していたかを記録する(通知を送り直しても同じ文面にするため。FR-306)'
 );
 select throws_ok(
   $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields)
     values (pg_temp.producer(1), 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', '{}')$$,
-  '23514', null, '解いた記録は、公開していたかがないと作れない'
+  '23514', null, '解除した記録は、公開していたかがないと作れない'
 );
 select throws_ok(
   $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, page_published, notification_id)
@@ -280,7 +280,7 @@ select throws_ok(
   '23514', null, '公開停止にした記録には、公開していたかを入れられない'
 );
 set local role authenticated;
-select is((public.producer_publish_page()).status, 'published', '公開停止が解かれたあとは、準備中だったページを公開できる');
+select is((public.producer_publish_page()).status, 'published', '公開停止が解除されたあとは、準備中だったページを公開できる');
 
 -- 公開の条件の関数は、公開した日時のほかに、5つの項目も確かめる(2つ目の守り)。表の決まりとトリガーを止めて確かめる。
 reset role;

@@ -335,7 +335,7 @@ export function hideProduct(
   );
 }
 
-// 管理者が、理由を入れて、商品の公開停止を解く(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
+// 管理者が、理由を入れて、商品の公開停止を解除する(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
 export function unhideProduct(
   accessToken: string,
   productId: string,
@@ -405,7 +405,7 @@ export function replaceHiddenProductPhotos() {
   });
 }
 
-// 商品の公開停止と、解いた通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+// 商品の公開停止と、解除した通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProductHideNoticeRecipient(notificationId: string) {
   return productHide.getProductHideNoticeRecipient(
     { db: createAdminClient(), getProducerRecipient },

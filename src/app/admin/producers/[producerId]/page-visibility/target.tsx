@@ -16,7 +16,7 @@ import {
   PRODUCERS_PATH,
 } from "../../state";
 
-// 理由を入れるページ(公開停止にする、解く)の両方で使う読み取りと表示。
+// 理由を入れるページ(公開停止にする、解除する)の両方で使う読み取りと表示。
 export type PageVisibilityTarget = {
   producer: ProducerDetail;
   page: ProducerPage;

@@ -47,8 +47,8 @@ export async function submitProductHide(
   }
 }
 
-// 商品の公開停止を解く(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、公開停止にする操作と同じである。
-// 役割が外れた森びとの商品の公開停止を解いたときは、通知はない(FR-224)。
+// 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、公開停止にする操作と同じである。
+// 役割が外れた森びとの商品の公開停止を解除したときは、通知はない(FR-224)。
 export async function submitProductUnhide(
   _previous: ProductHideFormState,
   formData: FormData,

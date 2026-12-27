@@ -345,7 +345,7 @@ export function toMissingPublishFields(
 // 生産者が、自分のページを公開する(SCR-039。FR-334)。だれのページかは、データベースが、ログインの状態から決める。
 //   published: 公開した。
 //   already_public: すでに公開している。
-//   hidden: 管理者が公開停止にしている(公開停止を解けるのは、管理者だけである。FR-304)。
+//   hidden: 管理者が公開停止にしている(公開停止を解除できるのは、管理者だけである。FR-304)。
 //   missing: 公開の項目が足りない。missing に、足りない項目が、画面の欄の順に入る。
 //   not_producer: ログインを終えた、役割が外れていない生産者でない。
 export type PublishPageResult =

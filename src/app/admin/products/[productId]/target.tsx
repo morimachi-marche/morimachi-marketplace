@@ -16,7 +16,7 @@ import {
   PRODUCT_HIDE_MESSAGES,
 } from "../state";
 
-// 商品の詳細と、理由を入れるページ(公開停止にする、解く)と、内容を確かめるページで使う読み取りと表示。
+// 商品の詳細と、理由を入れるページ(公開停止にする、解除する)と、内容を確かめるページで使う読み取りと表示。
 export type AdminProductTarget = {
   accessToken: string;
   admin: AdminProduct;

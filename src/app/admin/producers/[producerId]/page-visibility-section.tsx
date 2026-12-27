@@ -21,8 +21,8 @@ function formatDateTime(value: string): string {
 }
 
 // 森びとのページの公開停止(FR-300、FR-304)と、その記録(FR-307、SCR-007)。
-// 公開停止にする操作と、解く操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
-// 役割が外れた森びとでは、公開停止にする入口を示さない(ページを開けないため)。公開停止のまま役割が外れた森びとでは、解く入口を示す(FR-305)。
+// 公開停止にする操作と、解除する操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
+// 役割が外れた森びとでは、公開停止にする入口を示さない(ページを開けないため)。公開停止のまま役割が外れた森びとでは、解除する入口を示す(FR-305)。
 // ページの内容は、お客さんと同じ表示で確かめられる(公開停止の間は、お客さんのページに内容が出ないため)。
 // ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
 export function PageVisibilitySection({
@@ -60,7 +60,7 @@ export function PageVisibilitySection({
       {hiddenAt ? (
         <p className="mt-4">
           <Link href={pageUnhidePath(producerId)} className={TEXT_LINK_CLASS}>
-            公開停止を解く
+            公開停止を解除する
           </Link>
         </p>
       ) : removed ? (
@@ -76,7 +76,7 @@ export function PageVisibilitySection({
       )}
 
       <h3 className="mt-8 font-heading text-price">
-        公開停止にした記録と、解いた記録
+        公開停止にした記録と、解除した記録
       </h3>
       {records.length === 0 ? (
         <p className="mt-2">公開停止にした記録はありません。</p>
@@ -90,7 +90,7 @@ export function PageVisibilitySection({
               <p className="font-bold">
                 {record.action === "hidden"
                   ? "公開停止にした"
-                  : "公開停止を解いた"}
+                  : "公開停止を解除した"}
               </p>
               <p className="mt-1 break-all whitespace-pre-wrap">
                 理由: {record.reason}

@@ -13,7 +13,7 @@ import {
   unhidePage,
 } from "./page-hide";
 
-// 管理者が、生産者のページを公開停止にし、公開停止を解く操作(SCR-048。FR-300〜FR-307)の分岐を確かめる。
+// 管理者が、生産者のページを公開停止にし、公開停止を解除する操作(SCR-048。FR-300〜FR-307)の分岐を確かめる。
 // データベースを置き換え、データベースの関数が返した結果を、画面に返す結果へ分ける処理を、1つずつ確かめる。
 // データベースの関数が、実際にその結果を返すこと(管理者だけが変えられること、状態、記録、通知が書かれること、読める範囲)は、
 // pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめている。
@@ -256,7 +256,7 @@ describe("公開停止にしたページの画像の置き換え(FR-301)", () =>
     },
   );
 
-  it("公開停止を解いたときは、画像を置き換えない", async () => {
+  it("公開停止を解除したときは、画像を置き換えない", async () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("unhidden", [NOTIFICATION_ID]),
     });
@@ -279,7 +279,7 @@ describe("hidePage の、公開停止にするときだけの結果", () => {
     },
   );
 
-  it("解くときだけの結果(not_hidden)が返ったときは、投げる", async () => {
+  it("解除するときだけの結果(not_hidden)が返ったときは、投げる", async () => {
     await expect(
       hidePage(
         deps({ db: result("not_hidden") }).deps,
@@ -291,7 +291,7 @@ describe("hidePage の、公開停止にするときだけの結果", () => {
   });
 });
 
-describe("unhidePage の、解くときだけの結果", () => {
+describe("unhidePage の、解除するときだけの結果", () => {
   it("not_hidden は、そのまま返す", async () => {
     const { deps: d } = deps({ db: result("not_hidden") });
 

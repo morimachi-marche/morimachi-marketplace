@@ -15,7 +15,7 @@ import {
   unhideProduct,
 } from "./product-hide";
 
-// 管理者が、商品を公開停止にし、公開停止を解く操作(SCR-049。FR-177〜FR-184、FR-203、FR-221、FR-224)の分岐を確かめる。
+// 管理者が、商品を公開停止にし、公開停止を解除する操作(SCR-049。FR-177〜FR-184、FR-203、FR-221、FR-224)の分岐を確かめる。
 // データベースを置き換え、データベースの関数が返した結果を、画面に返す結果へ分ける処理を、1つずつ確かめる。
 // データベースの関数が、実際にその結果を返すこと(管理者だけが変えられること、状態、記録、通知が書かれること、読める範囲)は、
 // pgTAP のテスト(supabase/tests/database/product_hides.test.sql)で確かめている。
@@ -252,7 +252,7 @@ describe("公開停止にした商品の写真の置き換え(FR-178)", () => {
     },
   );
 
-  it("公開停止を解いたときは、写真を置き換えない", async () => {
+  it("公開停止を解除したときは、写真を置き換えない", async () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("unhidden", [NOTIFICATION_ID]),
     });
@@ -262,7 +262,7 @@ describe("公開停止にした商品の写真の置き換え(FR-178)", () => {
 });
 
 describe("操作ごとの結果", () => {
-  it("hideProduct は、解くときだけの結果(not_hidden)が返ったときは、投げる", async () => {
+  it("hideProduct は、解除するときだけの結果(not_hidden)が返ったときは、投げる", async () => {
     const { deps: d } = deps({ db: result("not_hidden") });
     await expect(
       hideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由"),
@@ -392,7 +392,7 @@ describe("listOwnProductHideReasons", () => {
     ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(from).toHaveBeenCalledWith("product_hide_records");
-    // 行ごとの決まりに任せず、生産者の id でも絞る。解いた記録の理由は、読まない。
+    // 行ごとの決まりに任せず、生産者の id でも絞る。解除した記録の理由は、読まない。
     expect(query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
     expect(query.eq).toHaveBeenCalledWith("action", "hidden");
     // 形の違う id は、渡さない。
@@ -660,7 +660,7 @@ describe("getProductHideNoticeRecipient(IF-082)", () => {
     ["published", true, false, true],
     ["archived", true, true, true],
   ] as const)(
-    "解いた記録の、解いたときの状態(%s、販売を止めていたか %s)を返す",
+    "解除した記録の、解除したときの状態(%s、販売を止めていたか %s)を返す",
     async (restoredStatus, restoredStopped, archived, salesStopped) => {
       const fake = noticeDeps(
         {

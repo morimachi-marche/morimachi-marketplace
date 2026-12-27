@@ -64,7 +64,7 @@ export function secondFactorRemovalPath(producerId: string): string {
   return `${producerDetailPath(producerId)}/second-factors/remove`;
 }
 
-// 森びとのページを公開停止にする前と、公開停止を解く前の、理由を入れるページ(FR-300、FR-304)。
+// 森びとのページを公開停止にする前と、公開停止を解除する前の、理由を入れるページ(FR-300、FR-304)。
 export function pageHidePath(producerId: string): string {
   return `${producerDetailPath(producerId)}/page-visibility/hide`;
 }
@@ -98,7 +98,7 @@ export const PAGE_HIDE_MESSAGES = {
 //   no_second_factors: 確認済みの手段がないため、何も消さなかった。
 //   second_factors_not_producer: 役割のある生産者でないため、消さなかった。
 //   page_hidden: 森びとのページを公開停止にした(FR-300)。page_already_hidden: すでに公開停止だったため、何も変えなかった。
-//   page_unhidden: 公開停止を解いた(FR-304)。page_not_hidden: 公開停止でなかったため、何も変えなかった。
+//   page_unhidden: 公開停止を解除した(FR-304)。page_not_hidden: 公開停止でなかったため、何も変えなかった。
 //   page_hide_removed: 役割が外れた森びとのため、公開停止にしなかった。
 export const PRODUCER_DETAIL_RESULTS = {
   fee_rate_changed: "アプリケーション手数料の率を変えました。",
@@ -113,7 +113,7 @@ export const PRODUCER_DETAIL_RESULTS = {
   page_already_hidden:
     "この森びとのページは、すでに公開停止のため、何も変えていません。",
   page_unhidden:
-    "森びとのページの公開停止を解きました。本人には、理由をメールで知らせます。",
+    "森びとのページの公開停止を解除しました。本人には、理由をメールで知らせます。",
   page_not_hidden:
     "この森びとのページは、公開停止ではないため、何も変えていません。",
   page_hide_removed: PAGE_HIDE_MESSAGES.removed,

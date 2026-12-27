@@ -6,7 +6,7 @@ import type { AdminProductDetail } from "../../admin-product-detail-view";
 import { adminProductPath, adminProductPreviewPath } from "../../state";
 import { ReasonForm } from "./reason-form";
 
-// 理由を入れるページ(公開停止にする、解く)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
+// 理由を入れるページ(公開停止にする、解除する)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
 // (作業環境で、ログインなしに画面を確かめるため)。
 
 // 相手の商品と、その森びと。
@@ -49,7 +49,7 @@ export function HideConfirmation({
         <li>すでにある注文と、この森びとのほかの商品は、変わりません。</li>
         <li>この森びとに、下に入れた理由が、メールで届きます。</li>
         <li>
-          この森びとは、公開停止の間も商品を編集できますが、自分では公開停止を解けません。
+          この森びとは、公開停止の間も商品を編集できますが、自分では公開停止を解除できません。
         </li>
         <li>公開停止にした日時、操作した管理者、理由が記録されます。</li>
       </ul>
@@ -67,7 +67,7 @@ export function HideConfirmation({
   );
 }
 
-// 商品の公開停止を解く前に示す、起きることと、理由のフォーム(FR-183、FR-221)。
+// 商品の公開停止を解除する前に示す、起きることと、理由のフォーム(FR-183、FR-221)。
 export function UnhideConfirmation({
   detail,
   maxLength,
@@ -81,12 +81,12 @@ export function UnhideConfirmation({
   return (
     <>
       <TargetSummary detail={detail} />
-      <p className="mt-6">解くと、次のことが起きます。</p>
+      <p className="mt-6">解除すると、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
         {removed ? (
           <>
             <li>
-              この森びとは、役割が外れているため、解いても、商品は表示されないままです。
+              この森びとは、役割が外れているため、解除しても、商品は表示されないままです。
             </li>
             <li>この森びとには、メールは届きません。</li>
           </>
@@ -94,17 +94,17 @@ export function UnhideConfirmation({
           <>
             <li>
               {archived
-                ? "この商品は、森びとが保管中に移しているため、解いても、お客さんには表示されないままです。"
+                ? "この商品は、森びとが保管中に移しているため、解除しても、お客さんには表示されないままです。"
                 : "この商品が、お客さんに表示されるようになります。公開停止の間に森びとが変えた内容が、そのまま出ます。"}
             </li>
             <li>この森びとに、下に入れた理由が、メールで届きます。</li>
           </>
         )}
-        <li>解いた日時、操作した管理者、理由が記録されます。</li>
+        <li>解除した日時、操作した管理者、理由が記録されます。</li>
       </ul>
       {!removed && !archived ? (
         <p className="mt-4">
-          解く前に、
+          解除する前に、
           <Link
             href={adminProductPreviewPath(detail.productId)}
             className={TEXT_LINK_CLASS}
@@ -121,7 +121,7 @@ export function UnhideConfirmation({
       />
       <p className="mt-6">
         <BackLink href={adminProductPath(detail.productId)}>
-          解かずに、商品の詳細に戻る
+          解除せずに、商品の詳細に戻る
         </BackLink>
       </p>
     </>

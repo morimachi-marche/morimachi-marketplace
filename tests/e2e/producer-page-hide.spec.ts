@@ -9,7 +9,7 @@ import {
 } from "../support/producer-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
-// 管理者が、生産者の詳細(SCR-048)から、生産者のページを公開停止にし、公開停止を解く流れを、本番と同じビルドで、
+// 管理者が、生産者の詳細(SCR-048)から、生産者のページを公開停止にし、公開停止を解除する流れを、本番と同じビルドで、
 // 画面から確かめる(基本設計書の TST-003。FR-300〜FR-307)。
 // 管理者は、スタッフで作る(TST-023)。生産者は、別のブラウザーでログインする。
 // 管理者だけが変えられること、読める範囲、記録と通知の中身は、pgTAP のテスト
@@ -20,7 +20,7 @@ test.use({ actionTimeout: 10_000 });
 const password = "correct-horse-battery";
 
 const hideLink = "ページを公開停止にする";
-const unhideLink = "公開停止を解く";
+const unhideLink = "公開停止を解除する";
 const hideReason =
   "カバー画像に、ほかの店の写真が使われています。\n差し替えてください。";
 
@@ -53,7 +53,7 @@ async function signInAsProducer(page: Page, email: string): Promise<void> {
   ).toBeVisible();
 }
 
-test("スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解くと、公開に戻る(FR-300〜FR-307)", async ({
+test("スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)", async ({
   page,
   browser,
 }) => {
@@ -174,7 +174,7 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   await expect(
     producerPage.getByRole("link", { name: "自分のページを見る" }),
   ).toHaveCount(0);
-  // 公開停止の間は、公開の操作を出さず、解かれると公開に戻ることを示す(FR-304、FR-305)。
+  // 公開停止の間は、公開の操作を出さず、解除されると公開に戻ることを示す(FR-304、FR-305)。
   await expect(
     producerPage.getByRole("button", { name: "ページを公開する" }),
   ).toHaveCount(0);
@@ -183,7 +183,7 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   ).toHaveCount(0);
   await expect(
     visibleMain(producerPage).getByText(
-      "公開停止が解かれると、ページは公開に戻ります。",
+      "公開停止が解除されると、ページは公開に戻ります。",
     ),
   ).toBeVisible();
 
@@ -214,7 +214,7 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
     producerPage.getByRole("button", { name: "シェアする" }),
   ).toHaveCount(0);
 
-  // 管理者が、理由を入れて解くと、公開に戻り、公開停止の間に生産者が変えた内容が出る(FR-304、FR-305)。
+  // 管理者が、理由を入れて解除すると、公開に戻り、公開停止の間に生産者が変えた内容が出る(FR-304、FR-305)。
   await page.goto(detailPath);
   await page.getByRole("link", { name: unhideLink, exact: true }).click();
   await expect(page).toHaveURL(
@@ -230,10 +230,10 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "森びとのページの公開停止を解きました。" }),
+      .filter({ hasText: "森びとのページの公開停止を解除しました。" }),
   ).toBeVisible();
   await expect(records).toHaveCount(2);
-  await expect(records.first()).toContainText("公開停止を解いた");
+  await expect(records.first()).toContainText("公開停止を解除した");
   await expect(records.first()).toContainText("差し替えを確認しました。");
   await expect(
     visibleMain(page).getByText("今の状態: 公開停止にしていない"),
@@ -294,7 +294,7 @@ test("役割が外れた生産者と、記録にない生産者では、公開�
     page.getByRole("button", { name: hideLink, exact: true }),
   ).toHaveCount(0);
 
-  // 公開停止でないページの、解くページを直接開いても、ボタンは出ない。
+  // 公開停止でないページの、解除するページを直接開いても、ボタンは出ない。
   await page.goto(
     `/admin/producers/${removed.producerId}/page-visibility/unhide`,
   );
