@@ -330,7 +330,7 @@ describe("listPageHideRecords", () => {
           {
             changed_at: "2026-12-23T03:00:00+00:00",
             action: "hidden",
-            reason: "苦情があった",
+            reason: "利用規約に反する内容があります",
             changed_by_email: "staff@example.com",
           },
         ],
@@ -348,7 +348,7 @@ describe("listPageHideRecords", () => {
       {
         changedAt: "2026-12-23T03:00:00+00:00",
         action: "hidden",
-        reason: "苦情があった",
+        reason: "利用規約に反する内容があります",
         changedByEmail: "staff@example.com",
       },
     ]);
@@ -405,9 +405,13 @@ describe("getOwnPageHideReason", () => {
       from,
       query,
       createUserClient,
-    } = deps({ user: { data: { reason: "苦情があった" }, error: null } });
+    } = deps({
+      user: { data: { reason: "利用規約に反する内容があります" }, error: null },
+    });
 
-    expect(await getOwnPageHideReason(d, owner)).toBe("苦情があった");
+    expect(await getOwnPageHideReason(d, owner)).toBe(
+      "利用規約に反する内容があります",
+    );
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(from).toHaveBeenCalledWith("producer_page_hide_records");
     expect(query.select).toHaveBeenCalledWith("reason");

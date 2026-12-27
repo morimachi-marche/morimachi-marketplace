@@ -153,6 +153,11 @@ export function PageHiddenNotice({ reason }: { reason: string | null }) {
         </>
       ) : null}
       <p className="mt-3">
+        公開停止の基準は、
+        <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
+        をご確認ください。
+      </p>
+      <p className="mt-3">
         内容を修正すると、森町マルシェが確認して、公開停止を解除します。
       </p>
     </Notice>

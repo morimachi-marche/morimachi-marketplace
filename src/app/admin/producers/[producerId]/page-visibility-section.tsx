@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { TEXT_LINK_CLASS } from "@/components/text-link";
+import { TEXT_LINK_CLASS, TextLink } from "@/components/text-link";
 import type { PageHideRecord } from "@/modules/producer";
 
 import {
@@ -44,7 +44,9 @@ export function PageVisibilitySection({
         森びとのページの公開停止
       </h2>
       <p className="mt-4">
-        森びとのページの内容について苦情を受けたときに、ページを公開停止にします。公開停止の間、お客さんには「準備中」と表示されます。商品と注文は、変わりません。
+        公開停止にする基準は、
+        <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
+        のとおりです。公開停止の間、お客さんには「準備中」と表示されます。商品と注文は、変わりません。
       </p>
       <p className="mt-4">
         今の状態:{" "}
