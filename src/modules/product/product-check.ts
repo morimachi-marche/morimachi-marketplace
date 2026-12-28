@@ -59,7 +59,8 @@ export type SendProductNoteResult =
         | "not_signed_in";
     };
 
-// 気づいた点を終えた結果。closed: 終えた。not_open: 終えていない気づいた点がないため、何も変えなかった。
+// 気づいた点を終えた結果。closed: 終えた。
+// not_open: 渡した気づいた点は、この商品の、終えていない気づいた点でないため、何も変えなかった(すでに終えている)。
 export type CloseProductNoteResult = {
   status: "closed" | "not_open" | "not_found" | "not_signed_in";
 };
@@ -154,10 +155,13 @@ export async function sendProductNote(
 }
 
 // 管理者が、伝えた気づいた点を終える(「確認した」)。生産者の画面の案内が消える。
+// noteId は、管理者の画面が示していた、気づいた点の記録の id である。その記録だけを終える。
+// 画面を開いている間に、ほかの管理者が、その記録を終えて、新しく伝えた気づいた点は、終えない(not_open を返す)。
 export async function closeProductNote(
   deps: Pick<ProductCheckDeps, "db" | "getSignedInAccount">,
   accessToken: string,
   productId: string,
+  noteId: string,
 ): Promise<CloseProductNoteResult> {
   const account = await signedInAdmin(deps, accessToken);
   if (!account) {
@@ -166,10 +170,15 @@ export async function closeProductNote(
   if (!UUID_PATTERN.test(productId)) {
     return { status: "not_found" };
   }
+  // 記録の id も、フォームから受け取る。形の違う値は、終えていない記録を指さない。
+  if (!UUID_PATTERN.test(noteId)) {
+    return { status: "not_open" };
+  }
   const { data, error } = await deps.db.rpc("product_admin_close_note", {
     p_session_id: account.sessionId,
     p_auth_user_id: account.authUserId,
     p_product_id: productId,
+    p_note_id: noteId,
   });
   if (error) {
     throw error;
@@ -299,6 +308,8 @@ export type ProductCheckState = {
 };
 
 export type ProductAdminNote = {
+  // 記録の id。終えるときに渡す。
+  noteId: string;
   sentAt: string;
   sentByEmail: string | null;
   body: string;
@@ -333,6 +344,7 @@ export async function getProductCheckState(
       };
     } else if (row.kind === "note") {
       state.notes.push({
+        noteId: row.note_id,
         sentAt: row.recorded_at,
         sentByEmail: recordedByEmail,
         body: row.body,

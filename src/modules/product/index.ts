@@ -463,15 +463,17 @@ export function sendProductNote(
   );
 }
 
-// 管理者が、伝えた気づいた点を終える(SCR-049 の「確認した」)。
+// 管理者が、伝えた気づいた点を終える(SCR-049 の「確認した」)。noteId は、画面が示していた気づいた点の記録の id。
 export function closeProductNote(
   accessToken: string,
   productId: string,
+  noteId: string,
 ): Promise<productCheck.CloseProductNoteResult> {
   return productCheck.closeProductNote(
     createProductCheckDeps(),
     accessToken,
     productId,
+    noteId,
   );
 }
 

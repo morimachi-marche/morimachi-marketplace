@@ -254,11 +254,16 @@ grant execute on function public.product_admin_send_note(uuid, uuid, uuid, text)
 -- 生産者が修正しなかったときも、同じ操作で終える。商品は変えない。通知はしない。
 -- 呼び方と、(1) は、確認済みにする関数と同じである。商品の行を押さえ、伝える関数と、同時に動いても、片方が終わるのを待たせる。
 -- 公開停止の商品、生産者が非公開にした商品、役割が外れた生産者の商品の記録も、終えられる(記録を残したままにしないため)。
--- 返す値: closed(終えた)、not_open(終えていない記録がない)、not_found(記録にない商品)、rejected。
+-- 終えるのは、p_note_id の記録(管理者の画面が示していた記録)だけである。商品の、終えていない記録を終える形にしない。
+-- 管理者が画面を開いている間に、ほかの管理者が、その記録を終えて、同じ商品に新しく伝えたとき、
+-- 画面に示していない新しい記録を終えないためである(終えると、生産者が読む前に、生産者の画面の案内が消える)。
+-- 返す値: closed(終えた)、not_open(その記録は、この商品の終えていない記録でない。すでに終えた記録、ほかの商品の記録、
+-- 記録にない id)、not_found(記録にない商品)、rejected。
 create function public.product_admin_close_note(
   p_session_id uuid,
   p_auth_user_id uuid,
-  p_product_id uuid
+  p_product_id uuid,
+  p_note_id uuid
 )
 returns text
 language plpgsql
@@ -284,7 +289,8 @@ begin
   update public.product_admin_notes
   set closed_at = now(),
       closed_by_admin_id = v_admin_id
-  where product_id = p_product_id
+  where id = p_note_id
+    and product_id = p_product_id
     and closed_at is null;
   if not found then
     return 'not_open';
@@ -294,8 +300,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.product_admin_close_note(uuid, uuid, uuid) from public;
-grant execute on function public.product_admin_close_note(uuid, uuid, uuid) to service_role;
+revoke execute on function public.product_admin_close_note(uuid, uuid, uuid, uuid) from public;
+grant execute on function public.product_admin_close_note(uuid, uuid, uuid, uuid) to service_role;
 
 -- 新しく公開した商品のうち、管理者がまだ確認していないものを、公開した日時の古い順に返す(SCR-049)。
 -- 並べるのは、購入者に表示されている商品だけである。生産者が非公開にしている商品、管理者が公開停止にしている商品、
@@ -395,12 +401,14 @@ grant execute on function public.product_admin_list_open_notes(boolean, integer,
 -- 商品の、確認した記録と、気づいた点の記録を返す(商品の詳細。SCR-049)。
 -- 確認した記録は kind が check、気づいた点の記録は note である。気づいた点の記録を、伝えた日時の新しい順に並べ、
 -- 確認した記録を最後に置く。
+-- note_id は、気づいた点の記録の id である(確認した記録では空)。終える関数(product_admin_close_note)に渡す。
 -- edited_at は、終えていない記録で、伝えたあとに、生産者が商品を変えた日時である(それ以外は空)。
 -- 管理者のメールアドレスは、管理者の Supabase の認証のアカウントのものである。アカウントが消えているとき(外したスタッフ。AUTH-035)は、空である。
 -- 管理者だけが読める(上の関数と同じ)。記録、管理者、Supabase の認証のアカウントの表を読むため、定義した者(postgres)の権限で動かす。
 create function public.product_admin_list_check_records(p_product_id uuid)
 returns table (
   kind text,
+  note_id uuid,
   recorded_at timestamptz,
   recorded_by_email text,
   body text,
@@ -413,10 +421,10 @@ stable
 security definer
 set search_path = ''
 as $$
-  select r.kind, r.recorded_at, r.recorded_by_email, r.body, r.closed_at, r.closed_by_email, r.edited_at
+  select r.kind, r.note_id, r.recorded_at, r.recorded_by_email, r.body, r.closed_at, r.closed_by_email, r.edited_at
   from (
     select
-      'note' as kind, n.sent_at as recorded_at, su.email::text as recorded_by_email, n.body,
+      'note' as kind, n.id as note_id, n.sent_at as recorded_at, su.email::text as recorded_by_email, n.body,
       n.closed_at, cu.email::text as closed_by_email,
       case when n.closed_at is null and p.updated_at > n.sent_at then p.updated_at end as edited_at,
       0 as position, n.id
@@ -429,7 +437,7 @@ as $$
     where n.product_id = p_product_id
     union all
     select
-      'check', c.checked_at, u.email::text, null, null, null, null, 1, c.product_id
+      'check', null::uuid, c.checked_at, u.email::text, null, null, null, null, 1, c.product_id
     from public.product_admin_checks c
     join public.admins a on a.id = c.checked_by_admin_id
     left join auth.users u on u.id = a.auth_user_id

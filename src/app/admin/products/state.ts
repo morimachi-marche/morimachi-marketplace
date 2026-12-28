@@ -121,7 +121,7 @@ export const PRODUCT_NOTE_MESSAGES = {
 //   checked: 確認済みにした。already_checked: すでに確認済みだったため、何も変えなかった。
 //   note_sent: 気づいた点を伝えた。note_already_open: 終えていない気づいた点があるため、伝えなかった。
 //   note_unavailable: お客さんに表示されていない商品のため、伝えなかった。
-//   note_closed: 気づいた点を終えた。note_not_open: 終えていない気づいた点がないため、何も変えなかった。
+//   note_closed: 気づいた点を終えた。note_not_open: その気づいた点は、すでに終えていたため、何も変えなかった。
 export const ADMIN_PRODUCT_CHECK_RESULTS = {
   checked: "商品を確認済みにしました。",
   already_checked: "この商品は、すでに確認済みのため、何も変えていません。",
@@ -133,7 +133,7 @@ export const ADMIN_PRODUCT_CHECK_RESULTS = {
     "この商品は、お客さんに表示されていないため、気づいた点を伝えられません。",
   note_closed: "気づいた点の確認を終えました。森びとの画面の案内は、消えます。",
   note_not_open:
-    "この商品には、確認を待っている気づいた点がないため、何も変えていません。",
+    "この気づいた点は、すでに確認を終えているため、何も変えていません。今の状態を、ご確認ください。",
 } as const;
 
 export function adminProductCheckMessage(

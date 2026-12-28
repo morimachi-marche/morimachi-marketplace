@@ -60,6 +60,8 @@ async function Detail({
     typeof result === "string" && Object.hasOwn(ADMIN_PRODUCT_RESULTS, result)
       ? ADMIN_PRODUCT_RESULTS[result as keyof typeof ADMIN_PRODUCT_RESULTS]
       : adminProductCheckMessage(result);
+  // 確認を終えるフォームには、今、画面に示している気づいた点の id を入れる(その記録だけを終えるため)。
+  const openNote = checkState.notes.find((note) => note.closedAt === null);
   const productIdField = (
     <input type="hidden" name="productId" value={detail.productId} />
   );
@@ -86,6 +88,11 @@ async function Detail({
           closeForm={(button) => (
             <form action={submitProductNoteClose}>
               {productIdField}
+              <input
+                type="hidden"
+                name="noteId"
+                value={openNote?.noteId ?? ""}
+              />
               {button}
             </form>
           )}

@@ -130,14 +130,16 @@ export async function submitProductNote(
 }
 
 // 伝えた気づいた点を終える(Issue #466 の「確認した」)。森びとの画面の案内が消える。森びとには、通知しない。
-// 終えたあとは、「商品管理」のページに戻す。
+// 終えるのは、フォームが持つ id の気づいた点(画面に示していたもの)だけである。すでに終えていたときは、商品の詳細に戻し、
+// 今の状態(ほかの管理者が、新しく伝えた気づいた点があれば、それ)を示す。終えたあとは、「商品管理」のページに戻す。
 export async function submitProductNoteClose(
   formData: FormData,
 ): Promise<void> {
   const productId = text(formData.get("productId"));
+  const noteId = text(formData.get("noteId"));
   const accessToken = await adminAccessToken();
 
-  const result = await closeProductNote(accessToken, productId);
+  const result = await closeProductNote(accessToken, productId, noteId);
   switch (result.status) {
     case "closed":
       redirect(`${ADMIN_PRODUCTS_PATH}?result=note_closed`);

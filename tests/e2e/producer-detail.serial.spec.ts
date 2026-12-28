@@ -297,7 +297,11 @@ test("管理者は、新しく公開した商品を確認し、気づいた点�
   await clearStripePaymentsStopped();
   await clearProductChecks(staff.adminId);
   // 支払いの受け付けが有効な森びとと、新しく公開した、まだ確認していない商品を2つ作る。
-  const producer = await createProducer(db, { password });
+  // Stripe のアカウントがあり、求めのない森びとにする(お知らせがないときに、ないことが出る)。
+  const producer = await createProducer(db, {
+    password,
+    stripeAccountId: `acct_e2e${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+  });
   await setStripeAccountState(producer.producerId, {
     requirementsDue: false,
     requirementsDeadline: null,

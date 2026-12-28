@@ -28,6 +28,8 @@ const PRODUCT_ID = "50000000-0000-4000-8000-000000000001";
 const OTHER_PRODUCT_ID = "50000000-0000-4000-8000-000000000002";
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 const NOTIFICATION_ID = "60000000-0000-4000-8000-000000000001";
+const NOTE_ID = "70000000-0000-4000-8000-000000000001";
+const OTHER_NOTE_ID = "70000000-0000-4000-8000-000000000002";
 const ACCESS_TOKEN = "access-token";
 
 const admin: SignedInAccount = {
@@ -127,7 +129,7 @@ describe.each([
   [
     "closeProductNote",
     (d: ProductCheckDeps, productId: string) =>
-      closeProductNote(d, ACCESS_TOKEN, productId),
+      closeProductNote(d, ACCESS_TOKEN, productId, NOTE_ID),
   ],
 ] as const)("%s の、呼ぶ前の確かめ", (_name, operation) => {
   it("ログインを終えた画面でないときは、データベースを呼ばずに断る", async () => {
@@ -249,17 +251,31 @@ describe("sendProductNote", () => {
 });
 
 describe("closeProductNote", () => {
-  it("この画面のセッションと、商品の id を渡して、終える関数を呼ぶ", async () => {
+  it("この画面のセッション、商品の id、画面が示していた気づいた点の id を渡して、終える関数を呼ぶ", async () => {
     const { deps: d, rpc } = deps({ db: text("closed") });
-    expect(await closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
+    expect(
+      await closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID, NOTE_ID),
+    ).toEqual({
       status: "closed",
     });
     expect(rpc).toHaveBeenCalledWith("product_admin_close_note", {
       p_session_id: admin.sessionId,
       p_auth_user_id: admin.authUserId,
       p_product_id: PRODUCT_ID,
+      p_note_id: NOTE_ID,
     });
   });
+
+  it.each([[""], ["x"], ["1 or 1=1"]])(
+    "気づいた点の id の形が違うときは、データベースを呼ばずに、終えていない気づいた点でないと返す",
+    async (noteId) => {
+      const { deps: d, rpc } = deps();
+      expect(
+        await closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID, noteId),
+      ).toEqual({ status: "not_open" });
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ["not_open", "not_open"],
@@ -267,16 +283,18 @@ describe("closeProductNote", () => {
     ["rejected", "not_signed_in"],
   ])("データベースが %s を返したら、%s を返す", async (returned, status) => {
     const { deps: d } = deps({ db: text(returned) });
-    expect(await closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
+    expect(
+      await closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID, NOTE_ID),
+    ).toEqual({
       status,
     });
   });
 
   it("知らない結果は、誤りにする", async () => {
     const { deps: d } = deps({ db: text("unknown") });
-    await expect(closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID)).rejects.toThrow(
-      "unknown",
-    );
+    await expect(
+      closeProductNote(d, ACCESS_TOKEN, PRODUCT_ID, NOTE_ID),
+    ).rejects.toThrow("unknown");
   });
 });
 
@@ -434,6 +452,7 @@ describe("getProductCheckState", () => {
         data: [
           {
             kind: "note",
+            note_id: OTHER_NOTE_ID,
             recorded_at: "2026-12-27T00:00:00Z",
             recorded_by_email: "owner@example.com",
             body: "2回目",
@@ -443,6 +462,7 @@ describe("getProductCheckState", () => {
           },
           {
             kind: "note",
+            note_id: NOTE_ID,
             recorded_at: "2026-12-26T00:00:00Z",
             recorded_by_email: null,
             body: "1回目",
@@ -452,6 +472,7 @@ describe("getProductCheckState", () => {
           },
           {
             kind: "check",
+            note_id: null,
             recorded_at: "2026-12-26T00:00:00Z",
             recorded_by_email: null,
             body: null,
@@ -467,6 +488,7 @@ describe("getProductCheckState", () => {
       check: { checkedAt: "2026-12-26T00:00:00Z", checkedByEmail: null },
       notes: [
         {
+          noteId: OTHER_NOTE_ID,
           sentAt: "2026-12-27T00:00:00Z",
           sentByEmail: "owner@example.com",
           body: "2回目",
@@ -475,6 +497,7 @@ describe("getProductCheckState", () => {
           editedAt: "2026-12-28T00:00:00Z",
         },
         {
+          noteId: NOTE_ID,
           sentAt: "2026-12-26T00:00:00Z",
           sentByEmail: null,
           body: "1回目",

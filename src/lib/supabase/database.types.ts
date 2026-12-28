@@ -1120,7 +1120,7 @@ isOneToOne: true
 { Args: { "p_auth_user_id": string,"p_product_id": string,"p_session_id": string }; Returns: string
                            },
 "product_admin_close_note":
-{ Args: { "p_auth_user_id": string,"p_product_id": string,"p_session_id": string }; Returns: string
+{ Args: { "p_auth_user_id": string,"p_note_id": string,"p_product_id": string,"p_session_id": string }; Returns: string
                            },
 "product_admin_count_checks":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1142,7 +1142,7 @@ isOneToOne: true
                            },
 "product_admin_list_check_records":
 { Args: { "p_product_id": string }; Returns: {
-              "body": string,"closed_at": string,"closed_by_email": string,"edited_at": string,"kind": string,"recorded_at": string,"recorded_by_email": string
+              "body": string,"closed_at": string,"closed_by_email": string,"edited_at": string,"kind": string,"note_id": string,"recorded_at": string,"recorded_by_email": string
             }[]
                            },
 "product_admin_list_hide_records":

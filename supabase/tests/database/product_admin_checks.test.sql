@@ -1,7 +1,7 @@
 -- 管理者が、新しく公開した商品を確認し、気づいた点を生産者に伝える(Issue #466。FR-349〜FR-352、FR-136)の表と関数を確かめる。
 -- ログインしている人のリクエストは、ロールを authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(116);
+select plan(121);
 
 -- 表と関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -42,7 +42,7 @@ select ok(
 from unnest(array[
   'public.product_admin_check(uuid, uuid, uuid)',
   'public.product_admin_send_note(uuid, uuid, uuid, text)',
-  'public.product_admin_close_note(uuid, uuid, uuid)'
+  'public.product_admin_close_note(uuid, uuid, uuid, uuid)'
 ]::regprocedure[]) f;
 select ok(
   bool_and(
@@ -209,8 +209,17 @@ $$;
 create function pg_temp.note(a text, p_name text, body text) returns public.product_admin_note_result language sql as $$
   select public.product_admin_send_note(pg_temp.sid(a), pg_temp.uid(a), pg_temp.target(p_name), body)
 $$;
-create function pg_temp.done(a text, p_name text) returns text language sql as $$
-  select public.product_admin_close_note(pg_temp.sid(a), pg_temp.uid(a), pg_temp.target(p_name))
+-- 商品の、終えていない気づいた点の記録の id(管理者の画面が示している記録)。ないときは、記録にない id。
+create function pg_temp.open_note(p_name text) returns uuid language sql stable as $$
+  select coalesce(
+    (select id from public.product_admin_notes where product_id = pg_temp.pid(p_name) and closed_at is null),
+    '99999999-0000-0000-0000-000000000000'
+  )
+$$;
+-- 終える。p_note を渡さないときは、その商品の、今、終えていない記録を終える。
+create function pg_temp.done(a text, p_name text, p_note uuid default null) returns text language sql as $$
+  select public.product_admin_close_note(
+    pg_temp.sid(a), pg_temp.uid(a), pg_temp.target(p_name), coalesce(p_note, pg_temp.open_note(p_name)))
 $$;
 -- 管理者が読む関数の結果を、返った順の名前の並びで返す道具。
 create function pg_temp.unchecked(p_limit integer default 100, p_offset integer default 0) returns text language sql as $$
@@ -343,7 +352,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.product_admin_close_note('10000000-0000-0000-0000-000000000011',
-    '00000000-0000-0000-0000-000000000011', pg_temp.pid('banana'))$$,
+    '00000000-0000-0000-0000-000000000011', pg_temp.pid('banana'), gen_random_uuid())$$,
   '42501', null, '生産者は、気づいた点を終える関数を呼べない'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a2", "role": "authenticated", "aal": "aal1"}';
@@ -502,23 +511,23 @@ reset role;
 
 -- 気づいた点を終えられるのは、ログインを終えた、外されていない管理者だけである(AUTH-039)。
 select is(
-  public.product_admin_close_note('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', pg_temp.pid('apple')),
+  public.product_admin_close_note('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', pg_temp.pid('apple'), pg_temp.open_note('apple')),
   'rejected', '会員の画面からは、気づいた点を終えられない'
 );
 select is(
-  public.product_admin_close_note('10000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', pg_temp.pid('apple')),
+  public.product_admin_close_note('10000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', pg_temp.pid('apple'), pg_temp.open_note('apple')),
   'rejected', 'ログインの途中のオーナーの画面からは、気づいた点を終えられない'
 );
 select is(
-  public.product_admin_close_note('10000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1', pg_temp.pid('apple')),
+  public.product_admin_close_note('10000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1', pg_temp.pid('apple'), pg_temp.open_note('apple')),
   'rejected', '外したスタッフは、気づいた点を終えられない'
 );
 select is(
-  public.product_admin_close_note('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011', pg_temp.pid('apple')),
+  public.product_admin_close_note('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011', pg_temp.pid('apple'), pg_temp.open_note('apple')),
   'rejected', '2段階目を終えた生産者は、自分の商品も、気づいた点を終えられない'
 );
 select is(
-  public.product_admin_close_note('10000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', pg_temp.pid('apple')),
+  public.product_admin_close_note('10000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', pg_temp.pid('apple'), pg_temp.open_note('apple')),
   'rejected', '記録にないセッションからは、気づいた点を終えられない'
 );
 select is(
@@ -526,6 +535,10 @@ select is(
 );
 select is(pg_temp.done('o', 'nothing'), 'not_found', '記録にない商品の気づいた点は、終えられない');
 select is(pg_temp.done('o', 'grape'), 'not_open', '終えていない気づいた点がない商品は、何も変えない');
+
+-- apple の、1回目の気づいた点の記録の id を、残しておく(あとで、終えた記録の id で終えられないことを確かめる)。
+create temp table apple_first as select id from public.product_admin_notes where product_name = 'apple';
+grant select on apple_first to authenticated;
 
 -- スタッフが、apple の気づいた点を終える(「確認した」)。生産者が修正したかどうかは、問わない。
 select is(pg_temp.done('s', 'apple'), 'closed', 'スタッフが、気づいた点を終えられる');
@@ -572,7 +585,31 @@ select is(
   E'2回目,1行目\n2行目,-',
   '気づいた点の記録を、伝えた日時の新しい順に返し、確認した記録を最後に置く'
 );
+select is(
+  (select note_id from public.product_admin_list_check_records(pg_temp.pid('apple')) where closed_at is not null),
+  (select id from apple_first),
+  '気づいた点の記録の id を返す(終えるときに渡す)'
+);
 reset role;
+
+-- 終えるのは、渡した id の記録(管理者の画面が示していた記録)だけである。
+-- 管理者が、1回目の気づいた点を画面に開いている間に、ほかの管理者が、それを終えて、2回目を伝えたとき。
+select is(
+  pg_temp.done('o', 'apple', (select id from apple_first)), 'not_open',
+  '画面に示していた、1回目の気づいた点の id では、あとから伝えた2回目の気づいた点を終えない'
+);
+select is(
+  (select body from public.product_admin_notes where product_id = pg_temp.pid('apple') and closed_at is null), '2回目',
+  'そのとき、2回目の気づいた点は、終えていないままである(生産者の画面の案内は、消えない)'
+);
+select is(
+  pg_temp.done('o', 'apple', pg_temp.open_note('banana')), 'not_open',
+  'ほかの商品の気づいた点の id では、終えられない'
+);
+select is(
+  (select count(*)::integer from public.product_admin_notes where closed_at is null), 2,
+  'そのとき、どちらの商品の気づいた点も、終えていないままである'
+);
 
 -- 伝えたあとに公開停止にした商品と、生産者が非公開にした商品の気づいた点も、一覧に残り、終えられる。
 select is(
