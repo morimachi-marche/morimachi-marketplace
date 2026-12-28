@@ -53,6 +53,7 @@ export type {
   ProducerDetail,
   ProducerSummary,
 } from "./management";
+export { isPaymentsStopped } from "./management";
 export type {
   LegalNotice,
   LegalNoticeField,
@@ -198,6 +199,16 @@ export function listProducers(
   accessToken: string,
 ): Promise<management.ProducerSummary[]> {
   return management.listProducers({ createUserClient }, accessToken);
+}
+
+// 管理者のダッシュボード(SCR-046)に示す、Stripe が支払いの受け付けを止めている生産者の数(FR-136)。
+export function countPaymentsStoppedProducers(
+  accessToken: string,
+): Promise<number> {
+  return management.countPaymentsStoppedProducers(
+    { createUserClient },
+    accessToken,
+  );
 }
 
 // 生産者の詳細(SCR-048。FR-196、FR-279)。記録にない生産者には null を返す。

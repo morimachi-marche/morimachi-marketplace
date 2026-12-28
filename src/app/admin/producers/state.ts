@@ -27,6 +27,10 @@ export type InvitationResult = keyof typeof INVITATION_RESULTS;
 
 export const PRODUCERS_PATH = "/admin/producers";
 
+// 生産者の一覧を、Stripe が支払いの受け付けを止めている生産者だけにしたページ(Issue #484)。ダッシュボードから開く。
+export const PAYMENTS_STOPPED_FILTER = "payments_stopped";
+export const PAYMENTS_STOPPED_PRODUCERS_PATH = `${PRODUCERS_PATH}?filter=${PAYMENTS_STOPPED_FILTER}`;
+
 // 生産者の詳細(SCR-048)のページ。
 export function producerDetailPath(producerId: string): string {
   return `${PRODUCERS_PATH}/${producerId}`;

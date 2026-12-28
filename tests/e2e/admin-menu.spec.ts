@@ -87,7 +87,8 @@ test("パソコンの幅では、メニューが左に常に出て、今いる�
 }) => {
   await signInAsStaff(page);
 
-  // ダッシュボード。対応が必要なものがないことを示す。上の枠に、メニューのボタンは出ない。
+  // ダッシュボード。対応が必要なものを、種類ごとの行で示す。上の枠に、メニューのボタンは出ない。
+  // 件数は、ほかのテストの記録で変わるため、ここでは確かめない(tests/e2e/producer-detail.serial.spec.ts で確かめる)。
   await expect(
     page.getByRole("heading", { level: 1, name: "ダッシュボード" }),
   ).toBeVisible();
@@ -95,7 +96,11 @@ test("パソコンの幅では、メニューが左に常に出て、今いる�
     page.getByRole("heading", { level: 2, name: "対応が必要なもの" }),
   ).toBeVisible();
   await expect(
-    visibleMain(page).getByText("今、対応が必要なものはありません。"),
+    visibleMain(page)
+      .getByRole("list", { name: "対応が必要なものの種類" })
+      .getByRole("link", {
+        name: /Stripe が支払いの受け付けを止めている森びと/,
+      }),
   ).toBeVisible();
   await expect(
     page.getByRole("banner").getByText("管理者の画面"),

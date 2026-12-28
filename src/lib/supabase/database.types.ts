@@ -327,14 +327,14 @@ isOneToOne: false
                   ]
                 },"producers": {
                   Row: {
-                    "application_fee_percent": number,"created_at": string,"id": string,"invitation_id": string,"member_id": string,"removed_at": string | null,"stripe_account_attempted_at": string | null,"stripe_account_id": string | null,"stripe_checked_at": string | null,"stripe_payments_enabled": boolean,"stripe_payouts_enabled": boolean,"stripe_requirements_deadline": string | null,"stripe_requirements_due": boolean,"stripe_state_version": number,"terms_agreed_at": string
+                    "application_fee_percent": number,"created_at": string,"id": string,"invitation_id": string,"member_id": string,"removed_at": string | null,"stripe_account_attempted_at": string | null,"stripe_account_id": string | null,"stripe_checked_at": string | null,"stripe_payments_enabled": boolean,"stripe_payments_stopped_at": string | null,"stripe_payouts_enabled": boolean,"stripe_requirements_deadline": string | null,"stripe_requirements_due": boolean,"stripe_state_version": number,"terms_agreed_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_fee_percent"?: number,"created_at"?: string,"id"?: string,"invitation_id": string,"member_id": string,"removed_at"?: string | null,"stripe_account_attempted_at"?: string | null,"stripe_account_id"?: string | null,"stripe_checked_at"?: string | null,"stripe_payments_enabled"?: boolean,"stripe_payouts_enabled"?: boolean,"stripe_requirements_deadline"?: string | null,"stripe_requirements_due"?: boolean,"stripe_state_version"?: number,"terms_agreed_at": string
+                    "application_fee_percent"?: number,"created_at"?: string,"id"?: string,"invitation_id": string,"member_id": string,"removed_at"?: string | null,"stripe_account_attempted_at"?: string | null,"stripe_account_id"?: string | null,"stripe_checked_at"?: string | null,"stripe_payments_enabled"?: boolean,"stripe_payments_stopped_at"?: string | null,"stripe_payouts_enabled"?: boolean,"stripe_requirements_deadline"?: string | null,"stripe_requirements_due"?: boolean,"stripe_state_version"?: number,"terms_agreed_at": string
                   }
                   Update: {
-                    "application_fee_percent"?: number,"created_at"?: string,"id"?: string,"invitation_id"?: string,"member_id"?: string,"removed_at"?: string | null,"stripe_account_attempted_at"?: string | null,"stripe_account_id"?: string | null,"stripe_checked_at"?: string | null,"stripe_payments_enabled"?: boolean,"stripe_payouts_enabled"?: boolean,"stripe_requirements_deadline"?: string | null,"stripe_requirements_due"?: boolean,"stripe_state_version"?: number,"terms_agreed_at"?: string
+                    "application_fee_percent"?: number,"created_at"?: string,"id"?: string,"invitation_id"?: string,"member_id"?: string,"removed_at"?: string | null,"stripe_account_attempted_at"?: string | null,"stripe_account_id"?: string | null,"stripe_checked_at"?: string | null,"stripe_payments_enabled"?: boolean,"stripe_payments_stopped_at"?: string | null,"stripe_payouts_enabled"?: boolean,"stripe_requirements_deadline"?: string | null,"stripe_requirements_due"?: boolean,"stripe_state_version"?: number,"terms_agreed_at"?: string
                   }
                   Relationships: [
                     {
@@ -911,6 +911,9 @@ isOneToOne: true
 "producer_claim_stripe_account_checks":
 { Args: { "p_limit": number }; Returns: string[]
                            },
+"producer_count_payments_stopped":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "producer_create_page_article":
 { Args: { "p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
                            },
@@ -922,7 +925,7 @@ isOneToOne: true
                            },
 "producer_get_detail":
 { Args: { "p_producer_id": string }; Returns: {
-              "application_fee_percent": number,"email": string,"producer_id": string,"removed_at": string,"role_granted_at": string,"stripe_account_id": string,"stripe_checked_at": string,"stripe_payments_enabled": boolean,"stripe_payouts_enabled": boolean,"stripe_requirements_deadline": string,"stripe_requirements_due": boolean,"terms_agreed_at": string,"viewer_is_owner": boolean
+              "application_fee_percent": number,"email": string,"producer_id": string,"removed_at": string,"role_granted_at": string,"stripe_account_id": string,"stripe_checked_at": string,"stripe_payments_enabled": boolean,"stripe_payments_stopped_at": string,"stripe_payouts_enabled": boolean,"stripe_requirements_deadline": string,"stripe_requirements_due": boolean,"terms_agreed_at": string,"viewer_is_owner": boolean
             }[]
                            },
 "producer_has_active_role":
@@ -962,7 +965,7 @@ isOneToOne: true
                            },
 "producer_list_producers":
 { Args: Record<PropertyKey, never>; Returns: {
-              "email": string,"producer_id": string,"removed_at": string,"role_granted_at": string
+              "email": string,"producer_id": string,"removed_at": string,"role_granted_at": string,"stripe_payments_stopped_at": string
             }[]
                            },
 "producer_list_public":

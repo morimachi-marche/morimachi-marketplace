@@ -152,6 +152,39 @@ export async function setStripeAccountState(
   }
 }
 
+// Stripe が支払いの受け付けを止めた日時を変える。有効から無効に変わったあとの生産者を、Stripe を呼ばずに作るためである(Issue #484)。
+// 止まった日時は、支払いの受け付けが無効のときだけ入れられる(producers_stripe_payments_stopped_at_check)。
+export async function setStripePaymentsStoppedAt(
+  producerId: string,
+  stoppedAt: Date | null,
+): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.producers
+      set stripe_payments_stopped_at = ${stoppedAt}
+      where id = ${producerId}
+    `;
+  } finally {
+    await sql.end();
+  }
+}
+
+// すべての生産者の、止まった日時を空にする。管理者のダッシュボードの件数(サイトに1つ)を、0件から確かめるためである。
+// すべての記録を変えるため、ほかの E2E テストが終わってから動くテスト(*.serial.spec.ts)だけが使う(TST-023)。
+export async function clearStripePaymentsStopped(): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.producers
+      set stripe_payments_stopped_at = null
+      where stripe_payments_stopped_at is not null
+    `;
+  } finally {
+    await sql.end();
+  }
+}
+
 // Stripe のアカウントの ID を、ほかの生産者から外す。ID は生産者の表で1つにしか付けられないため、
 // 実在するテスト用のアカウント(STRIPE_TEST_CONNECTED_ACCOUNT_ID)を使う前に、手元で前に動かしたテストの記録から外す。
 export async function releaseStripeAccountId(accountId: string): Promise<void> {
