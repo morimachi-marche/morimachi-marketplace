@@ -119,6 +119,31 @@ export async function clickInProducerMenu(
   await menu.getByRole("link", { name, exact: true }).click({ timeout: 5_000 });
 }
 
+// 管理者の画面のメニュー(Issue #483)。E2E テストは、パソコンの幅で動かすため、左に常に出るメニューを使う。
+export function adminMenu(page: Page) {
+  return page.getByRole("navigation", { name: "管理者のメニュー" });
+}
+
+// 管理者の画面のメニューの項目を押す。
+export async function clickInAdminMenu(
+  page: Page,
+  name: string,
+): Promise<void> {
+  await adminMenu(page).getByRole("link", { name, exact: true }).click();
+}
+
+// 管理者の「トップページの設定」か「基本設定」のページの、項目の行を押す。行は、項目の名前と説明を持つため、名前だけの文で探す。
+export async function clickSettingRow(
+  page: Page,
+  title: string,
+): Promise<void> {
+  await page
+    .getByRole("main")
+    .getByRole("link")
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .click();
+}
+
 // ヘッダーの「ログイン」(ログインしていない人と、ログインの途中の人に出る。先は注文履歴)を押して、ルーターの中で、ログインのページ(ログインの途中の人は、2段階認証の確認)に移る(Issue #284)。
 // 画面のスクリプトが動く前に押すと、ブラウザーがページを読み込み直すため、ルーターの中で移ったときの不具合を確かめられない。
 // 印が消えていたら(ページを読み込み直していたら)、トップページからやり直す。

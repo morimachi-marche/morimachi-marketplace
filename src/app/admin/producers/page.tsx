@@ -4,8 +4,7 @@ import { Suspense } from "react";
 
 import { buttonClass } from "@/components/button";
 import { Card } from "@/components/card";
-import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
-import { ADMIN_HOME_PATH } from "@/modules/account";
+import { TEXT_LINK_CLASS } from "@/components/text-link";
 import {
   listOpenProducerInvitations,
   listProducers,
@@ -19,7 +18,7 @@ import { InvitationForm } from "./invitation-form";
 import { INVITATION_RESULTS, producerDetailPath } from "./state";
 
 export const metadata: Metadata = {
-  title: "森びとの一覧",
+  title: "森びと管理",
   robots: { index: false, follow: false },
 };
 
@@ -31,10 +30,7 @@ export default function ProducersPage({
 }: PageProps<"/admin/producers">) {
   return (
     <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
-      <h1 className="font-heading text-title">森びとの一覧</h1>
-      <p className="mt-4">
-        <BackLink href={ADMIN_HOME_PATH}>管理者の画面に戻る</BackLink>
-      </p>
+      <h1 className="font-heading text-title">森びと管理</h1>
       {/* ログインの状態は、求めのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>
         <Producers searchParams={searchParams} />

@@ -6,6 +6,7 @@ import { SortableList } from "@/components/sortable-list";
 import { BackLink } from "@/components/text-link";
 import type { AdminHomeSection } from "@/modules/admin";
 
+import { ADMIN_HOME_SETTINGS_PATH } from "../admin-paths";
 import { moveSectionAction } from "./actions";
 import {
   HOME_SECTION_KIND_LABELS,
@@ -76,7 +77,9 @@ export function HomeSectionListView({
         </div>
       )}
       <p className="mt-6">
-        <BackLink href="/admin">管理者の画面に戻る</BackLink>
+        <BackLink href={ADMIN_HOME_SETTINGS_PATH}>
+          トップページの設定に戻る
+        </BackLink>
       </p>
     </>
   );

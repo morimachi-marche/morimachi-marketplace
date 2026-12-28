@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// トップページのセクションの一覧(Issue #436)。管理者の画面の最初の画面(SCR-046)から開く。
+// トップページのセクションの一覧(Issue #436)。トップページの設定から開く。
 // 管理者が、トップページ(SCR-061)に並べるセクションを、追加し、並べ替える。編集と削除は、行を押して開く編集の画面で行う。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function HomeSectionListPage({

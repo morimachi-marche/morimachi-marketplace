@@ -6,7 +6,7 @@ import { INPUT_CLASS } from "@/components/field";
 import { Notice } from "@/components/notice";
 import { PageNav } from "@/components/page-nav";
 import { StatusBadge, type StatusBadgeKind } from "@/components/status-badge";
-import { BackLink, TextLink } from "@/components/text-link";
+import { TextLink } from "@/components/text-link";
 import type { AdminProductSummary } from "@/modules/product";
 
 import {
@@ -93,10 +93,7 @@ export function AdminProductListView({
   );
   return (
     <>
-      <h1 className="font-heading text-title">商品</h1>
-      <p className="mt-4">
-        <BackLink href="/admin">管理者の画面に戻る</BackLink>
-      </p>
+      <h1 className="font-heading text-title">商品管理</h1>
 
       <section aria-labelledby="hidden-heading" className="mt-8">
         <h2 id="hidden-heading" className="font-heading text-heading">

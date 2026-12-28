@@ -49,7 +49,7 @@ export function TargetNotFound() {
         {FEE_RATE_MESSAGES.not_found}
       </p>
       <p className="mt-4">
-        <BackLink href={PRODUCERS_PATH}>森びとの一覧に戻る</BackLink>
+        <BackLink href={PRODUCERS_PATH}>森びと管理に戻る</BackLink>
       </p>
     </>
   );

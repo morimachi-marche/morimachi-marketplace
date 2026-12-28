@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { type Admin, createStaff } from "../support/account-fixtures";
-import { enrollFirstFactor } from "../support/e2e-member";
+import {
+  clickInAdminMenu,
+  clickSettingRow,
+  enrollFirstFactor,
+} from "../support/e2e-member";
 import {
   dropWithKeyboard,
   liftAndMoveWithKeyboard,
@@ -109,7 +113,8 @@ test("スタッフが、森びとのセクションを追加し、名前で検�
   });
 
   await signInAsAdmin(page, staff);
-  await page.getByRole("link", { name: "トップページのセクション" }).click();
+  await clickInAdminMenu(page, "トップページの設定");
+  await clickSettingRow(page, "セクション");
   await expect(
     page.getByRole("heading", { level: 1, name: "トップページのセクション" }),
   ).toBeVisible();
@@ -564,7 +569,8 @@ test("スタッフが、カルーセルの画像を登録し、並べ替え、�
   await expect(homeCarousel(visitor)).toHaveCount(0);
 
   await signInAsAdmin(page, staff);
-  await page.getByRole("link", { name: "トップページのカルーセル" }).click();
+  await clickInAdminMenu(page, "トップページの設定");
+  await clickSettingRow(page, "カルーセル");
   await expect(
     page.getByRole("heading", { level: 1, name: "トップページのカルーセル" }),
   ).toBeVisible();

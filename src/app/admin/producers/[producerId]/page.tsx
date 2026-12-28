@@ -50,7 +50,7 @@ export default function ProducerDetailPage({
     <main className="mx-auto w-full max-w-form-wide flex-1 px-4 py-8">
       <h1 className="font-heading text-title">森びとの詳細</h1>
       <p className="mt-4">
-        <BackLink href={PRODUCERS_PATH}>森びとの一覧に戻る</BackLink>
+        <BackLink href={PRODUCERS_PATH}>森びと管理に戻る</BackLink>
       </p>
       {/* ログインの状態は、求めのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>

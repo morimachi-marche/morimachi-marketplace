@@ -56,7 +56,7 @@ export function AdminProductDetailView({
     <>
       <h1 className="font-heading text-title">商品の詳細</h1>
       <p className="mt-4">
-        <BackLink href={ADMIN_PRODUCTS_PATH}>商品の一覧に戻る</BackLink>
+        <BackLink href={ADMIN_PRODUCTS_PATH}>商品管理に戻る</BackLink>
       </p>
       {message ? (
         <p
