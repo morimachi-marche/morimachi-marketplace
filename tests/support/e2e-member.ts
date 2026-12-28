@@ -104,6 +104,21 @@ export async function clickInSiteMenu(page: Page, name: string): Promise<void> {
     .click({ timeout: 5_000 });
 }
 
+// 森びとの画面の上の枠のメニューを開く(Issue #481)。
+export async function openProducerMenu(page: Page) {
+  await page.getByRole("button", { name: "メニュー" }).click();
+  return page.getByRole("dialog", { name: "森びとのメニュー" });
+}
+
+// 森びとの画面の上の枠のメニューを開き、その中の項目を押す。
+export async function clickInProducerMenu(
+  page: Page,
+  name: string,
+): Promise<void> {
+  const menu = await openProducerMenu(page);
+  await menu.getByRole("link", { name, exact: true }).click({ timeout: 5_000 });
+}
+
 // ヘッダーの「ログイン」(ログインしていない人と、ログインの途中の人に出る。先は注文履歴)を押して、ルーターの中で、ログインのページ(ログインの途中の人は、2段階認証の確認)に移る(Issue #284)。
 // 画面のスクリプトが動く前に押すと、ブラウザーがページを読み込み直すため、ルーターの中で移ったときの不具合を確かめられない。
 // 印が消えていたら(ページを読み込み直していたら)、トップページからやり直す。

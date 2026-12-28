@@ -15,9 +15,9 @@ import type Stripe from "stripe";
 export type ProducerScreen =
   // 生産者の画面の入口(/producer)。お知らせのバナーだけを置く。
   | "home"
-  // 受け取りの登録(/producer/onboarding。SCR-040)。登録の部品(IF-010)を置く。
+  // 売上の受け取り(/producer/payout)の、登録が済むまでの表示(SCR-040)。登録の部品(IF-010)を置く。
   | "onboarding"
-  // 受け取りの設定(/producer/settings。SCR-041)。アカウントの管理の部品(IF-011)と、書類の部品(IF-013)を置く。
+  // 売上の受け取り(/producer/payout)の、登録が済んだあとの表示(SCR-041)。アカウントの管理の部品(IF-011)と、書類の部品(IF-013)を置く。
   | "settings";
 
 // ブラウザーから届いた画面の名前を確かめる。部品の許可の入口は、この確かめを通った名前だけを窓口に渡す。

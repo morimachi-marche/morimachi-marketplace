@@ -1,7 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { createMember } from "../support/account-fixtures";
-import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  clickInProducerMenu,
+  enrollFirstFactor,
+  logInAsMember,
+} from "../support/e2e-member";
 import { createPhotoWithLocation } from "../support/photo";
 import { createProducer, setProducerPage } from "../support/producer-fixtures";
 import { createTestSupabase } from "../support/supabase";
@@ -30,11 +34,12 @@ test("生産者は、生産者の情報の画面で、表記、発送元、掛�
   await expect(page).toHaveURL(/\/second-factor(\?|$)/);
   await enrollFirstFactor(page, producer.email);
 
-  // 生産者の画面の枠のリンクから開ける。
+  // 森びとの画面のメニューの「基本設定」から開ける。
   await page.goto("/producer");
+  await clickInProducerMenu(page, "基本設定");
   await page
-    .getByRole("navigation", { name: "森びとの画面" })
-    .getByRole("link", { name: "森びとの情報" })
+    .getByRole("list", { name: "基本設定の項目" })
+    .getByRole("link", { name: /森びとの情報/ })
     .click();
   await expect(page).toHaveURL(/\/producer\/profile$/);
   await expect(

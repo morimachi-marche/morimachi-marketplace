@@ -24,7 +24,7 @@ describe("accountSessionComponents", () => {
     expect(accountSessionComponents("home")).toEqual(bannerOnly);
   });
 
-  it("受け取りの登録(SCR-040)には、お知らせのバナーと登録の部品だけを入れ、銀行口座の入力を有効にする(IF-010、IF-020、FR-010)", () => {
+  it("売上の受け取りの、登録が済むまでの表示(SCR-040)には、お知らせのバナーと登録の部品だけを入れ、銀行口座の入力を有効にする(IF-010、IF-020、FR-010)", () => {
     expect(accountSessionComponents("onboarding")).toEqual({
       ...bannerOnly,
       account_onboarding: {
@@ -34,7 +34,7 @@ describe("accountSessionComponents", () => {
     });
   });
 
-  it("受け取りの設定(SCR-041)には、お知らせのバナーと、アカウントの管理の部品と、書類の部品だけを入れる(IF-011、IF-013、IF-020)", () => {
+  it("売上の受け取りの、登録が済んだあとの表示(SCR-041)には、お知らせのバナーと、アカウントの管理の部品と、書類の部品だけを入れる(IF-011、IF-013、IF-020)", () => {
     expect(accountSessionComponents("settings")).toEqual({
       ...bannerOnly,
       account_management: {

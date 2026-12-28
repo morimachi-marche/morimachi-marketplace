@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { createMember, uniqueEmail } from "../support/account-fixtures";
 import {
+  clickInProducerMenu,
+  clickInSiteMenu,
   enrollFirstFactor,
   logInAsMember,
   headerLoginLink,
@@ -111,13 +113,12 @@ test("2段階認証が要る会員は、最初の手段を登録したあとの�
   await page.getByRole("link", { name: "サイトに戻る" }).click();
   await expect(page).toHaveURL(/\/producer$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "森びとの画面" }),
+    page.getByRole("heading", { level: 1, name: "お知らせ" }),
   ).toBeVisible();
-  // 生産者の画面から、ルーターの中で、注文の履歴へ移る。
-  await page
-    .getByRole("navigation", { name: "森びとの画面" })
-    .getByRole("link", { name: "注文履歴(購入者の画面)" })
-    .click();
+  // 生産者の画面から、ルーターの中で、購入者の画面に切り替え、注文の履歴へ移る。
+  await clickInProducerMenu(page, "購入者の画面へ");
+  await expect(page).toHaveURL(/\/$/);
+  await clickInSiteMenu(page, "注文履歴");
   await expect(page).toHaveURL(/\/account\/orders$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "注文履歴" }),

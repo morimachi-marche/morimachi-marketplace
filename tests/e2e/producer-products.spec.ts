@@ -2,7 +2,11 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PRODUCT_PHOTO_BUCKET } from "@/modules/product/photo-limits";
 
-import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  clickInProducerMenu,
+  enrollFirstFactor,
+  logInAsMember,
+} from "../support/e2e-member";
 import {
   dropWithKeyboard,
   expectSortAnnouncement,
@@ -38,12 +42,9 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await expect(page).toHaveURL(/\/second-factor(\?|$)/);
   await enrollFirstFactor(page, producer.email);
 
-  // 森びとの画面のメニューの「商品」から、商品の一覧(SCR-037)を開き、「商品を登録する」で開ける。
+  // 森びとの画面のメニューの「商品管理」から、商品の一覧(SCR-037)を開き、「商品を登録する」で開ける。
   await page.goto("/producer");
-  await page
-    .getByRole("navigation", { name: "森びとの画面" })
-    .getByRole("link", { name: "商品", exact: true })
-    .click();
+  await clickInProducerMenu(page, "商品管理");
   await expect(page).toHaveURL(/\/producer\/products$/);
   await visibleMain(page).getByRole("link", { name: "商品を登録する" }).click();
   await expect(page).toHaveURL(/\/producer\/products\/new$/);

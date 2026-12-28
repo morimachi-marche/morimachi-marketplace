@@ -19,7 +19,7 @@ import {
 } from "./state";
 
 export const metadata: Metadata = {
-  title: "商品",
+  title: "商品管理",
 };
 
 // 商品の一覧(SCR-037)。森びとが、自分の商品の状態を一目で見て、編集する、コピーする、販売を止める・再開する(お客さんへの一言。FR-326)、

@@ -59,11 +59,11 @@ export function ProducerStripePanel({
         )}
       </StripeComponent>
       {screen === "onboarding" && (
-        <StripeComponent scriptFailed={scriptFailed} label="受け取りの登録">
+        <StripeComponent scriptFailed={scriptFailed} label="売上の受け取り">
           {(onLoadError) => (
             <ConnectAccountOnboarding
               // 入力が終わったかは、部品からの合図ではなく、Stripe から読んだアカウントの状態で決める(IF-010)。
-              // 部品を閉じたら、生産者の画面の入口に戻り、サイトが記録した状態を示す。
+              // 部品を閉じたら、生産者の画面の入口(お知らせ)に戻り、サイトが記録した状態を示す。
               onExit={() => router.push("/producer")}
               onLoadError={onLoadError}
             />

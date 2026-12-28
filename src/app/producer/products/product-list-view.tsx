@@ -16,7 +16,7 @@ import {
   SALES_STOP_NOTE_MAX_LENGTH,
 } from "@/modules/product";
 
-import { ProducerNav } from "../producer-nav";
+import { PRODUCER_PAYOUT_PATH } from "../producer-paths";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { HiddenProductNotice } from "./hidden-notice";
 import {
@@ -29,7 +29,6 @@ import { visiblePages } from "./pagination";
 import { PRODUCT_STATUS_BADGE } from "./product-status";
 import { SalesStopNote, StopSalesButton } from "./sales-stop-note";
 import {
-  PRODUCT_LIST_PATH,
   PRODUCT_NEW_PATH,
   productEditPath,
   productListPath,
@@ -75,8 +74,7 @@ export function ProductListView({
   const last = first + products.length - 1;
   return (
     <>
-      <h1 className="font-heading text-title">商品</h1>
-      <ProducerNav current={PRODUCT_LIST_PATH} />
+      <h1 className="font-heading text-title">商品管理</h1>
 
       {message ? (
         <Notice kind="info" className="mt-6">
@@ -90,14 +88,14 @@ export function ProductListView({
           className="mt-6"
         >
           <p>
-            お支払いの受け付けが止まっています。受け取りの登録を終えると、公開した商品の注文を受けられます。
+            お支払いの受け付けが止まっています。売上の受け取りの登録を終えると、公開した商品の注文を受けられます。
           </p>
           <p className="mt-2">
             <TextLink
-              href="/producer/onboarding"
+              href={PRODUCER_PAYOUT_PATH}
               className="inline-flex min-h-11 items-center"
             >
-              受け取りの登録に進む
+              売上の受け取りに進む
             </TextLink>
           </p>
         </Notice>

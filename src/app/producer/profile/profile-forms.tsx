@@ -107,7 +107,7 @@ export function LegalNoticeForm({
       {prefilled && (
         <Notice kind="info" role="note">
           Stripe
-          の受け取りの登録で入れた情報を、入力欄に入れてあります。まだ保存していません。公開してよい内容かを確かめ、違うところを直してから、保存してください。
+          の売上の受け取りの登録で入れた情報を、入力欄に入れてあります。まだ保存していません。公開してよい内容かを確かめ、違うところを直してから、保存してください。
         </Notice>
       )}
       <RadioGroup

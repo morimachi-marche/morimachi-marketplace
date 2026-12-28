@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { buttonClass } from "@/components/button";
 import { FormSection } from "@/components/form-section";
+import { BackLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 import { requireEnv } from "@/lib/env";
 import {
@@ -29,7 +30,7 @@ import {
 } from "@/modules/producer";
 
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
-import { ProducerNav } from "../producer-nav";
+import { PRODUCER_SETTINGS_PATH } from "../producer-paths";
 import { ARTICLES_PATH } from "./articles/state";
 import { PageForm, type PageFormLimits, ShopForm } from "./page-forms";
 import { PageHiddenNotice, PageStatus } from "./page-status";
@@ -157,8 +158,8 @@ async function ProducerProfile({
 
   return (
     <>
-      <h1 className="font-heading text-title">森びとの情報</h1>
-      <ProducerNav current={PROFILE_PATH} />
+      <BackLink href={PRODUCER_SETTINGS_PATH}>基本設定に戻る</BackLink>
+      <h1 className="mt-2 font-heading text-title">森びとの情報</h1>
       {pageState === "hidden" ? <PageHiddenNotice reason={hideReason} /> : null}
       <div className="mt-8 flex flex-col gap-10">
         <FormSection
