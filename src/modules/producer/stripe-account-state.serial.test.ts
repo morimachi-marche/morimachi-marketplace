@@ -49,6 +49,14 @@ const onboarded: ProducerAccountStatus = {
   payoutsEnabled: true,
 };
 
+// 登録を終えたあとに、Stripe が支払いの受け付けを止めたアカウント。
+const paymentsStopped: ProducerAccountStatus = {
+  paymentsEnabled: false,
+  requirementsDue: true,
+  deadline: "2027-01-15T00:00:00.000Z",
+  payoutsEnabled: true,
+};
+
 function fakeGateway(
   read: (accountId: string) => Promise<ProducerAccountStatus>,
 ) {
@@ -68,7 +76,7 @@ async function stateOf(producerId: string) {
   const { data, error } = await db
     .from("producers")
     .select(
-      "stripe_payments_enabled, stripe_requirements_due, stripe_payouts_enabled, stripe_state_version",
+      "stripe_payments_enabled, stripe_payments_stopped_at, stripe_requirements_due, stripe_payouts_enabled, stripe_state_version",
     )
     .eq("id", producerId)
     .single();
@@ -179,6 +187,53 @@ describe("syncStripeAccountState", () => {
     expect(Date.parse(data.stripe_requirements_deadline ?? "")).toBe(
       Date.parse("2027-01-15T00:00:00.000Z"),
     );
+  });
+
+  it("登録を終えたあとに支払いの受け付けが止まると、止まった日時を記録して知らせ、有効に戻ると、日時を空にする(TRN-035、TRN-036、FR-136)", async () => {
+    const producer = await createProducer(db, { stripeAccountId: "acct_p1" });
+    let status = justCreated;
+    const d = deps(fakeGateway(async () => status));
+
+    // 登録をまだ終えていない間と、登録を終えたときは、止まった日時を持たない。
+    await syncStripeAccountState(d, producer.producerId);
+    expect(await stateOf(producer.producerId)).toMatchObject({
+      stripe_payments_enabled: false,
+      stripe_payments_stopped_at: null,
+    });
+    status = onboarded;
+    await syncStripeAccountState(d, producer.producerId);
+    expect(await stateOf(producer.producerId)).toMatchObject({
+      stripe_payments_enabled: true,
+      stripe_payments_stopped_at: null,
+    });
+
+    // 止まると、日時を記録し、生産者に知らせる(FR-260)。
+    status = paymentsStopped;
+    const before = Date.now();
+    const result = await syncStripeAccountState(d, producer.producerId);
+    expect(result.outcome).toBe("notified");
+    const stopped = await stateOf(producer.producerId);
+    expect(stopped.stripe_payments_enabled).toBe(false);
+    const stoppedAt = Date.parse(stopped.stripe_payments_stopped_at ?? "");
+    // データベースの時計との差を見込んで、前後1分の幅で確かめる。
+    expect(stoppedAt).toBeGreaterThan(before - 60_000);
+    expect(stoppedAt).toBeLessThan(Date.now() + 60_000);
+
+    // 止まったままのときは、日時を変えない。
+    await expect(
+      syncStripeAccountState(d, producer.producerId),
+    ).resolves.toEqual({ outcome: "synced" });
+    expect(
+      (await stateOf(producer.producerId)).stripe_payments_stopped_at,
+    ).toBe(stopped.stripe_payments_stopped_at);
+
+    // 有効に戻ると、日時を空にする。
+    status = onboarded;
+    await syncStripeAccountState(d, producer.producerId);
+    expect(await stateOf(producer.producerId)).toMatchObject({
+      stripe_payments_enabled: true,
+      stripe_payments_stopped_at: null,
+    });
   });
 
   it("同じ状態を読み直したときは、知らせを記録しない(同じ知らせが2回以上届いたとき)", async () => {
