@@ -5,17 +5,17 @@ import { Notice } from "@/components/notice";
 import { TextLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 
-import { ProducerNav } from "./producer-nav";
+import { PRODUCER_NOTICES_PATH, PRODUCER_PAYOUT_PATH } from "./producer-paths";
 import {
   PreparingStripeAccount,
   ProducerStripeSection,
 } from "./stripe-section";
 
 export const metadata: Metadata = {
-  title: "森びとの画面",
+  title: "お知らせ",
 };
 
-const path = "/producer";
+const path = PRODUCER_NOTICES_PATH;
 
 const deadlineFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
@@ -26,11 +26,13 @@ const deadlineFormat = new Intl.DateTimeFormat("ja-JP", {
   minute: "2-digit",
 });
 
-// 生産者の画面の入口。生産者の画面の最初の画面(注文の一覧。SCR-033)ができるまでは、ここを最初の画面とする。
-// 注文の履歴(FR-148)と、Stripe の求めの知らせのメール(IF-083)のリンクは、ここを開く。
+// お知らせ(生産者の画面の入口)。生産者の画面の最初の画面(注文の一覧。SCR-033)ができるまでは、ここを最初の画面とする。
+// 購入者の画面のメニューの「森びとの画面」(FR-148)と、Stripe の求めの知らせのメール(IF-083)のリンクは、ここを開く。
+// 今は、Stripe からのお知らせだけを示す。
 // お知らせのバナー(IF-012)は、登録を終えたあとの求めだけを表示し、登録を終える前は何も表示しない
 // (Stripe の公式ページ「Notification banner」)。そのため、Stripe が情報を求めている生産者には、サイトが記録した状態(ENT-005)から、
-// 受け取りの登録へ進む案内を示す。登録の部品は、今の求めをいつも集める。
+// 売上の受け取りへ進む案内を示す。売上の受け取りに置く部品(登録と、アカウントの管理)は、どちらも今の求めを集める。
+// Stripe の求めがなく、支払いの受け付けが有効なときは、お知らせがないことを示す(Issue #481)。
 export default function ProducerHomePage() {
   return (
     <main className="mx-auto w-full max-w-form flex-1 px-4 py-8">
@@ -47,8 +49,7 @@ async function ProducerHome() {
   const { producer } = await requireProducer(path);
   return (
     <>
-      <h1 className="font-heading text-title">森びとの画面</h1>
-      <ProducerNav current={path} />
+      <h1 className="font-heading text-title">お知らせ</h1>
       {producer.stripeAccountId === null ? (
         <PreparingStripeAccount />
       ) : (
@@ -76,7 +77,7 @@ function StripeStatus({
   paymentsEnabled: boolean;
 }) {
   if (!requirementsDue && paymentsEnabled) {
-    return null;
+    return <p className="mt-6">今、お知らせはありません。</p>;
   }
   return (
     <Notice kind="info" className="mt-6">
@@ -112,8 +113,8 @@ function StripeStatus({
       )}
       {requirementsDue && (
         <p className="mt-4">
-          <TextLink href="/producer/onboarding" className="font-bold">
-            受け取りの登録へ進む
+          <TextLink href={PRODUCER_PAYOUT_PATH} className="font-bold">
+            売上の受け取りへ進む
           </TextLink>
         </p>
       )}

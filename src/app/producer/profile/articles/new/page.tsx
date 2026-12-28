@@ -6,7 +6,6 @@ import { BackLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 import { ARTICLE_MAX_COUNT, listOwnPageArticles } from "@/modules/producer";
 
-import { ProducerNav } from "../../../producer-nav";
 import { ArticleForm } from "../article-form";
 import { articleFormLimits } from "../form-values";
 import { ARTICLE_NEW_PATH, ARTICLES_PATH } from "../state";
@@ -39,7 +38,6 @@ async function NewArticle() {
   return (
     <>
       <h1 className="font-heading text-title">記事を登録する</h1>
-      <ProducerNav current={null} />
       <div className="mt-8">
         <ArticleForm
           articleId={null}

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  clickInProducerMenu,
+  enrollFirstFactor,
+  logInAsMember,
+} from "../support/e2e-member";
 import {
   createProducer,
   setStripeAccountState,
@@ -93,16 +97,13 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
     createdAt: new Date(base),
   });
 
-  // 森びとの画面のメニューの「商品」から開ける。
+  // 森びとの画面のメニューの「商品管理」から開ける。
   await page.goto("/producer");
-  await page
-    .getByRole("navigation", { name: "森びとの画面" })
-    .getByRole("link", { name: "商品", exact: true })
-    .click();
+  await clickInProducerMenu(page, "商品管理");
   await expect(page).toHaveURL(/\/producer\/products$/);
   const main = visibleMain(page);
   await expect(
-    main.getByRole("heading", { level: 1, name: "商品" }),
+    main.getByRole("heading", { level: 1, name: "商品管理" }),
   ).toBeVisible();
   // 受け付けが有効なときは、注文できないことの案内を出さない。
   await expect(
@@ -299,7 +300,7 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(items.nth(1)).toContainText("書きかけの 釜飯");
 });
 
-test("受け付けが止まっている森びとには、お客さんが注文できないことと、受け取りの登録への道を示す", async ({
+test("受け付けが止まっている森びとには、お客さんが注文できないことと、売上の受け取りへの道を示す", async ({
   page,
 }) => {
   await logInAsProducer(page, false);
@@ -309,8 +310,8 @@ test("受け付けが止まっている森びとには、お客さんが注文�
     main.getByText("今は、お客さんは商品を注文できません"),
   ).toBeVisible();
   await expect(
-    main.getByRole("link", { name: "受け取りの登録に進む" }),
-  ).toHaveAttribute("href", "/producer/onboarding");
+    main.getByRole("link", { name: "売上の受け取りに進む" }),
+  ).toHaveAttribute("href", "/producer/payout");
   await expect(
     main.getByText(
       "商品は、まだありません。「商品を登録する」から登録してください。",

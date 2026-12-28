@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { requireProducer } from "@/lib/current-producer";
 import { getOwnApplicationFeePercent } from "@/modules/producer";
 
-import { ProducerNav } from "../../producer-nav";
 import { newProductInput, productFormLimits } from "../form-values";
 import { ProductForm } from "../product-form";
 import { PRODUCT_NEW_PATH } from "../state";
@@ -38,7 +37,6 @@ async function NewProduct() {
   return (
     <>
       <h1 className="font-heading text-title">商品を登録する</h1>
-      <ProducerNav current={null} />
       <div className="mt-8">
         <ProductForm
           initial={newProductInput}

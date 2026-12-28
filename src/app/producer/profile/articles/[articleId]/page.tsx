@@ -6,7 +6,6 @@ import { BackLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 import { getOwnPageArticle, producerPhotoUrl } from "@/modules/producer";
 
-import { ProducerNav } from "../../../producer-nav";
 import { ArticleForm } from "../article-form";
 import { DeleteArticle } from "../delete-article";
 import { articleFormLimits } from "../form-values";
@@ -52,7 +51,6 @@ async function EditArticle({
   return (
     <>
       <h1 className="font-heading text-title">記事を編集する</h1>
-      <ProducerNav current={null} />
       <div className="mt-8">
         {/* Next.js は、前に開いたページを見えない状態で残し、フォームの状態も残す。保存した値が変わったときに、フォームを作り直す */}
         <ArticleForm

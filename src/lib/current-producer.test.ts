@@ -57,10 +57,10 @@ describe("requireProducer", () => {
     mocks.requireLoggedInMember.mockResolvedValue(member);
     mocks.getProducerScreenState.mockResolvedValue(producer);
 
-    await requireProducer("/producer/onboarding");
+    await requireProducer("/producer/payout");
 
     expect(mocks.requireLoggedInMember).toHaveBeenCalledWith(
-      "/producer/onboarding",
+      "/producer/payout",
     );
   });
 

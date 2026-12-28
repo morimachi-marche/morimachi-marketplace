@@ -7,7 +7,6 @@ import { requireProducer } from "@/lib/current-producer";
 import { getOwnProduct, listOwnProductHideReasons } from "@/modules/product";
 import { getOwnApplicationFeePercent } from "@/modules/producer";
 
-import { ProducerNav } from "../../producer-nav";
 import {
   productFormLimits,
   productToInput,
@@ -94,7 +93,6 @@ async function EditProduct({
               ? "公開中の商品を編集する"
               : "下書きの商品を編集する"}
       </h1>
-      <ProducerNav current={null} />
       {hiddenNotice}
       {/* コピーした結果は、一覧から移ってきて最初に読むため、ページの上に示す。保存した結果は、送信のボタンのすぐ上に示す */}
       {copied ? (

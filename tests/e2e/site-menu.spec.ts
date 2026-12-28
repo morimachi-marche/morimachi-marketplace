@@ -5,6 +5,7 @@ import {
   enrollFirstFactor,
   headerLoginLink,
   logInAsMember,
+  openProducerMenu,
 } from "../support/e2e-member";
 import { createProducer } from "../support/producer-fixtures";
 import { createTestSupabase } from "../support/supabase";
@@ -153,7 +154,7 @@ test("会員には、「ログイン」と「新規登録」を示さず、メ�
   await expect(page).toHaveURL(/\/login\?next=%2Faccount%2Forders$/);
 });
 
-test("森びとには、メニューのいちばん上に、森びとの画面を示す(FR-148)。森びとの画面にも、メニューがある", async ({
+test("森びとには、メニューのいちばん上に、森びとの画面を示す(FR-148)。森びとの画面には、森びとのメニューがあり、「購入者の画面へ」で購入者の画面に戻れる", async ({
   page,
 }) => {
   const producer = await createProducer(createTestSupabase(), { password });
@@ -175,11 +176,18 @@ test("森びとには、メニューのいちばん上に、森びとの画面�
   await menu(page).getByRole("link", { name: "森びとの画面" }).click();
   await expect(page).toHaveURL(/\/producer$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "森びとの画面" }),
+    page.getByRole("heading", { level: 1, name: "お知らせ" }),
   ).toBeVisible();
 
-  // 森びとの画面には、タブを置かない。メニューから、商品の一覧に移れる。
+  // 森びとの画面には、タブを置かない。メニューは、森びとのメニューで、購入者の画面のさがす項目を置かない(Issue #481)。
   await expect(tabs(page)).toHaveCount(0);
+  const producerMenu = await openProducerMenu(page);
+  await expect(
+    producerMenu.getByRole("link", { name: "商品をさがす" }),
+  ).toHaveCount(0);
+  // 「購入者の画面へ」で、購入者の画面のトップページに移り、購入者の画面のメニューから、商品の一覧に移れる。
+  await producerMenu.getByRole("link", { name: "購入者の画面へ" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await openMenu(page);
   await menu(page).getByRole("link", { name: "商品をさがす" }).click();
   await expect(page).toHaveURL(/\/products$/);

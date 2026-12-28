@@ -8,7 +8,6 @@ import {
   producerPhotoUrl,
 } from "@/modules/producer";
 
-import { ProducerNav } from "../../producer-nav";
 import { ArticleListView } from "./article-list-view";
 import { ARTICLE_LIST_RESULTS, ARTICLES_PATH } from "./state";
 
@@ -47,7 +46,6 @@ async function ArticleList({
   return (
     <>
       <h1 className="font-heading text-title">こだわりの記事</h1>
-      <ProducerNav current={null} />
       <ArticleListView
         articles={articles.map((article) => ({
           id: article.id,

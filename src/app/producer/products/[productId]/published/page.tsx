@@ -8,7 +8,6 @@ import { requireEnv } from "@/lib/env";
 import { requireProducer } from "@/lib/current-producer";
 import { getOwnProduct } from "@/modules/product";
 
-import { ProducerNav } from "../../../producer-nav";
 import {
   PRODUCT_NEW_PATH,
   productEditPath,
@@ -61,7 +60,6 @@ async function ProductPublished({
   return (
     <>
       <h1 className="font-heading text-title">商品を公開しました</h1>
-      <ProducerNav current={null} />
       <p className="mt-6">
         「{name}」を公開しました。お客さんが、商品ページから注文できます。
       </p>
