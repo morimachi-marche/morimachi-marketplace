@@ -10,6 +10,7 @@ import {
   OWN_PRODUCTS_PAGE_SIZE,
   type OwnProductsView,
   productListStatus,
+  type ProductListStatus,
   productPhotoUrl,
   type ProductSummary,
   SALES_STOP_NOTE_MAX_LENGTH,
@@ -329,10 +330,11 @@ export function ProductItem({
   // 管理者が公開停止にした理由。公開停止でない商品と、記録を読めなかったときは null。
   hideReason: string | null;
 }) {
-  const status = productListStatus(product);
-  // 管理者が公開停止にしているか(FR-177)。公開停止の商品には、知らせるボタンと、状態を変える操作(販売を止める、非公開にする、
-  // 公開する)を出さない。お客さんに見えるかどうかを決めているのは管理者で、森びとが押しても、お客さんへの表示は変わらないためである。
-  // 森びとは、内容を編集して保存し、管理者が公開停止を解除するのを待つ。
+  const badge = cardBadge(product);
+  // 管理者が公開停止にしているか(FR-177)。公開停止の商品には、カードの操作(知らせるボタン、販売を止める、非公開にする、公開する、
+  // コピーする)を出さない。お客さんに見えるかどうかを決めているのは管理者で、森びとが押しても、お客さんへの表示は変わらないためである。
+  // コピーを出さないのは、公開停止の理由になった内容のまま、別の商品として公開できないようにするためである。
+  // 森びとがすることは、案内の「この商品を編集する」から、内容を編集して保存することだけである。
   const hidden = product.hiddenAt !== null;
   const published = product.status === "published" && !hidden;
   const isPrivate = product.status === "archived" && !hidden;
@@ -376,11 +378,13 @@ export function ProductItem({
               ? "在庫は未入力"
               : `在庫 ${product.stock.toLocaleString("ja-JP")}${product.unitLabel}`}
           </p>
-          <div>
-            <StatusBadge kind={PRODUCT_STATUS_BADGE[status].kind}>
-              {PRODUCT_STATUS_BADGE[status].label}
-            </StatusBadge>
-          </div>
+          {badge ? (
+            <div>
+              <StatusBadge kind={PRODUCT_STATUS_BADGE[badge].kind}>
+                {PRODUCT_STATUS_BADGE[badge].label}
+              </StatusBadge>
+            </div>
+          ) : null}
         </div>
         <ChevronIcon />
       </Link>
@@ -399,80 +403,86 @@ export function ProductItem({
       {published && product.salesStopped ? (
         <SalesStopNote {...noteTarget} />
       ) : null}
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {published ? (
-          <>
-            <ShareButton url={url} text={`${name} | 森町マルシェ`} fullWidth />
-            <CopyUrlButton url={url} fullWidth />
-            {product.salesStopped ? (
-              <form action={setSalesStoppedAction}>
-                <input
-                  type="hidden"
-                  name="productId"
-                  value={product.productId}
-                />
-                <input type="hidden" name="stopped" value="false" />
-                <input type="hidden" name="page" value={page} />
-                <input type="hidden" name="view" value={view} />
-                <button
-                  type="submit"
-                  className={buttonClass({
-                    variant: "outline",
-                    fullWidth: true,
-                  })}
-                >
-                  販売を再開する
-                </button>
-              </form>
-            ) : (
-              <StopSalesButton {...noteTarget} />
-            )}
-          </>
-        ) : null}
-        {isPrivate ? (
-          <form action={unarchiveProductAction}>
+      {hidden ? null : (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {published ? (
+            <>
+              <ShareButton
+                url={url}
+                text={`${name} | 森町マルシェ`}
+                fullWidth
+              />
+              <CopyUrlButton url={url} fullWidth />
+              {product.salesStopped ? (
+                <form action={setSalesStoppedAction}>
+                  <input
+                    type="hidden"
+                    name="productId"
+                    value={product.productId}
+                  />
+                  <input type="hidden" name="stopped" value="false" />
+                  <input type="hidden" name="page" value={page} />
+                  <input type="hidden" name="view" value={view} />
+                  <button
+                    type="submit"
+                    className={buttonClass({
+                      variant: "outline",
+                      fullWidth: true,
+                    })}
+                  >
+                    販売を再開する
+                  </button>
+                </form>
+              ) : (
+                <StopSalesButton {...noteTarget} />
+              )}
+            </>
+          ) : null}
+          {isPrivate ? (
+            <form action={unarchiveProductAction}>
+              <input type="hidden" name="productId" value={product.productId} />
+              <input type="hidden" name="page" value={page} />
+              <input type="hidden" name="view" value={view} />
+              <button
+                type="submit"
+                className={buttonClass({ variant: "outline", fullWidth: true })}
+              >
+                公開する
+              </button>
+            </form>
+          ) : null}
+          <form action={copyProductAction}>
             <input type="hidden" name="productId" value={product.productId} />
-            <input type="hidden" name="page" value={page} />
-            <input type="hidden" name="view" value={view} />
-            <button
-              type="submit"
-              className={buttonClass({ variant: "outline", fullWidth: true })}
-            >
-              公開する
-            </button>
-          </form>
-        ) : null}
-        <form action={copyProductAction}>
-          <input type="hidden" name="productId" value={product.productId} />
-          <button
-            type="submit"
-            className={buttonClass({ variant: "subtle", fullWidth: true })}
-          >
-            コピーする
-          </button>
-        </form>
-        {published ? (
-          <form action={archiveProductAction}>
-            <input type="hidden" name="productId" value={product.productId} />
-            <input type="hidden" name="page" value={page} />
-            <input type="hidden" name="view" value={view} />
             <button
               type="submit"
               className={buttonClass({ variant: "subtle", fullWidth: true })}
             >
-              非公開にする
+              コピーする
             </button>
           </form>
-        ) : null}
-        {product.status === "draft" ? (
-          <DeleteDraftButton
-            productId={product.productId}
-            productName={name}
-            page={page}
-            view={view}
-          />
-        ) : null}
-      </div>
+          {published ? (
+            <form action={archiveProductAction}>
+              <input type="hidden" name="productId" value={product.productId} />
+              <input type="hidden" name="page" value={page} />
+              <input type="hidden" name="view" value={view} />
+              <button
+                type="submit"
+                className={buttonClass({ variant: "subtle", fullWidth: true })}
+              >
+                非公開にする
+              </button>
+            </form>
+          ) : null}
+          {product.status === "draft" ? (
+            <DeleteDraftButton
+              productId={product.productId}
+              productName={name}
+              page={page}
+              view={view}
+            />
+          ) : null}
+        </div>
+      )}
     </li>
   );
 }
@@ -564,4 +574,23 @@ function ChevronIcon({
       <path d={direction === "right" ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
     </svg>
   );
+}
+
+// カードの札。タブの名前(非公開、下書き)と、見出し(公開停止の商品)が示している状態は、札で繰り返さない。
+// 公開中の商品には、販売中、販売停止中、在庫切れを示す。非公開の商品には、公開したときに注文を受けられない理由
+// (販売停止中、在庫切れ)があるときだけ、その札を示す(「公開する」を押す前に、分かるようにする)。
+function cardBadge(product: ProductSummary): ProductListStatus | null {
+  const status = productListStatus(product);
+  if (status === "draft" || status === "hidden") {
+    return null;
+  }
+  if (status === "archived") {
+    const afterPublish = productListStatus({
+      ...product,
+      status: "published",
+      hiddenAt: null,
+    });
+    return afterPublish === "selling" ? null : afterPublish;
+  }
+  return status;
 }
