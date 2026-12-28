@@ -132,14 +132,15 @@ export async function clickInAdminMenu(
   await adminMenu(page).getByRole("link", { name, exact: true }).click();
 }
 
-// 管理者の「トップページの設定」か「基本設定」のページの、項目の行を押す。行のリンクの名前は、項目の名前で始まり、説明が続く。
+// 管理者の「トップページの設定」か「基本設定」のページの、項目の行を押す。行は、項目の名前と説明を持つため、名前だけの文で探す。
 export async function clickSettingRow(
   page: Page,
   title: string,
 ): Promise<void> {
   await page
     .getByRole("main")
-    .getByRole("link", { name: new RegExp(`^${title}`) })
+    .getByRole("link")
+    .filter({ has: page.getByText(title, { exact: true }) })
     .click();
 }
 
