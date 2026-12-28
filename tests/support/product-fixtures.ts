@@ -37,6 +37,10 @@ export async function createProduct(
     photoPaths?: string[];
     // 管理者が公開停止にした日時(FR-177)。渡すと、管理者が公開停止にした商品になる(公開停止の記録は作らない)。
     hiddenAt?: Date;
+    // 管理者が確認済みの商品として作るか(Issue #466)。渡さないときは、公開した商品と非公開の商品を、確認済みで作る
+    // (管理者のダッシュボードの「まだ確認していない商品」の件数は、サイトに1つのため、ほかのテストの商品を数に入れない)。
+    // false を渡すと、新しく公開した、まだ確認していない商品になる。管理者が1人もいないときは、確認済みにしない。
+    adminChecked?: boolean;
   },
 ): Promise<string> {
   const published = options.status !== "draft";
@@ -84,6 +88,12 @@ export async function createProduct(
       )
       returning id
     `;
+    if (published && options.adminChecked !== false) {
+      await sql`
+        insert into public.product_admin_checks (product_id, checked_by_admin_id)
+        select ${product.id}, id from public.admins order by created_at, id limit 1
+      `;
+    }
     return product.id;
   } finally {
     await sql.end();
@@ -133,6 +143,56 @@ export async function addProductHideNotice(
     if (record.action === "hidden") {
       await sql`update public.products set hidden_at = now() where id = ${product.productId}`;
     }
+    return notificationId;
+  } finally {
+    await sql.end();
+  }
+}
+
+// まだ確認していない商品を、すべて確認済みにし、終えていない気づいた点を、すべて終える(Issue #466)。
+// 管理者のダッシュボードの件数(サイトに1つ)を、0件から確かめるためである。
+// すべての記録を変えるため、ほかの E2E テストが終わってから動くテスト(*.serial.spec.ts)だけが使う(TST-023)。
+export async function clearProductChecks(adminId: string): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      insert into public.product_admin_checks (product_id, checked_by_admin_id)
+      select p.id, ${adminId} from public.products p
+      where not exists (select 1 from public.product_admin_checks c where c.product_id = p.id)
+    `;
+    await sql`
+      update public.product_admin_notes
+      set closed_at = now(), closed_by_admin_id = ${adminId}
+      where closed_at is null
+    `;
+  } finally {
+    await sql.end();
+  }
+}
+
+// 管理者が伝えた、気づいた点の記録と、その通知を作る(Issue #466)。伝える操作は、管理者のログインの状態が要るため、
+// 記録だけが要るテスト(通知の文面)では、データベースに直接接続して作る。返す値は、通知の id。
+export async function addProductAdminNote(
+  db: SupabaseClient<Database>,
+  product: { productId: string; producerId: string; name: string },
+  body: string,
+): Promise<string> {
+  const staff = await createStaff(db);
+  const notificationId = randomUUID();
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      insert into public.sent_notifications (id, kind, recipient_producer_id)
+      values (${notificationId}, 'product_admin_note', ${product.producerId})
+    `;
+    await sql`
+      insert into public.product_admin_notes (
+        product_id, producer_id, body, product_name, sent_by_admin_id, notification_id
+      )
+      values (
+        ${product.productId}, ${product.producerId}, ${body}, ${product.name}, ${staff.adminId}, ${notificationId}
+      )
+    `;
     return notificationId;
   } finally {
     await sql.end();

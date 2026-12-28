@@ -6,8 +6,12 @@ import { INPUT_CLASS } from "@/components/field";
 import { Notice } from "@/components/notice";
 import { PageNav } from "@/components/page-nav";
 import { StatusBadge, type StatusBadgeKind } from "@/components/status-badge";
-import { TextLink } from "@/components/text-link";
-import type { AdminProductSummary } from "@/modules/product";
+import { BackLink, TextLink } from "@/components/text-link";
+import type {
+  AdminProductSummary,
+  NotedProduct,
+  UncheckedProduct,
+} from "@/modules/product";
 
 import {
   ADMIN_PRODUCTS_PATH,
@@ -52,13 +56,18 @@ export function adminProductBadge(product: {
   return { kind: "selling", label: "販売中" };
 }
 
-// 管理者の「商品」のページ(SCR-049)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
+// 管理者の「商品管理」のページ(SCR-049)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
 // (作業環境で、ログインなしに画面を確かめるため)。
-// 上に、管理者が公開停止にしている商品を並べる。森びとが修正した商品を、放置せずに確かめて解除するためである。
+// いちばん上に、新しく公開した商品のうち、まだ確認していないものを並べる(Issue #466)。表示の誤りは、公開した直後に見つけるのが、
+// いちばん被害が小さいためである。次に、気づいた点を伝えた商品を並べ、森びとがそのあとに編集した商品が分かるようにする。
+// その下に、管理者が公開停止にしている商品を並べる。森びとが修正した商品を、放置せずに確かめて解除するためである。
 // 下に、商品をさがす欄と、その結果を並べる。苦情を受けた商品に、名前か、商品ページのアドレスで、すぐたどり着くためである。
 // 商品の並びは、言葉を入れてさがしたときと、森びとの詳細から移ってきたときだけ出す。開いたときに、問題のない商品を並べると、
 // 対応が要る商品が目立たなくなるためである。
 export function AdminProductListView({
+  unchecked,
+  noted,
+  message,
   hidden,
   products,
   total,
@@ -69,6 +78,12 @@ export function AdminProductListView({
   producer,
   photoUrl,
 }: {
+  // 新しく公開した商品のうち、まだ確認していないもの(公開した日時の古い順)と、全体の件数。
+  unchecked: Unchecked;
+  // 気づいた点を伝えて、まだ終えていない商品(森びとが編集したものが先)と、全体の件数。
+  noted: Noted;
+  // 確認と、気づいた点の操作のあとに示す文。
+  message: string | null;
   // 管理者が公開停止にしている商品(公開停止にした日時の新しい順)。
   hidden: AdminProductSummary[];
   // さがした結果の、このページの商品と、全体の件数。
@@ -94,8 +109,19 @@ export function AdminProductListView({
   return (
     <>
       <h1 className="font-heading text-title">商品管理</h1>
+      {message ? (
+        <p
+          role="status"
+          className="mt-6 rounded-input border border-brand bg-brand-surface p-3"
+        >
+          {message}
+        </p>
+      ) : null}
 
-      <section aria-labelledby="hidden-heading" className="mt-8">
+      <UncheckedSection unchecked={unchecked} photoUrl={photoUrl} />
+      <NotedSection noted={noted} photoUrl={photoUrl} />
+
+      <section aria-labelledby="hidden-heading" className="mt-10">
         <h2 id="hidden-heading" className="font-heading text-heading">
           公開停止にしている商品
         </h2>
@@ -112,7 +138,11 @@ export function AdminProductListView({
                   key={product.productId}
                   className="rounded-card border border-border p-3"
                 >
-                  <ProductRow product={product} photoUrl={photoUrl} />
+                  <ProductRow
+                    product={product}
+                    photoUrl={photoUrl}
+                    badge={adminProductBadge(product)}
+                  />
                   {product.editedAt ? (
                     <Notice kind="info" role="note" className="mt-3">
                       森びとが、公開停止のあとに編集しました(
@@ -210,7 +240,11 @@ export function AdminProductListView({
                   key={product.productId}
                   className="border-b border-border py-3"
                 >
-                  <ProductRow product={product} photoUrl={photoUrl} />
+                  <ProductRow
+                    product={product}
+                    photoUrl={photoUrl}
+                    badge={adminProductBadge(product)}
+                  />
                 </li>
               ))}
             </ul>
@@ -222,15 +256,190 @@ export function AdminProductListView({
   );
 }
 
-// 商品の1件。行の全体を押すと、商品の詳細(公開停止にする、解除する操作の入口)へ移る。
+type Unchecked = { products: UncheckedProduct[]; total: number };
+type Noted = { products: NotedProduct[]; total: number };
+
+// ダッシュボード(SCR-046)の件数から開いたときの、「商品管理」のページの中身(?filter=)。件数に入っている商品だけを並べる。
+// ダッシュボードの件数と、ここに並ぶ数を、同じにするためである(森びとの一覧の、止まっている森びとだけの表示と同じ形)。
+// すべての並びと、さがす欄は、「商品管理のすべてを見る」から開く。
+export function AdminProductFilteredView(
+  props: { photoUrl: (path: string) => string } & (
+    | { filter: "unchecked"; unchecked: Unchecked }
+    | { filter: "edited"; noted: Noted }
+  ),
+) {
+  return (
+    <>
+      <h1 className="font-heading text-title">商品管理</h1>
+      <p className="mt-4">
+        <BackLink href={ADMIN_PRODUCTS_PATH}>商品管理のすべてを見る</BackLink>
+      </p>
+      {props.filter === "unchecked" ? (
+        <UncheckedSection
+          unchecked={props.unchecked}
+          photoUrl={props.photoUrl}
+        />
+      ) : (
+        <NotedSection
+          noted={props.noted}
+          photoUrl={props.photoUrl}
+          onlyEdited
+        />
+      )}
+    </>
+  );
+}
+
+// 新しく公開した商品のうち、まだ確認していないものの並び(FR-349)。
+function UncheckedSection({
+  unchecked,
+  photoUrl,
+}: {
+  unchecked: Unchecked;
+  photoUrl: (path: string) => string;
+}) {
+  return (
+    <section aria-labelledby="unchecked-heading" className="mt-8">
+      <h2 id="unchecked-heading" className="font-heading text-heading">
+        新しく公開した商品({unchecked.total.toLocaleString("ja-JP")})
+      </h2>
+      {unchecked.total === 0 ? (
+        <p className="mt-4">まだ確認していない商品はありません。</p>
+      ) : (
+        <>
+          <p className="mt-4">
+            商品を開いて、内容を確かめたら、「確認した」を押してください。気づいた点は、森びとに伝えられます。
+          </p>
+          <ul
+            aria-label="新しく公開した商品"
+            className="mt-4 border-t border-border"
+          >
+            {unchecked.products.map((product) => (
+              <li
+                key={product.productId}
+                className="border-b border-border py-3"
+              >
+                <ProductRow
+                  product={product}
+                  photoUrl={photoUrl}
+                  note={`公開した日時: ${formatAdminDateTime(product.publishedAt)}`}
+                />
+              </li>
+            ))}
+          </ul>
+          <MoreCount
+            total={unchecked.total}
+            shown={unchecked.products.length}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+// 気づいた点を伝えて、確認を終えていない商品の並び(FR-352)。森びとが、伝えたあとに編集した商品を、先に並べる。
+// onlyEdited のときは、森びとが編集した商品だけを受け取り、見出しで、そのことを示す(ダッシュボードの件数から開いたとき)。
+function NotedSection({
+  noted,
+  photoUrl,
+  onlyEdited = false,
+}: {
+  noted: Noted;
+  photoUrl: (path: string) => string;
+  onlyEdited?: boolean;
+}) {
+  return (
+    <section
+      aria-labelledby="noted-heading"
+      className={onlyEdited ? "mt-8" : "mt-10"}
+    >
+      <h2 id="noted-heading" className="font-heading text-heading">
+        {onlyEdited
+          ? "気づいた点を伝えたあとに、森びとが編集した商品"
+          : "気づいた点を伝えた商品"}
+        ({noted.total.toLocaleString("ja-JP")})
+      </h2>
+      {noted.total === 0 ? (
+        <p className="mt-4">
+          {onlyEdited
+            ? "気づいた点を伝えたあとに、森びとが編集した商品はありません。"
+            : "気づいた点を伝えて、確認を待っている商品はありません。"}
+        </p>
+      ) : (
+        <>
+          <p className="mt-4">
+            {onlyEdited
+              ? "内容を確かめて、「確認した」を押してください。修正するかどうかは、森びとが決めます。"
+              : "森びとが編集したら、内容を確かめて、「確認した」を押してください。修正するかどうかは、森びとが決めます。修正しなかったときも、「確認した」で終えられます。"}
+          </p>
+          <ul aria-label="気づいた点を伝えた商品" className="mt-4 space-y-3">
+            {noted.products.map((product) => (
+              <li
+                key={product.productId}
+                className="rounded-card border border-border p-3"
+              >
+                <ProductRow
+                  product={product}
+                  photoUrl={photoUrl}
+                  badge={adminProductBadge(product)}
+                />
+                {product.editedAt ? (
+                  <Notice kind="info" role="note" className="mt-3">
+                    森びとが、伝えたあとに編集しました(
+                    {formatAdminDateTime(product.editedAt)})
+                  </Notice>
+                ) : null}
+                <dl className="mt-3 space-y-2">
+                  <div>
+                    <dt className="text-note text-text-muted">伝えた日時</dt>
+                    <dd>{formatAdminDateTime(product.sentAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-note text-text-muted">伝えた内容</dt>
+                    <dd className="break-all whitespace-pre-wrap">
+                      {product.body}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <MoreCount total={noted.total} shown={noted.products.length} />
+        </>
+      )}
+    </section>
+  );
+}
+
+// 並べた件数より多いときに、残りの件数を示す。確認して減らすと、続きが並ぶ。
+function MoreCount({ total, shown }: { total: number; shown: number }) {
+  return total > shown ? (
+    <p className="mt-3 text-note text-text-muted">
+      ほかに {(total - shown).toLocaleString("ja-JP")}
+      件あります。確認を終えると、続きが表示されます。
+    </p>
+  ) : null;
+}
+
+// 商品の1件。行の全体を押すと、商品の詳細(確認する、気づいた点を伝える、公開停止にする、解除する操作の入口)へ移る。
+// badge は、お客さんにどう見えているかを示す札。新しく公開した商品の並びでは、どれも表示されている商品のため、渡さない。
+// note は、札の代わりに示す1行(公開した日時)。
 function ProductRow({
   product,
   photoUrl,
+  badge,
+  note,
 }: {
-  product: AdminProductSummary;
+  product: {
+    productId: string;
+    name: string;
+    photoPath: string | null;
+    producerName: string | null;
+  };
   photoUrl: (path: string) => string;
+  badge?: { kind: StatusBadgeKind; label: string };
+  note?: string;
 }) {
-  const badge = adminProductBadge(product);
   return (
     <Link
       href={adminProductPath(product.productId)}
@@ -253,9 +462,12 @@ function ProductRow({
         <p className="text-note break-words text-text-muted">
           森びと: {product.producerName ?? "(表示名は、まだありません)"}
         </p>
-        <div>
-          <StatusBadge kind={badge.kind}>{badge.label}</StatusBadge>
-        </div>
+        {badge ? (
+          <div>
+            <StatusBadge kind={badge.kind}>{badge.label}</StatusBadge>
+          </div>
+        ) : null}
+        {note ? <p className="text-note text-text-muted">{note}</p> : null}
       </div>
       <ChevronIcon />
     </Link>

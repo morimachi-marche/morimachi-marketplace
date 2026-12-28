@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Notice } from "@/components/notice";
 import { StatusBadge } from "@/components/status-badge";
@@ -35,7 +36,8 @@ export type AdminProductDetail = {
   producerRemoved: boolean;
 };
 
-// 商品の詳細(SCR-049)の中身。商品の公開停止(FR-177、FR-183)と、その記録(FR-184、SCR-007)。
+// 商品の詳細(SCR-049)の中身。商品の確認(Issue #466。checkSection に、ページが渡す)と、
+// 商品の公開停止(FR-177、FR-183)と、その記録(FR-184、SCR-007)。
 // 公開停止にする操作と、解除する操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
 // 森びとが非公開にした商品と、役割が外れた森びとの商品では、公開停止にする入口を示さない(お客さんに見えていないため)。
 // 公開停止のまま森びとが非公開にした商品と、公開停止のまま役割が外れた森びとの商品では、解除する入口を示す。
@@ -45,7 +47,10 @@ export function AdminProductDetailView({
   product,
   records,
   message,
+  checkSection,
 }: {
+  // 「商品の確認」の節(AdminProductCheckSection)。
+  checkSection: ReactNode;
   product: AdminProductDetail;
   records: ProductHideRecord[];
   // 操作のあとに示す文。
@@ -105,6 +110,8 @@ export function AdminProductDetailView({
           商品の内容を確かめる
         </Link>
       </p>
+
+      {checkSection}
 
       <section aria-labelledby="product-visibility-heading" className="mt-10">
         <h2

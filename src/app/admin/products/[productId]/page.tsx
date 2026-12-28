@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { listProductHideRecords } from "@/modules/product";
+import {
+  getProductCheckState,
+  listProductHideRecords,
+  PRODUCT_ADMIN_NOTE_MAX_LENGTH,
+} from "@/modules/product";
 
+import { submitProductCheck, submitProductNoteClose } from "../actions";
+import { AdminProductCheckSection } from "../admin-product-check-section";
 import { AdminProductDetailView } from "../admin-product-detail-view";
-import { ADMIN_PRODUCT_RESULTS } from "../state";
+import { NoteForm } from "../note-form";
+import { ADMIN_PRODUCT_RESULTS, adminProductCheckMessage } from "../state";
 import { readAdminProductTarget, TargetNotFound } from "./target";
 
 export const metadata: Metadata = {
@@ -12,7 +19,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// 商品の詳細(SCR-049)。管理者が、商品を公開停止にし、公開停止を解除するページへ進め(FR-177、FR-183)、その記録を示す(FR-184、SCR-007)。
+// 商品の詳細(SCR-049)。管理者が、新しく公開した商品を確認済みにし、気づいた点を森びとに伝える(Issue #466)。
+// 商品を公開停止にし、公開停止を解除するページへ進め(FR-177、FR-183)、その記録を示す(FR-184、SCR-007)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。役割が外れた森びとの商品も開ける(公開停止のまま残った商品を解除するため)。
 export default function AdminProductPage({
   params,
@@ -42,20 +50,60 @@ async function Detail({
       </>
     );
   }
-  const records = await listProductHideRecords(
-    target.accessToken,
-    target.detail.productId,
-  );
+  const { detail } = target;
+  const [records, checkState] = await Promise.all([
+    listProductHideRecords(target.accessToken, detail.productId),
+    getProductCheckState(target.accessToken, detail.productId),
+  ]);
   const { result } = await searchParams;
   const message =
     typeof result === "string" && Object.hasOwn(ADMIN_PRODUCT_RESULTS, result)
       ? ADMIN_PRODUCT_RESULTS[result as keyof typeof ADMIN_PRODUCT_RESULTS]
-      : null;
+      : adminProductCheckMessage(result);
+  // 確認を終えるフォームには、今、画面に示している気づいた点の id を入れる(その記録だけを終えるため)。
+  const openNote = checkState.notes.find((note) => note.closedAt === null);
+  const productIdField = (
+    <input type="hidden" name="productId" value={detail.productId} />
+  );
   return (
     <AdminProductDetailView
-      product={target.detail}
+      product={detail}
       records={records}
       message={message}
+      checkSection={
+        <AdminProductCheckSection
+          state={checkState}
+          // 気づいた点を伝えられるのは、お客さんに表示されている商品だけである(データベースの関数と同じ条件)。
+          canSendNote={
+            detail.status === "published" &&
+            detail.hiddenAt === null &&
+            !detail.producerRemoved
+          }
+          checkForm={(button) => (
+            <form action={submitProductCheck}>
+              {productIdField}
+              {button}
+            </form>
+          )}
+          closeForm={(button) => (
+            <form action={submitProductNoteClose}>
+              {productIdField}
+              <input
+                type="hidden"
+                name="noteId"
+                value={openNote?.noteId ?? ""}
+              />
+              {button}
+            </form>
+          )}
+          noteForm={
+            <NoteForm
+              productId={detail.productId}
+              maxLength={PRODUCT_ADMIN_NOTE_MAX_LENGTH}
+            />
+          }
+        />
+      }
     />
   );
 }

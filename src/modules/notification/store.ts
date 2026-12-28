@@ -19,6 +19,7 @@ const notificationKinds = [
   "producer_page_unhidden",
   "product_hidden",
   "product_unhidden",
+  "product_admin_note",
 ] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];

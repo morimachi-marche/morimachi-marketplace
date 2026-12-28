@@ -4,7 +4,11 @@ import { Suspense } from "react";
 
 import { Notice } from "@/components/notice";
 import { requireProducer } from "@/lib/current-producer";
-import { getOwnProduct, listOwnProductHideReasons } from "@/modules/product";
+import {
+  getOwnProduct,
+  listOwnProductHideReasons,
+  listOwnProductNotes,
+} from "@/modules/product";
 import { getOwnApplicationFeePercent } from "@/modules/producer";
 
 import {
@@ -12,6 +16,7 @@ import {
   productToInput,
   productToPhotos,
 } from "../form-values";
+import { AdminNoteNotice } from "../admin-note-notice";
 import { HiddenProductNotice } from "../hidden-notice";
 import { ProductForm } from "../product-form";
 import { productEditPath, PRODUCT_RESULTS } from "../state";
@@ -80,6 +85,16 @@ async function EditProduct({
     product.hiddenAt === null ? null : (
       <HiddenProductNotice reason={hideReason} className="mt-6" />
     );
+  // 森町マルシェから、気づいた点が届いている商品では、その内容を示す(Issue #466)。公開停止の商品では、公開停止の案内だけを示す。
+  const adminNote =
+    product.hiddenAt !== null
+      ? null
+      : ((
+          await listOwnProductNotes(
+            { accessToken, producerId: producer.producerId },
+            [product.productId],
+          )
+        )[0] ?? null);
   // 公開した商品と非公開の商品は、出品の条件を満たす値でだけ保存でき、受け渡しの方法を変えられない(FR-312)。
   const published = product.status !== "draft";
   return (
@@ -94,6 +109,13 @@ async function EditProduct({
               : "下書きの商品を編集する"}
       </h1>
       {hiddenNotice}
+      {adminNote ? (
+        <AdminNoteNotice
+          body={adminNote.body}
+          sentAt={adminNote.sentAt}
+          className="mt-6"
+        />
+      ) : null}
       {/* コピーした結果は、一覧から移ってきて最初に読むため、ページの上に示す。保存した結果は、送信のボタンのすぐ上に示す */}
       {copied ? (
         <Notice kind="info" className="mt-6">

@@ -10,6 +10,7 @@ import {
   producerInvitationMail,
   producerPageHiddenMail,
   producerPageUnhiddenMail,
+  productAdminNoteMail,
   productHiddenMail,
   productUnhiddenMail,
   producerStripeRequirementsMail,
@@ -71,6 +72,13 @@ export type RecipientReader = {
     reason: string;
     archived: boolean;
     salesStopped: boolean;
+  } | null>;
+  // 中身は、気づいた点の記録に残した、商品の名前と内容である(IF-105)。
+  getProductAdminNoteRecipient(notificationId: string): Promise<{
+    to: string;
+    productId: string;
+    productName: string;
+    body: string;
   } | null>;
 };
 
@@ -357,6 +365,26 @@ async function compose(
             recipient,
             productUrl,
           );
+    }
+    case "product_admin_note": {
+      // 宛先は生産者である(表の決まり sent_notifications_kind_recipient_check)。中身は、通知の id で読む。
+      requireRecipient(notification.recipient_producer_id, notification);
+      const recipient = await deps.recipients.getProductAdminNoteRecipient(
+        notification.id,
+      );
+      if (!recipient) {
+        return recipient;
+      }
+      // 商品の更新の画面(SCR-038)。ログインしていないときは、ログインのページを経て、ここに戻る。
+      return productAdminNoteMail(
+        recipient.to,
+        recipient.productName,
+        recipient.body,
+        new URL(
+          `/producer/products/${recipient.productId}`,
+          deps.siteUrl,
+        ).toString(),
+      );
     }
   }
 }
