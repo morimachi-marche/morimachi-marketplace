@@ -250,7 +250,7 @@ export type PublicProduct = PublicProductSummary & {
 const PUBLIC_PRODUCT_COLUMNS =
   "id, producer_id, name, description, price, stock, unit_label, labeling, photo_paths, tax_rate, max_quantity, fulfillment_method, shipping_fee_type, flat_shipping_fee, free_shipping_min_quantity, regional_size, regional_cool, no_hokkaido_okinawa, delivery_days, pickup_place, cancellation_fee_percent, accepts_buyer_returns, sales_stopped, sales_stop_note";
 
-// 購入者に見せる商品を1つ読む。読めないとき(記録にない、下書き、保管中、役割が外れた森びとの商品、id の形でない値)は、null を返す。
+// 購入者に見せる商品を1つ読む。読めないとき(記録にない、下書き、森びとが非公開にした商品、役割が外れた森びとの商品、id の形でない値)は、null を返す。
 export async function getPublicProduct(
   deps: PublicProductDeps,
   productId: string,
@@ -362,12 +362,12 @@ async function toPublicProduct(
   };
 }
 
-// 管理者が、商品を1つ読む(SCR-049)。管理者が公開停止にした商品と、保管中の商品も読める(公開停止の理由になった内容と、森びとが修正した内容を、
+// 管理者が、商品を1つ読む(SCR-049)。管理者が公開停止にした商品と、森びとが非公開にした商品も読める(公開停止の理由になった内容と、森びとが修正した内容を、
 // お客さんと同じ表示で確かめるため)。下書きは読めない。その人のログインの状態で読む(AUTH-040)。行ごとの決まり
 // (products_select_admin)が、ログインを終えた管理者にだけ返す。読めないとき(記録にない、下書き、管理者でない、id の形でない値)は、null を返す。
 export type AdminProduct = {
   product: PublicProduct;
-  // 公開(published)か、保管中(archived)か。
+  // 公開(published)か、森びとが非公開にしている(archived)か。
   status: "published" | "archived";
   // 管理者が公開停止にした日時(FR-177)。公開停止にしていないときは null。
   hiddenAt: string | null;

@@ -104,7 +104,7 @@ export type ProductValue = {
   photoPaths: string[];
 };
 
-// 商品の状態。下書き、公開、保管中(FR-324)。保管中の商品は、お客さんに見えず、注文できず、販売も止まっている。
+// 商品の状態。下書き、公開、非公開(FR-324。値は archived)。森びとが非公開にした商品は、お客さんに見えず、注文できない。
 export type ProductStatus = "draft" | "published" | "archived";
 
 export type Product = ProductValue & {

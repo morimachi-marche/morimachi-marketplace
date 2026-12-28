@@ -255,7 +255,7 @@ describe("productUnhiddenMail", () => {
     expect(mail.text).not.toContain("ただし");
     expect(mail.text).not.toContain("注文を受け付けています");
     expect(mail.text).toContain("理由:\n修正を確認しました。");
-    expect(mail.text).not.toContain("保管中");
+    expect(mail.text).not.toContain("非公開のため");
     expect(mail.text).not.toContain("販売停止中");
     expect(mail.text).toContain(productUrl);
   });
@@ -266,15 +266,17 @@ describe("productUnhiddenMail", () => {
     expect(mail.text).toContain("販売停止中のため、注文は受け付けていません");
     expect(mail.text).toContain("販売を再開する");
     expect(mail.text).not.toContain("注文を受け付けています");
-    expect(mail.text).not.toContain("保管中");
+    expect(mail.text).not.toContain("非公開のため");
   });
 
-  it("公開停止の間に保管した商品は、お客さんに表示されていないことと、戻し方を書く(FR-183)", () => {
-    // 保管中の商品は、販売も止まっている。保管中であることだけを書く。
+  it("森びとが非公開にしている商品は、お客さんに表示されていないことと、戻し方を書く(FR-183)", () => {
+    // 非公開の商品は、販売を止めていても、非公開であることだけを書く(公開に戻すと、販売停止中であることが一覧で分かる)。
     const mail = mailFor({ archived: true, salesStopped: true });
 
-    expect(mail.text).toContain("保管中のため、お客さんには表示されていません");
-    expect(mail.text).toContain("保管を解除する");
+    expect(mail.text).toContain("非公開のため、お客さんには表示されていません");
+    expect(mail.text).toContain(
+      "商品の一覧の「非公開」のタブで「公開する」を押してください",
+    );
     expect(mail.text).not.toContain("販売停止中");
     expect(mail.text).not.toContain("注文を受け付けています");
   });

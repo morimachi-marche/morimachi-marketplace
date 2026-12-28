@@ -190,10 +190,7 @@ export function ProductListView({
           <h2 id="hidden-products-heading" className="font-bold">
             公開停止の商品({hiddenProducts.length.toLocaleString("ja-JP")})
           </h2>
-          <ul
-            aria-label="公開停止の商品"
-            className="mt-2 border-t border-border"
-          >
+          <ul aria-label="公開停止" className="mt-2 border-t border-border">
             {hiddenProducts.map((item) => (
               <ProductItem
                 key={item.productId}

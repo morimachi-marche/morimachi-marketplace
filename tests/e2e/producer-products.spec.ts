@@ -334,7 +334,7 @@ test("生産者は、商品を下書きに保存し、足りない項目を直�
   await edit.getByRole("button", { name: "変更を保存する" }).click();
   await expect(
     edit.getByText(
-      "公開中の商品は、必須の項目を空にできません。入力していない項目が1つあります。",
+      "公開した商品は、必須の項目を空にできません。入力していない項目が1つあります。",
     ),
   ).toBeVisible();
 

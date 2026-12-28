@@ -1,6 +1,6 @@
 -- 購入者に見せる商品の読み取り(Issue #432。FR-031)を確かめる。
--- ログインしていない人が読めるのは、役割が外れていない森びとの、公開した商品だけであること(下書き、保管中の商品、役割が外れた
--- 森びとの商品は読めない。FR-163、FR-311、FR-325、AUTH-039)、ログインした人にも、ほかの森びとの下書きと保管中の商品を返さないこと
+-- ログインしていない人が読めるのは、役割が外れていない森びとの、公開した商品だけであること(下書き、非公開の商品、役割が外れた
+-- 森びとの商品は読めない。FR-163、FR-311、FR-325、AUTH-039)、ログインした人にも、ほかの森びとの下書きと非公開の商品を返さないこと
 -- (TST-036)、森びとが注文を受け付けられるかの答え(FR-011)、一覧の並び(今買える商品が先)と絞り込みを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
@@ -113,7 +113,7 @@ $$;
 grant execute on function pg_temp.listed(integer, boolean, text, integer, integer) to anon, authenticated;
 grant execute on function pg_temp.readable() to anon, authenticated;
 
--- P1: A(買える。24時間前)、B(森びとが販売を止めた。2時間前)、C(在庫が0。3時間前)、D(下書き)、E(保管中)、F(買える。1時間前)。
+-- P1: A(買える。24時間前)、B(森びとが販売を止めた。2時間前)、C(在庫が0。3時間前)、D(下書き)、E(非公開)、F(買える。1時間前)。
 -- P2: G(在庫はあるが、森びとの支払いの受け付けが無効。4時間前)、I(下書き)。PR: H(公開したまま、役割が外れた)。
 select pg_temp.add(1, 'A', 'published', false, 5, 24);
 select pg_temp.add(1, 'B', 'published', true, 5, 2);
@@ -143,7 +143,7 @@ select throws_ok($$select * from public.producers$$, '42501', null,
 select is(pg_temp.readable(), 'A,B,C,F,G',
   'ログインしていない人は、役割が外れていない森びとの公開した商品を読める(販売停止中と在庫切れを含む。FR-034)');
 select is((select count(*)::integer from public.products where name = 'D'), 0, 'ログインしていない人は、下書きを読めない(FR-311)');
-select is((select count(*)::integer from public.products where name = 'E'), 0, 'ログインしていない人は、保管中の商品を読めない(FR-325)');
+select is((select count(*)::integer from public.products where name = 'E'), 0, 'ログインしていない人は、非公開の商品を読めない(FR-325)');
 select is((select count(*)::integer from public.products where name = 'H'), 0,
   'ログインしていない人は、役割が外れた森びとの商品を読めない(FR-163)');
 select throws_ok($$update public.products set price = 1 where name = 'A'$$, '42501', null,
@@ -189,12 +189,12 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", 
 select is(pg_temp.readable(), 'A,B,C,F,G', '会員が読める商品は、ログインしていない人と同じである');
 select is(pg_temp.listed(), 'F,A,B,C,G', '会員が読む一覧は、ログインしていない人と同じである');
 
--- 森びと P1。自分の下書きと保管中の商品は読めるが、ほかの森びとの下書きは読めない(TST-036)。一覧には、自分の下書きと保管中の商品も出ない。
+-- 森びと P1。自分の下書きと非公開の商品は読めるが、ほかの森びとの下書きは読めない(TST-036)。一覧には、自分の下書きと非公開の商品も出ない。
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(pg_temp.readable(), 'A,B,C,D,E,F,G', '森びとは、自分の商品のすべてと、ほかの森びとの公開した商品を読める');
 select is((select count(*)::integer from public.products where name = 'I'), 0, '森びとは、ほかの森びとの下書きを読めない(TST-036)');
-select is(pg_temp.listed(), 'F,A,B,C,G', '森びとが読む一覧にも、自分の下書きと保管中の商品は出ない');
-select is(pg_temp.listed(p_producer => 1), 'F,A,B,C', '森びとが自分を指定した一覧にも、自分の下書きと保管中の商品は出ない');
+select is(pg_temp.listed(), 'F,A,B,C,G', '森びとが読む一覧にも、自分の下書きと非公開の商品は出ない');
+select is(pg_temp.listed(p_producer => 1), 'F,A,B,C', '森びとが自分を指定した一覧にも、自分の下書きと非公開の商品は出ない');
 
 -- 役割が外れた森びと PR。自分の商品も読めない。
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000031", "session_id": "10000000-0000-0000-0000-000000000031", "role": "authenticated", "aal": "aal2"}';
@@ -218,8 +218,8 @@ select is(pg_temp.listed(p_producer => 1, p_only_available => true), '', '注文
 reset role;
 update public.products set status = 'archived', sales_stopped = true where name = 'A';
 set local role anon;
-select is(pg_temp.readable(), 'B,C,F,G', '保管した商品は、ログインしていない人から読めなくなる(TRN-064)');
-select is(pg_temp.listed(), 'G,F,B,C', '保管した商品は、一覧から外れる');
+select is(pg_temp.readable(), 'B,C,F,G', '非公開にした商品は、ログインしていない人から読めなくなる(TRN-064)');
+select is(pg_temp.listed(), 'G,F,B,C', '非公開にした商品は、一覧から外れる');
 reset role;
 update public.products set status = 'published' where name = 'A';
 update public.producers set removed_at = now() where id = '30000000-0000-0000-0000-000000000001';

@@ -12,7 +12,7 @@ import { createTestSupabase } from "../support/supabase";
 
 // 商品の一覧(SCR-008)、商品ページ(SCR-009)、森びとのページの商品(SCR-010)、トップページを、ログインしていない人が開けること
 // (FR-031)を、本番と同じビルドで確かめる(TST-003。Issue #432)。森びとと商品は、データベースに直接作る(TST-023)。
-// 行ごとの決まり(下書き、保管中の商品、役割が外れた森びとの商品を読めないこと)と、一覧の並びは、pgTAP のテスト
+// 行ごとの決まり(下書き、非公開の商品、役割が外れた森びとの商品を読めないこと)と、一覧の並びは、pgTAP のテスト
 // (supabase/tests/database/products_public.test.sql)で確かめる。送料の額は、単体テスト(src/modules/product/shipping-fee.test.ts)で確かめる。
 // 写真は、ファイルのない場所を入れる(写真そのものは、tests/e2e/producer-products.spec.ts で、画面から送って確かめる)。
 
@@ -128,7 +128,7 @@ test("ログインしていない人が、商品の一覧から商品ページ�
   );
 });
 
-test("森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)", async ({
+test("森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)", async ({
   page,
 }) => {
   const producer = await createSellingProducer("並びのテスト農園");
@@ -152,7 +152,7 @@ test("森びとのページに、その森びとの商品が、今買える商�
   });
   await add("在庫が0の商品", { stock: 0, publishedAt: hoursAgo(3) });
   const draft = await add("下書きの商品", { status: "draft" });
-  const archived = await add("保管中の商品", { status: "archived" });
+  const archived = await add("非公開の商品", { status: "archived" });
   await add("買える商品(新しい)", {
     publishedAt: hoursAgo(1),
     delivery: "pickup",
@@ -188,7 +188,7 @@ test("森びとのページに、その森びとの商品が、今買える商�
   await expect(more.getByRole("listitem")).toHaveCount(2);
   await expect(more).not.toContainText("在庫が0の商品");
 
-  // 下書きと保管中の商品は、URL を知っていても開けない。
+  // 下書きと非公開の商品は、URL を知っていても開けない。
   for (const hidden of [draft, archived]) {
     await page.goto(`/products/${hidden}`);
     await expect(

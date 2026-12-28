@@ -166,7 +166,7 @@ create function pg_temp.pid(p_name text) returns uuid language sql stable as $$
 $$;
 grant execute on function pg_temp.pid(text) to anon, authenticated, service_role;
 
--- P1: apple(公開)、banana(公開)、draft1(下書き)、stored(保管中)、fig(公開)。P2: grape(公開)。P3: honey(公開)。
+-- P1: apple(公開)、banana(公開)、draft1(下書き)、stored(非公開)、fig(公開)。P2: grape(公開)。P3: honey(公開)。
 -- P4: jam(公開したまま、役割が外れた)。
 select pg_temp.add(1, 'apple', 'published', 1);
 select pg_temp.add(1, 'banana', 'published', 2);
@@ -267,7 +267,7 @@ select is((pg_temp.hide('o', 'apple', repeat('あ', 501))).status, 'invalid_reas
 select is((pg_temp.hide('o', 'apple', E'1行目\r\n2行目')).status, 'invalid_reason', 'CR を含む理由は、受け付けない');
 select is((pg_temp.hide('o', 'nothing', '理由')).status, 'not_found', '記録にない商品は、公開停止にできない');
 select is((pg_temp.hide('o', 'draft1', '理由')).status, 'not_published', '下書きは、公開停止にしない(購入者に見えないため)');
-select is((pg_temp.hide('o', 'stored', '理由')).status, 'not_published', '保管中の商品は、公開停止にしない(購入者に見えないため)');
+select is((pg_temp.hide('o', 'stored', '理由')).status, 'not_published', '非公開の商品は、公開停止にしない(購入者に見えないため)');
 select is((pg_temp.hide('o', 'jam', '理由')).status, 'removed', '役割が外れた生産者の商品は、公開停止にしない(開けないため)');
 select is(
   (select count(*)::integer from public.products where hidden_at is not null)
@@ -430,7 +430,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select is(
   pg_temp.readable(), 'apple,banana,fig,grape,honey,jam,stored',
-  '管理者は、公開停止の商品、保管中の商品、役割が外れた生産者の商品の行を読める。下書きは読めない'
+  '管理者は、公開停止の商品、非公開の商品、役割が外れた生産者の商品の行を読める。下書きは読めない'
 );
 select results_eq(
   $$select action, reason, changed_by_email from public.product_admin_list_hide_records(pg_temp.pid('apple'))$$,
@@ -453,7 +453,7 @@ select row_eq(
 );
 select is(
   pg_temp.found(false), 'apple,banana,fig,grape,honey,jam',
-  '公開停止だけに絞らないときは、公開した商品と、公開停止の商品を、公開した日時の新しい順に返す。下書きと、公開停止でない保管中の商品は返さない'
+  '公開停止だけに絞らないときは、公開した商品と、公開停止の商品を、公開した日時の新しい順に返す。下書きと、公開停止でない非公開の商品は返さない'
 );
 select is(pg_temp.found(false, 1), 'apple,banana,fig', '生産者で絞れる');
 select is(pg_temp.found(false, null, 'an'), 'banana', '商品の名前に言葉を含む商品だけにできる');
@@ -569,29 +569,29 @@ select results_eq(
 );
 reset role;
 
--- 公開停止の間に、生産者が保管した商品(fig)。解除しても、保管中のままで、購入者には出ない(FR-183)。
+-- 公開停止の間に、生産者が非公開にした商品(fig)。解除しても、非公開のままで、購入者には出ない(FR-183)。
 select is((pg_temp.hide('o', 'fig', '理由')).status, 'hidden', '解除した商品のほかの商品も、公開停止にできる');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
-select is(public.product_archive(pg_temp.pid('fig')), 'archived', '公開停止の間も、生産者は、商品を保管中に移せる');
+select is(public.product_archive(pg_temp.pid('fig')), 'archived', '公開停止の間も、生産者は、商品を非公開にできる');
 reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
-select is(pg_temp.found(true), 'fig', '公開停止のまま保管中に移した商品も、公開停止にしている商品の一覧に出る(管理者が解除できるように)');
-select is(pg_temp.found(false, 1), 'apple,banana,fig', '公開停止の商品は、保管中でも、さがした結果に出る');
+select is(pg_temp.found(true), 'fig', '公開停止のまま非公開にした商品も、公開停止にしている商品の一覧に出る(管理者が解除できるように)');
+select is(pg_temp.found(false, 1), 'apple,banana,fig', '公開停止の商品は、非公開でも、さがした結果に出る');
 reset role;
-select is((pg_temp.hide('o', 'fig', '理由')).status, 'already_hidden', '保管中に移しても、公開停止のままである');
-select is((pg_temp.unhide('s', 'fig', '理由')).status, 'unhidden', 'スタッフが、保管中の商品の公開停止を解除できる');
+select is((pg_temp.hide('o', 'fig', '理由')).status, 'already_hidden', '非公開にしても、公開停止のままである');
+select is((pg_temp.unhide('s', 'fig', '理由')).status, 'unhidden', 'スタッフが、非公開の商品の公開停止を解除できる');
 select row_eq(
   $$select restored_status, restored_sales_stopped from public.product_hide_records
     where product_id = pg_temp.pid('fig') and action = 'unhidden'$$,
-  row('archived'::text, true),
-  '解除したときに、商品が保管中であることを記録する(通知に、戻し方を書くため)'
+  row('archived'::text, false),
+  '解除したときに、生産者が商品を非公開にしていること(状態は archived)と、販売を止めていないことを記録する(通知に、戻し方を書くため)'
 );
 set local role anon;
-select is(pg_temp.readable(), 'apple,banana,grape,honey', '保管中の商品は、解除しても、購入者には出ない(FR-183)');
+select is(pg_temp.readable(), 'apple,banana,grape,honey', '非公開の商品は、解除しても、購入者には出ない(FR-183)');
 reset role;
-select is((pg_temp.hide('o', 'fig', '理由')).status, 'not_published', '解除したあとの保管中の商品は、公開停止にしない');
+select is((pg_temp.hide('o', 'fig', '理由')).status, 'not_published', '解除したあとの非公開の商品は、公開停止にしない');
 
 -- 解除した商品を、もう一度公開停止にする。理由は、いちばん新しい「公開停止にした」記録のものを返す。
 select is((pg_temp.hide('o', 'apple', '2回目の理由')).status, 'hidden', '解除した商品を、もう一度公開停止にできる');

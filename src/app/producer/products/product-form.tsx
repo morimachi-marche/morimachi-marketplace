@@ -143,7 +143,7 @@ export function ProductForm({
   initialTarget: ProductFormTarget;
   // 保存したあとに開き直したときの、結果の文。送信のボタンのすぐ上に示す。
   savedMessage: string | null;
-  // 公開中の商品。下書きに戻せず、受け渡しの方法を変えられない(FR-312)。
+  // 公開した商品か、森びとが非公開にした商品。下書きに戻せず、受け渡しの方法を変えられない(FR-312)。
   published: boolean;
   applicationFeePercent: number;
   limits: ProductFormLimits;
@@ -905,7 +905,7 @@ function FormNotice({
           return remaining.length > 0 ? (
             <Notice
               kind="error"
-              title={`公開中の商品は、必須の項目を空にできません。入力していない項目が${remaining.length}つあります。`}
+              title={`公開した商品は、必須の項目を空にできません。入力していない項目が${remaining.length}つあります。`}
             >
               <ErrorFieldLinks fields={remaining} />
             </Notice>

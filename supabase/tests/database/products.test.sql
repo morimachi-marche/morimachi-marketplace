@@ -4,7 +4,7 @@
 -- 販売に必要な許可の確認を満たすときだけできること(TRN-046)、販売を止めて再開できること(FR-033)、販売を止めた商品に一言を添えられること(FR-326)、コピーで同じ内容の下書きを作れることを確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(225);
+select plan(228);
 
 -- 表、関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -263,10 +263,8 @@ select throws_ok($$select pg_temp.insert_p2('{"order_answer_required": true}')$$
   '23514', null, '注文のときの質問がない商品は、答えを必須にできない');
 select throws_ok($$select pg_temp.insert_p2('{"sales_stopped": true}')$$,
   '23514', null, '下書きは、販売を止めた状態にできない');
-select throws_ok($$select pg_temp.insert_p2(pg_temp.shipping(), 'archived')$$,
-  '23514', null, '保管中の商品は、販売を止めていない状態にできない(保管を解除しても、すぐには売れないようにする)');
 select throws_ok($$select pg_temp.insert_p2(pg_temp.shipping() || '{"sales_stopped": true}', 'hidden')$$,
-  '23514', null, '商品の状態は、下書き、公開、保管中のどれかである');
+  '23514', null, '商品の状態は、下書き、公開、非公開のどれかである');
 select throws_ok($$select pg_temp.insert_p2('{"fulfillment_method": "pickup", "accepts_delivery_date": true, "cancellation_fee_percent": 101}')$$,
   '23514', null, 'キャンセル料の率は、100%まで');
 select throws_ok($$select pg_temp.insert_p2('{"price": 49}')$$,
@@ -466,49 +464,64 @@ select row_eq(
   'コピーは、同じ内容の下書きで、販売に必要な許可を確かめた日時は引き継がない'
 );
 
--- 保管(FR-324)。公開した商品だけを保管でき、保管すると販売も止まる。
+-- 非公開(FR-324)。森びとが、公開した商品を非公開にし、非公開のまま保存し、公開に戻す。状態の値は archived である。
+-- 非公開にしても、販売を止めたかどうかは変わらず、公開に戻すと、非公開にする前の状態に戻る。
 select is(public.product_archive((select id from ids where name = 'empty')), 'not_published',
-  '下書きは、保管できない(削除する)');
+  '下書きは、非公開にできない(削除する)');
 select is(public.product_archive((select id from ids where name = 'ship')), 'archived',
-  '公開した商品を保管できる');
+  '公開した商品を非公開にできる');
 select row_eq(
   $$select status, sales_stopped, version from public.products where id = (select id from ids where name = 'ship')$$,
-  row('archived'::text, true, 4),
-  '保管すると、販売も止まる。版の番号は変わらない(保存で4になったまま)'
+  row('archived'::text, false, 4),
+  '販売中の商品を非公開にしても、販売を止めた状態にはならない。版の番号は変わらない(保存で4になったまま)'
 );
 select is(public.product_archive((select id from ids where name = 'ship')), 'not_published',
-  '保管中の商品は、もう一度保管できない');
+  '非公開の商品は、もう一度非公開にできない');
+select is(public.product_set_sales_stopped((select id from ids where name = 'ship'), true), 'not_published',
+  '非公開の商品は、販売を止められない');
 select is(public.product_set_sales_stopped((select id from ids where name = 'ship'), false), 'not_published',
-  '保管中の商品は、販売を再開できない');
+  '非公開の商品は、販売を再開する操作の対象でない');
 select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping() || '{"price": 100}')).status,
-  'archived', '保管中の商品は、保存できない(保管を解除してから直す)');
-select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping(), 1)).status,
-  'archived', '画面を開いたあとに保管された商品は、版の番号が違っても、保管中であることを返す');
-select is((select price from public.products where id = (select id from ids where name = 'ship')), 3000,
-  '保存しなかった保管中の商品は、前の値のまま');
+  'saved', '非公開の商品を、非公開のまま保存できる');
+select row_eq(
+  $$select status, price, sales_stopped, version from public.products where id = (select id from ids where name = 'ship')$$,
+  row('archived'::text, 100, false, 5),
+  '保存した非公開の商品は、非公開のままで、値が変わり、版の番号が上がる'
+);
+select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping(), 4)).status,
+  'conflict', '非公開の商品も、画面を開いたときの版の番号が今と違うときは、保存しない');
+select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping() - 'name')).status,
+  'invalid', '非公開の商品は、出品の条件を満たさない値では保存できない(公開に戻した商品が、条件を欠かないようにする)');
+select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.pickup())).status,
+  'fulfillment_locked', '非公開の商品は、受け渡しの方法を変えられない(公開した商品と同じ)');
+select row_eq(
+  $$select name, price, fulfillment_method, version from public.products where id = (select id from ids where name = 'ship')$$,
+  row('りんご 5kg'::text, 100, 'shipping'::text, 5),
+  '保存しなかった非公開の商品は、前の値のまま'
+);
+select is((pg_temp.save((select id from ids where name = 'ship'), pg_temp.shipping())).status,
+  'saved', '非公開の商品を、もとの値に保存し直せる');
 select is(public.product_publish((select id from ids where name = 'ship'), true), 'not_draft',
-  '保管中の商品は、公開の関数で公開に戻せない');
+  '非公開の商品は、下書きを公開する関数では公開に戻せない');
 select is(public.product_delete_draft((select id from ids where name = 'ship')), 'not_draft',
-  '保管中の商品は、削除できない');
+  '非公開の商品は、削除できない');
 insert into ids select 'ship-copy', (public.product_copy((select id from ids where name = 'ship'))).product_id;
 select row_eq(
   $$select status, sales_stopped, name from public.products where id = (select id from ids where name = 'ship-copy')$$,
   row('draft'::text, false, 'りんご 5kg'::text),
-  '保管中の商品をコピーすると、同じ内容の下書きができる'
+  '非公開の商品をコピーすると、同じ内容の下書きができる'
 );
 select is(public.product_unarchive((select id from ids where name = 'pick')), 'not_archived',
-  '公開した商品は、保管を解除する操作の対象でない');
+  '公開した商品は、公開に戻す操作の対象でない');
 select is(public.product_unarchive((select id from ids where name = 'empty')), 'not_archived',
-  '下書きは、保管を解除する操作の対象でない');
+  '下書きは、公開に戻す操作の対象でない');
 select is(public.product_unarchive((select id from ids where name = 'ship')), 'restored',
-  '保管を解除できる');
+  '非公開の商品を、公開に戻せる');
 select row_eq(
   $$select status, sales_stopped, version from public.products where id = (select id from ids where name = 'ship')$$,
-  row('published'::text, true, 4),
-  '保管を解除すると公開に戻り、販売停止中のままである。版の番号は変わらない'
+  row('published'::text, false, 6),
+  '販売中だった商品は、公開に戻すと、販売中に戻る。公開に戻す操作では、版の番号は変わらない(保存した2回で6)'
 );
-select is(public.product_set_sales_stopped((select id from ids where name = 'ship'), false), 'saved',
-  '保管を解除した商品は、販売を再開できる');
 
 -- 下書きの削除(FR-323)。
 select is(public.product_delete_draft((select id from ids where name = 'pick')), 'not_draft',
@@ -538,7 +551,7 @@ select is(public.product_set_sales_stopped((select id from ids where name = 'p2'
 select is((public.product_copy((select id from ids where name = 'p2'))).status, 'not_found',
   'ほかの森びとの商品は、コピーできない');
 select is(public.product_archive((select id from ids where name = 'p2')), 'not_found',
-  'ほかの森びとの商品は、保管できない');
+  'ほかの森びとの商品は、非公開にできない');
 reset role;
 with draft as (
   insert into public.products (producer_id) values ('30000000-0000-0000-0000-000000000002') returning id
@@ -551,7 +564,7 @@ insert into ids select 'p2-archived', id from public.products
 where producer_id = '30000000-0000-0000-0000-000000000002' and status = 'archived';
 set local role authenticated;
 select is(public.product_unarchive((select id from ids where name = 'p2-archived')), 'not_found',
-  'ほかの森びとの保管中の商品は、保管を解除できない');
+  'ほかの森びとの非公開の商品は、公開に戻せない');
 select is(public.product_delete_draft((select id from ids where name = 'p2-draft')), 'not_found',
   'ほかの森びとの下書きは、削除できない');
 
@@ -659,19 +672,22 @@ insert into ids select 'pick-copy', (public.product_copy((select id from ids whe
 select is((select sales_stop_note from public.products where id = (select id from ids where name = 'pick-copy')), null,
   'コピーは、一言を引き継がない(新しい下書きは、販売を止めていないため)');
 select is(public.product_archive((select id from ids where name = 'pick')), 'archived',
-  '一言のある商品を保管できる');
-select is((select sales_stop_note from public.products where id = (select id from ids where name = 'pick')), null,
-  '保管すると、一言は消える(保管を解除した瞬間に、古い一言を購入者に見せないため)');
-select is(public.product_set_sales_stopped((select id from ids where name = 'pick'), true, '次は6月'), 'not_published',
-  '保管中の商品には、一言を書けない');
-select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), '次は6月'), 'not_published',
-  '保管中の商品の一言は、直せない');
-select is(public.product_unarchive((select id from ids where name = 'pick')), 'restored',
-  '一言を消した商品の保管を解除できる');
+  '販売を止めて、一言を書いた商品を、非公開にできる');
 select row_eq(
   $$select status, sales_stopped, sales_stop_note from public.products where id = (select id from ids where name = 'pick')$$,
-  row('published'::text, true, null::text),
-  '保管を解除した商品は、販売停止中で、一言はない'
+  row('archived'::text, true, '冬に戻ります'::text),
+  '非公開にしても、販売を止めた状態と、一言は変わらない'
+);
+select is(public.product_set_sales_stopped((select id from ids where name = 'pick'), true, '次は6月'), 'not_published',
+  '非公開の商品には、一言を書けない');
+select is(public.product_set_sales_stop_note((select id from ids where name = 'pick'), '次は6月'), 'not_published',
+  '非公開の商品の一言は、編集できない');
+select is(public.product_unarchive((select id from ids where name = 'pick')), 'restored',
+  '販売を止めていた商品を、公開に戻せる');
+select row_eq(
+  $$select status, sales_stopped, sales_stop_note from public.products where id = (select id from ids where name = 'pick')$$,
+  row('published'::text, true, '冬に戻ります'::text),
+  '販売を止めていた商品は、公開に戻すと、販売停止中に戻り、一言も残る'
 );
 select is(public.product_set_sales_stopped((select id from ids where name = 'p2'), true, '次は6月'), 'not_found',
   'ほかの森びとの商品には、一言を書けない');
@@ -694,7 +710,7 @@ select row_eq(
   $$select (select status from public.products where id = (select id from ids where name = 'p2-archived')),
            (select count(*)::integer from public.products where id = (select id from ids where name = 'p2-draft'))$$,
   row('archived'::text, 1),
-  '森びとの保管と削除の操作は、ほかの森びとの商品を変えない'
+  '森びとの非公開にする操作と削除の操作は、ほかの森びとの商品を変えない'
 );
 
 -- 商品の写真(Issue #413。FR-328〜FR-331)。

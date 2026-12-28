@@ -267,7 +267,7 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.text).toContain(
       `${testSiteUrl}/producer/products/${productId}`,
     );
-    expect(delivered[1].mail.text).toContain("保管中のため");
+    expect(delivered[1].mail.text).toContain("非公開のため");
     expect(delivered[1].mail.text).not.toContain("注文を受け付けています");
   });
 

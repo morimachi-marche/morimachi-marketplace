@@ -26,7 +26,7 @@ export function formatAdminDateTime(value: string): string {
 }
 
 // 商品が、お客さんにどう見えているかを示す札。
-// 公開停止(管理者が止めた)を先に示す。保管中は、森びとが自分で下げた商品である。
+// 公開停止(管理者が止めた)を先に示す。非公開は、森びとが自分で下げた商品である。
 export function adminProductBadge(product: {
   hiddenAt: string | null;
   status: "published" | "archived";
@@ -41,7 +41,7 @@ export function adminProductBadge(product: {
     return { kind: "archived", label: "役割が外れた森びとの商品" };
   }
   if (product.status === "archived") {
-    return { kind: "archived", label: "保管中" };
+    return { kind: "archived", label: "非公開" };
   }
   if (product.salesStopped) {
     return { kind: "soldOut", label: "販売停止中" };

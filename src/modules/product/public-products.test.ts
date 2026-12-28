@@ -574,7 +574,7 @@ describe("getAdminProduct(SCR-049)", () => {
     return { deps, createUserClient, from, query, rpc };
   }
 
-  it("その人のログインの状態で、公開した商品と保管中の商品を読み、公開停止の商品も、お客さんと同じ項目で返す", async () => {
+  it("その人のログインの状態で、公開した商品と、森びとが非公開にした商品を読み、公開停止の商品も、お客さんと同じ項目で返す", async () => {
     const fake = fakeAdminClient(
       { data: adminRow, error: null },
       { data: true, error: null },
@@ -606,7 +606,7 @@ describe("getAdminProduct(SCR-049)", () => {
     });
   });
 
-  it("保管中の商品と、公開停止でない商品も返す", async () => {
+  it("森びとが非公開にした商品と、公開停止でない商品も返す", async () => {
     const fake = fakeAdminClient(
       {
         data: {
@@ -698,7 +698,7 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
     const draft = await add(accepting.producerId, "下書き", {
       status: "draft",
     });
-    const archived = await add(accepting.producerId, "保管中", {
+    const archived = await add(accepting.producerId, "非公開", {
       status: "archived",
     });
     const newer = await add(accepting.producerId, "買える(新しい)", {
@@ -846,7 +846,7 @@ describe("ローカルの Supabase での、購入者に見せる商品", () => 
       status: "draft",
     });
     await createProduct(producer.producerId, {
-      name: `${word}の保管中`,
+      name: `${word}の非公開`,
       status: "archived",
     });
     await createProduct(removed.producerId, {

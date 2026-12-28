@@ -40,7 +40,7 @@ export function normalizeProductHideReason(input: string): string | null {
 // hidden、unhidden: 変えた。notificationIds の通知(IF-082)を、応答のあとに送る。役割が外れた生産者の商品の公開停止を解除したときは、空である(FR-224)。
 // already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
 // invalid_reason: 理由が空か、長すぎる。
-// not_found: 記録にない商品。not_published: 公開した商品でない(下書きと保管中の商品は、お客さんに見えないため、公開停止にしない)。
+// not_found: 記録にない商品。not_published: 公開した商品でない(下書きと、森びとが非公開にした商品は、お客さんに見えないため、公開停止にしない)。
 // removed: 役割が外れた生産者の商品は開けないため、公開停止にしなかった。
 // not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
 export type HideProductResult =
@@ -362,7 +362,7 @@ export type ProductHideNoticeRecipient = {
   productId: string;
   productName: string;
   reason: string;
-  // 解除したときに、商品が保管中だったか、販売を止めていたか。公開停止にした通知では、どちらも false。
+  // 解除したときに、森びとが商品を非公開にしていたか、販売を止めていたか。公開停止にした通知では、どちらも false。
   archived: boolean;
   salesStopped: boolean;
 };

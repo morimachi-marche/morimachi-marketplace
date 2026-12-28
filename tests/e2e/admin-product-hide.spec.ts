@@ -253,8 +253,19 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await expect(
     notice.getByRole("link", { name: "利用規約(販売者向け)" }),
   ).toHaveAttribute("href", "/producer-terms");
-  await expect(item.getByText("公開停止", { exact: true })).toBeVisible();
-  await expect(item.getByRole("button", { name: "シェアする" })).toHaveCount(0);
+  // 公開停止の商品は、どのタブにも入れず、タブの上に並べる。カードに、状態を変える操作と、シェア、コピーは出ない。
+  await expect(
+    visibleMain(producerPage).getByRole("heading", {
+      level: 2,
+      name: "公開停止の商品(1)",
+    }),
+  ).toBeVisible();
+  await expect(
+    visibleMain(producerPage)
+      .getByRole("list", { name: "公開停止", exact: true })
+      .getByRole("listitem"),
+  ).toHaveCount(1);
+  await expect(item.getByRole("button")).toHaveCount(0);
   const otherItem = visibleMain(producerPage)
     .getByRole("listitem")
     .filter({ hasText: otherName });
@@ -360,7 +371,7 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await producerContext.close();
 });
 
-test("森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)", async ({
+test("森びとの詳細から、その森びとの商品だけを並べられる。非公開の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)", async ({
   page,
 }) => {
   const db = createTestSupabase();
@@ -372,7 +383,7 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
     status: "published",
   });
   const archived = await createProduct(producer.producerId, {
-    name: `${word} 保管中の商品`,
+    name: `${word} 非公開の商品`,
     status: "archived",
   });
   await createProduct(producer.producerId, {
@@ -386,7 +397,7 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
   });
 
   await signInAsAdmin(page, staff);
-  // 森びとの詳細から移ると、その森びとの、公開した商品だけが並ぶ(下書きと、公開停止でない保管中の商品は並ばない)。
+  // 森びとの詳細から移ると、その森びとの、公開した商品だけが並ぶ(下書きと、公開停止でない非公開の商品は並ばない)。
   await page.goto(`/admin/producers/${producer.producerId}`);
   await page.getByRole("link", { name: "この森びとの商品を見る" }).click();
   await expect(page).toHaveURL(
@@ -410,12 +421,12 @@ test("森びとの詳細から、その森びとの商品だけを並べられ�
     page.getByRole("link", { name: hideLink, exact: true }),
   ).toBeVisible();
 
-  // 保管中の商品と、役割が外れた森びとの商品は、理由を入れるページを直接開いても、ボタンは出ない。
+  // 非公開の商品と、役割が外れた森びとの商品は、理由を入れるページを直接開いても、ボタンは出ない。
   const cases = [
     {
       productId: archived,
       message:
-        "保管中の商品は、お客さんに表示されていないため、公開停止にできません。",
+        "森びとが非公開にしている商品は、お客さんに表示されていないため、公開停止にできません。",
     },
     {
       productId: removedProduct,
