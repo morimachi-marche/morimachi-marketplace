@@ -6,6 +6,7 @@ import { createMember } from "../support/account-fixtures";
 import {
   clickInProducerMenu,
   enrollFirstFactor,
+  headerLoginLink,
   logInAsMember,
   openProducerMenu,
 } from "../support/e2e-member";
@@ -273,6 +274,50 @@ test("生産者の画面のあいだを移ったときは、そのときの Stri
       .getByRole("list", { name: "基本設定の項目" })
       .getByRole("link", { name: /売上の受け取り/ }),
   ).toContainText("手続き中");
+
+  // 受け付けが有効になったあとに、Stripe が追加の情報を求めたときも、登録の案内には戻さず、登録した情報の確認と変更を続けられる
+  // (求めがある間も、銀行口座を変えられるようにするため)。
+  await setStripeAccountState(producer.producerId, {
+    requirementsDue: true,
+    requirementsDeadline: null,
+    paymentsEnabled: true,
+  });
+  await page.reload();
+  await expect(payoutRow).toContainText("追加の情報が必要です");
+  await payoutRow.click();
+  await expect(page).toHaveURL(/\/producer\/payout$/);
+  await expect(
+    visibleMain(page).getByText("追加の情報の提出を求めています。"),
+  ).toBeVisible();
+  await expect(
+    visibleMain(page).getByText(
+      "登録した本人確認の情報と、売上を受け取る銀行口座を、確認し、変更できます。",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "登録の前に用意するもの" }),
+  ).toHaveCount(0);
+});
+
+test("森びとのメニューの「ログアウト」を押すと、トップページに移り、そのあとは森びとの画面を開けない(AUTH-031)", async ({
+  page,
+}) => {
+  const producer = await createProducer(createTestSupabase(), { password });
+  await logInAsMember(page, producer.email, password);
+  await expect(page).toHaveURL(/\/second-factor(\?|$)/);
+  await enrollFirstFactor(page, producer.email);
+
+  await page.goto("/producer/products");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "商品管理" }),
+  ).toBeVisible();
+  const menu = await openProducerMenu(page);
+  await menu.getByRole("button", { name: "ログアウト" }).click();
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
+  await expect(headerLoginLink(page)).toBeVisible();
+
+  await page.goto("/producer");
+  await expect(page).toHaveURL(/\/login\?next=%2Fproducer$/);
 });
 
 test("ログインしていない人は、生産者の画面を開くとログインのページに移り、生産者の役割がない会員は、ログインしても生産者の画面を開けない(AUTH-007、AUTH-030)", async ({

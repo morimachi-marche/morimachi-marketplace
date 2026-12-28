@@ -23,14 +23,17 @@ describe("売上の受け取りの状態", () => {
     ).toBe("registered");
   });
 
-  test("Stripe が入力を待っているときは、受け付けが有効でも、登録が必要である", () => {
+  test("受け付けが有効で、Stripe が入力を待っているときは、登録ではなく、追加の情報が必要である", () => {
     expect(
       payoutStateOf({
         stripeAccountId: "acct_1",
         requirementsDue: true,
         paymentsEnabled: true,
       }),
-    ).toBe("required");
+    ).toBe("update_required");
+  });
+
+  test("受け付けが無効で、Stripe が入力を待っているときは、登録が必要である", () => {
     expect(
       payoutStateOf({
         stripeAccountId: "acct_1",

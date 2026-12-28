@@ -31,7 +31,7 @@ const deadlineFormat = new Intl.DateTimeFormat("ja-JP", {
 // 今は、Stripe からのお知らせだけを示す。
 // お知らせのバナー(IF-012)は、登録を終えたあとの求めだけを表示し、登録を終える前は何も表示しない
 // (Stripe の公式ページ「Notification banner」)。そのため、Stripe が情報を求めている生産者には、サイトが記録した状態(ENT-005)から、
-// 売上の受け取りへ進む案内を示す。登録の部品は、今の求めをいつも集める。
+// 売上の受け取りへ進む案内を示す。売上の受け取りに置く部品(登録と、アカウントの管理)は、どちらも今の求めを集める。
 // Stripe の求めがなく、支払いの受け付けが有効なときは、お知らせがないことを示す(Issue #481)。
 export default function ProducerHomePage() {
   return (
