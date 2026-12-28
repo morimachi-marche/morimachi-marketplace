@@ -64,6 +64,12 @@ async function signInAsStaff(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/admin$/);
 }
 
+// 今見えているページの中身。ページを移った直後は、前のページが、見えない形でページの中に残ることがあるため、
+// 文で探すときは、見えている main の中だけを探す。
+function visibleMain(page: Page) {
+  return page.getByRole("main");
+}
+
 const MENU_ITEMS = [
   "ダッシュボード",
   "森びと管理",
@@ -89,7 +95,7 @@ test("パソコンの幅では、メニューが左に常に出て、今いる�
     page.getByRole("heading", { level: 2, name: "対応が必要なもの" }),
   ).toBeVisible();
   await expect(
-    page.getByText("今、対応が必要なものはありません。"),
+    visibleMain(page).getByText("今、対応が必要なものはありません。"),
   ).toBeVisible();
   await expect(
     page.getByRole("banner").getByText("管理者の画面"),
@@ -113,7 +119,9 @@ test("パソコンの幅では、メニューが左に常に出て、今いる�
   for (const name of ["問い合わせ(仮)", "不審請求と返金(仮)", "お知らせ(仮)"]) {
     await clickInAdminMenu(page, name);
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-    await expect(page.getByText("この画面は、準備中です。")).toBeVisible();
+    await expect(
+      visibleMain(page).getByText("この画面は、準備中です。"),
+    ).toBeVisible();
     await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute(
       "aria-current",
       "page",
@@ -155,7 +163,9 @@ test("パソコンの幅では、メニューが左に常に出て、今いる�
     await expect(
       page.getByRole("heading", { level: 1, name: row }),
     ).toBeVisible();
-    await expect(page.getByText("この画面は、準備中です。")).toBeVisible();
+    await expect(
+      visibleMain(page).getByText("この画面は、準備中です。"),
+    ).toBeVisible();
     await page.getByRole("link", { name: "基本設定に戻る" }).click();
     await expect(page).toHaveURL(/\/admin\/settings$/);
   }
