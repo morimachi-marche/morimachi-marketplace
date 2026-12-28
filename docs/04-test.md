@@ -134,7 +134,7 @@
 | FR-133 | SYS-036、SYS-040、IF-071 |  |  |  |
 | FR-134 | SYS-036、SCR-033 |  |  |  |
 | FR-135 | SYS-034、SYS-037、SYS-040、TRN-039、TRN-044、IF-080 |  |  |  |
-| FR-136 | SYS-040、TRN-027、TRN-029、TRN-030、TRN-039、TRN-044、ENT-024、IF-094、IF-095、IF-096、SCR-046 |  |  |  |
+| FR-136 | SYS-034、SYS-040、TRN-027、TRN-029、TRN-030、TRN-035、TRN-036、TRN-039、TRN-044、ENT-005、ENT-024、IF-094、IF-095、IF-096、SCR-046、SCR-047、SCR-048 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、ダッシュボードで、Stripe が支払いの受け付けを止めている生産者の件数を見て、その生産者だけの一覧と詳細を開ける(FR-136)」 |
 | FR-137 | SYS-040、SYS-041、TRN-039、TRN-040、ENT-008、AUTH-039、IF-094、IF-095、IF-096、SCR-051、SCR-052、SCR-053、SCR-054 |  |  |  |
 | FR-138 | SYS-037、SYS-041、TRN-039、AUTH-039、SCR-054 |  |  |  |
 | FR-139 | SYS-033、AUTH-019、AUTH-044、SCR-022 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」 | `tests/integration/member-registration.test.ts`「申し込み、メールのリンクで「登録を完了する」を押すと、会員になり、Supabase の認証で、申し込んだパスワードが使える(FR-139〜FR-141)」 | `tests/e2e/signup.spec.ts`「入力が正しければ、「確認のメールを送りました。」を示し、メールを送る(FR-139、FR-140、FR-142)」 |

@@ -1,7 +1,7 @@
 -- 生産者の一覧と詳細、アプリケーション手数料の率の変更(Issue #320)の表と関数を確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(39);
+select plan(47);
 
 -- 表と関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -29,12 +29,13 @@ select ok(
     and not has_function_privilege('anon', f, 'execute')
     and not has_function_privilege('service_role', f, 'execute')
   ),
-  '生産者の一覧、詳細、率を変えた記録を読む関数は、authenticated だけが呼べる'
+  '生産者の一覧、詳細、率を変えた記録、支払いの受け付けが止まっている生産者の数を読む関数は、authenticated だけが呼べる'
 )
 from unnest(array[
   'public.producer_list_producers()',
   'public.producer_get_detail(uuid)',
-  'public.producer_list_fee_rate_changes(uuid)'
+  'public.producer_list_fee_rate_changes(uuid)',
+  'public.producer_count_payments_stopped()'
 ]::regprocedure[]) f;
 
 -- 用意: オーナー O(ログインを終えた a1、ログインの途中 a2)、スタッフ S(ログインを終えた b1)、
@@ -255,6 +256,32 @@ select is_empty(
   'ほかの生産者の率を変えた記録は、入らない'
 );
 
+-- Stripe が支払いの受け付けを止めている生産者(Issue #484。FR-136)。オーナーのログインの状態のまま確かめる。
+select is(
+  public.producer_count_payments_stopped(),
+  0,
+  '支払いの受け付けが止まった生産者がいないときは、0 を返す(売上の受け取りの登録をまだ終えていない生産者は数えない)'
+);
+reset role;
+update public.producers set stripe_payments_stopped_at = now() - interval '1 day';
+set local role authenticated;
+select is(
+  public.producer_count_payments_stopped(),
+  1,
+  '支払いの受け付けが止まった生産者を数え、役割が外れた生産者は数えない'
+);
+select results_eq(
+  $$select producer_id, stripe_payments_stopped_at from public.producer_list_producers()$$,
+  $$values ('30000000-0000-0000-0000-000000000001'::uuid, now() - interval '1 day'),
+    ('30000000-0000-0000-0000-000000000002'::uuid, now() - interval '1 day')$$,
+  '生産者の一覧は、止まった日時を返す(役割が外れた生産者のものも返す)'
+);
+select is(
+  (select stripe_payments_stopped_at from public.producer_get_detail('30000000-0000-0000-0000-000000000001')),
+  now() - interval '1 day',
+  '生産者の詳細は、止まった日時を返す'
+);
+
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000b1", "session_id": "10000000-0000-0000-0000-0000000000b1", "role": "authenticated", "aal": "aal2"}';
 select results_eq(
   $$select viewer_is_owner from public.producer_get_detail('30000000-0000-0000-0000-000000000001')$$,
@@ -267,6 +294,11 @@ select is(
   'スタッフは、生産者の一覧を読める'
 );
 select is(
+  public.producer_count_payments_stopped(),
+  1,
+  'スタッフは、支払いの受け付けが止まっている生産者の数を読める'
+);
+select is(
   (select count(*)::integer from public.producer_list_fee_rate_changes('30000000-0000-0000-0000-000000000001')),
   3,
   'スタッフは、率を変えた記録を読める'
@@ -274,7 +306,7 @@ select is(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a2", "role": "authenticated", "aal": "aal1"}';
 select is_empty(
-  $$select * from public.producer_list_producers()
+  $$select producer_id, email, role_granted_at, removed_at from public.producer_list_producers()
     union all select producer_id, email, role_granted_at, removed_at
       from public.producer_get_detail('30000000-0000-0000-0000-000000000001')$$,
   'ログインの途中のオーナーは、生産者の一覧と詳細を読めない'
@@ -283,18 +315,28 @@ select is_empty(
   $$select * from public.producer_list_fee_rate_changes('30000000-0000-0000-0000-000000000001')$$,
   'ログインの途中のオーナーは、率を変えた記録を読めない'
 );
+select is(
+  public.producer_count_payments_stopped(),
+  0,
+  'ログインの途中のオーナーには、支払いの受け付けが止まっている生産者の数を返さない(0 を返す)'
+);
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000c1", "session_id": "10000000-0000-0000-0000-0000000000c1", "role": "authenticated", "aal": "aal2"}';
 select is_empty(
-  $$select * from public.producer_list_producers()
+  $$select producer_id, email, role_granted_at, removed_at from public.producer_list_producers()
     union all select producer_id, email, role_granted_at, removed_at
       from public.producer_get_detail('30000000-0000-0000-0000-000000000001')$$,
   '外したスタッフは、生産者の一覧と詳細を読めない'
 );
+select is(
+  public.producer_count_payments_stopped(),
+  0,
+  '外したスタッフには、支払いの受け付けが止まっている生産者の数を返さない(0 を返す)'
+);
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is_empty(
-  $$select * from public.producer_list_producers()
+  $$select producer_id, email, role_granted_at, removed_at from public.producer_list_producers()
     union all select producer_id, email, role_granted_at, removed_at
       from public.producer_get_detail('30000000-0000-0000-0000-000000000001')$$,
   '2段階目を終えた生産者は、自分を含め、生産者の一覧と詳細を読めない'
@@ -302,7 +344,7 @@ select is_empty(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", "session_id": "10000000-0000-0000-0000-0000000000d1", "role": "authenticated"}';
 select is_empty(
-  $$select * from public.producer_list_producers()
+  $$select producer_id, email, role_granted_at, removed_at from public.producer_list_producers()
     union all select producer_id, email, role_granted_at, removed_at
       from public.producer_get_detail('30000000-0000-0000-0000-000000000001')$$,
   '会員は、生産者の一覧と詳細を読めない'
@@ -310,6 +352,11 @@ select is_empty(
 select is_empty(
   $$select * from public.producer_list_fee_rate_changes('30000000-0000-0000-0000-000000000001')$$,
   '会員は、率を変えた記録を読めない'
+);
+select is(
+  public.producer_count_payments_stopped(),
+  0,
+  '会員には、支払いの受け付けが止まっている生産者の数を返さない(0 を返す)'
 );
 reset role;
 

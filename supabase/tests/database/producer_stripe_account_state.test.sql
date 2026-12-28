@@ -1,7 +1,7 @@
 -- 生産者の Stripe のアカウントの状態(Issue #276)の関数を確かめる。
 -- 知らせを送る条件(IF-083。同じ求めを何度も知らせない)は、このテストで決める(Issue #276 の完了の条件)。
 begin;
-select plan(50);
+select plan(59);
 
 -- 関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -145,6 +145,11 @@ select results_eq(
   $$values (false, true, null::timestamptz, false, 1, true)$$,
   '読み直した状態を書き、版を上げ、読み直した日時を入れる'
 );
+select is(
+  (select stripe_payments_stopped_at from public.producers where id = '30000000-0000-0000-0000-000000000001'),
+  null,
+  '一度も有効になっていない生産者では、止まった日時は空のままである(売上の受け取りの登録をまだ終えていない生産者と見分けるため)'
+);
 set local role service_role;
 
 select is(
@@ -280,6 +285,14 @@ select results_eq(
   $$values (false, true, '2027-04-01 00:00:00+00'::timestamptz, false)$$,
   '支払いの受け付けが止まったときは、状態と、比べる記録を、同じ書き込みで書く(TRN-036)'
 );
+select is(
+  (select stripe_payments_stopped_at from public.producers where id = '30000000-0000-0000-0000-000000000001'),
+  now(),
+  '支払いの受け付けが、有効から無効に変わったときは、止まった日時を入れる(TRN-036)'
+);
+-- 1つの書き込みの中では now() が同じ値のため、止まった日時を前にずらして、次の読み直しで変わらないことを確かめる。
+update public.producers set stripe_payments_stopped_at = now() - interval '3 days'
+where id = '30000000-0000-0000-0000-000000000001';
 select results_eq(
   $$select payments_enabled, requirements_due, requirements_deadline, payouts_enabled
     from public.producer_stripe_notices where notification_id = '50000000-0000-0000-0000-000000000041'$$,
@@ -298,18 +311,39 @@ select is(
   'synced',
   '支払いの受け付けが止まったままのときは、もう一度は知らせない'
 );
+reset role;
+select is(
+  (select stripe_payments_stopped_at from public.producers where id = '30000000-0000-0000-0000-000000000001'),
+  now() - interval '3 days',
+  '支払いの受け付けが止まったままのときは、止まった日時を変えない'
+);
+set local role service_role;
 select is(
   public.producer_sync_stripe_account('30000000-0000-0000-0000-000000000001', 16, true, false,
     '50000000-0000-0000-0000-000000000043', null, true),
   'synced',
   '求めがなくなり、止まっていたものが戻ったときは、知らせない'
 );
+reset role;
+select is(
+  (select stripe_payments_stopped_at from public.producers where id = '30000000-0000-0000-0000-000000000001'),
+  null,
+  '支払いの受け付けが有効に戻ったときは、止まった日時を空にする(TRN-035)'
+);
+set local role service_role;
 select is(
   public.producer_sync_stripe_account('30000000-0000-0000-0000-000000000001', 17, false, false,
     '50000000-0000-0000-0000-000000000044', null, true),
   'notified',
   '求めがなく、入金が有効のまま、支払いの受け付けだけが止まったときも、知らせる(TRN-036)'
 );
+reset role;
+select is(
+  (select stripe_payments_stopped_at from public.producers where id = '30000000-0000-0000-0000-000000000001'),
+  now(),
+  'もう一度止まったときは、止まった日時を、新しく入れる'
+);
+set local role service_role;
 
 -- 役割が外れた生産者。
 select is(
@@ -318,6 +352,25 @@ select is(
   'notified',
   '生産者の役割が外れた生産者にも、同じ決まりで知らせる(ADR-0012 の「影響とリスク」)'
 );
+select is(
+  public.producer_sync_stripe_account('30000000-0000-0000-0000-000000000002', 1, true, false,
+    '50000000-0000-0000-0000-000000000052', null, true),
+  'synced',
+  '役割が外れた生産者の、支払いの受け付けが有効になった状態を書く'
+);
+select is(
+  public.producer_sync_stripe_account('30000000-0000-0000-0000-000000000002', 2, false, false,
+    '50000000-0000-0000-0000-000000000053', null, true),
+  'notified',
+  '役割が外れた生産者の、支払いの受け付けが止まった状態を書く'
+);
+reset role;
+select is(
+  (select stripe_payments_stopped_at from public.producers where id = '30000000-0000-0000-0000-000000000002'),
+  now(),
+  '役割が外れた生産者でも、止まった日時を入れる(数えるときに除く)'
+);
+set local role service_role;
 
 -- 知らせの id を使い回したとき(同じ知らせを二重に記録しない)。
 select throws_ok(
@@ -355,6 +408,13 @@ select throws_ok(
   '23514',
   null,
   '求めがないのに、期限だけを持つことはできない'
+);
+select throws_ok(
+  $$update public.producers set stripe_payments_enabled = true, stripe_payments_stopped_at = now()
+    where id = '30000000-0000-0000-0000-000000000004'$$,
+  '23514',
+  null,
+  '支払いの受け付けが有効なのに、止まった日時を持つことはできない'
 );
 
 -- 1日1回の突き合わせで読み直す生産者を選ぶ(OPS-041、OPS-031、OPS-032)。

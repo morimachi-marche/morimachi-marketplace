@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { requireSignedInAdmin } from "@/lib/current-admin";
+import { countPaymentsStoppedProducers } from "@/modules/producer";
+
+import { adminAccessToken } from "./access-token";
+import { DashboardTodoList } from "./dashboard-view";
+import { PAYMENTS_STOPPED_PRODUCERS_PATH } from "./producers/state";
 
 export const metadata: Metadata = {
   title: "ダッシュボード",
@@ -9,7 +13,8 @@ export const metadata: Metadata = {
 };
 
 // ダッシュボード(管理者の画面の最初の画面。SCR-046)。管理者が対応するものを、種類ごとの件数で示す(FR-116、FR-136)。
-// 件数の行は、それぞれの機能を作る作業で足す。行が1つもない間と、対応するものがないときは、ないことを示す(Issue #483)。
+// 件数の行は、それぞれの機能を作る作業で足す。0件の種類も示し、対応するものが1件もないときは、ないことを示す。
+// 今ある行は、Stripe が支払いの受け付けを止めている森びと(Issue #484)。
 // ほかの画面へは、メニューから移る(admin-nav-items.tsx)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。ログインの途中の管理者は、2段階認証の確認へ、
 // 会員とログインしていない人は、管理者の入口へ移す。
@@ -26,16 +31,22 @@ export default function AdminDashboardPage() {
 }
 
 async function AdminDashboard() {
-  await requireSignedInAdmin();
+  const accessToken = await adminAccessToken();
+  const paymentsStopped = await countPaymentsStoppedProducers(accessToken);
   return (
     <>
       <h1 className="font-heading text-title">ダッシュボード</h1>
-      <section aria-labelledby="todo-heading" className="mt-8">
-        <h2 id="todo-heading" className="font-heading text-heading">
-          対応が必要なもの
-        </h2>
-        <p className="mt-4">今、対応が必要なものはありません。</p>
-      </section>
+      <DashboardTodoList
+        items={[
+          {
+            key: "paymentsStopped",
+            label: "Stripe が支払いの受け付けを止めている森びと",
+            where: "森びと管理",
+            count: paymentsStopped,
+            href: PAYMENTS_STOPPED_PRODUCERS_PATH,
+          },
+        ]}
+      />
     </>
   );
 }

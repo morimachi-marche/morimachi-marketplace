@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { buttonClass } from "@/components/button";
 import { Card } from "@/components/card";
-import { TEXT_LINK_CLASS } from "@/components/text-link";
 import {
+  isPaymentsStopped,
   listOpenProducerInvitations,
   listProducers,
   type OpenInvitation,
-  type ProducerSummary,
 } from "@/modules/producer";
 
 import { adminAccessToken } from "../access-token";
 import { cancelInvitation, resendInvitation } from "./actions";
 import { InvitationForm } from "./invitation-form";
-import { INVITATION_RESULTS, producerDetailPath } from "./state";
+import { ProducerList } from "./producer-list-view";
+import { INVITATION_RESULTS, PAYMENTS_STOPPED_FILTER } from "./state";
 
 export const metadata: Metadata = {
   title: "森びと管理",
@@ -24,6 +23,8 @@ export const metadata: Metadata = {
 
 // 生産者の一覧(SCR-047)。生産者を並べ、生産者の詳細(SCR-048)へ移る(FR-196)。
 // 生産者の招待を送り、まだ受けられていない招待を送り直し、取り消す(FR-001、FR-219、FR-230、FR-231)。
+// ダッシュボードの「Stripe が支払いの受け付けを止めている森びと」から開いたとき(?filter=payments_stopped)は、
+// その生産者だけを示し、招待の欄は示さない(Issue #484。FR-136)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。
 export default function ProducersPage({
   searchParams,
@@ -47,7 +48,15 @@ async function Producers({
     listProducers(accessToken),
     listOpenProducerInvitations(accessToken),
   ]);
-  const { result } = await searchParams;
+  const { result, filter } = await searchParams;
+  if (filter === PAYMENTS_STOPPED_FILTER) {
+    return (
+      <ProducerList
+        producers={producers.filter(isPaymentsStopped)}
+        stoppedOnly
+      />
+    );
+  }
   const message =
     typeof result === "string" && Object.hasOwn(INVITATION_RESULTS, result)
       ? INVITATION_RESULTS[result as keyof typeof INVITATION_RESULTS]
@@ -64,20 +73,7 @@ async function Producers({
         </p>
       )}
 
-      <section aria-labelledby="producers-heading" className="mt-8">
-        <h2 id="producers-heading" className="font-heading text-heading">
-          森びと
-        </h2>
-        {producers.length === 0 ? (
-          <p className="mt-4">森びとは、まだいません。</p>
-        ) : (
-          <ul className="mt-4 space-y-4">
-            {producers.map((producer) => (
-              <ProducerItem key={producer.id} producer={producer} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <ProducerList producers={producers} stoppedOnly={false} />
 
       <section aria-labelledby="producer-invitation-heading" className="mt-10">
         <h2
@@ -112,34 +108,6 @@ const dateTimeFormat = new Intl.DateTimeFormat("ja-JP", {
   dateStyle: "medium",
   timeStyle: "short",
 });
-
-// 役割が外れた生産者も示し、外れた日時を示す(FR-196)。メールアドレスがないのは、会員のアカウントが消えたとき(退会)である。
-function ProducerItem({ producer }: { producer: ProducerSummary }) {
-  const label = producer.email ?? "メールアドレスなし(退会した会員)";
-  return (
-    <li>
-      <Card className="p-4">
-        <Link
-          href={producerDetailPath(producer.id)}
-          className={`font-bold break-all ${TEXT_LINK_CLASS}`}
-        >
-          {label}
-        </Link>
-        <p className="mt-1 text-card text-text-muted">
-          役割が付いた日時:{" "}
-          {dateTimeFormat.format(new Date(producer.roleGrantedAt))}
-          {producer.removedAt && (
-            <>
-              <br />
-              役割が外れた日時:{" "}
-              {dateTimeFormat.format(new Date(producer.removedAt))}
-            </>
-          )}
-        </p>
-      </Card>
-    </li>
-  );
-}
 
 function InvitationItem({ invitation }: { invitation: OpenInvitation }) {
   const headingId = `invitation-${invitation.id}`;

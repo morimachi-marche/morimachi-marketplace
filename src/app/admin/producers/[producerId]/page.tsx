@@ -29,6 +29,7 @@ import {
 } from "../state";
 import { FeeRateForm } from "./fee-rate-form";
 import { PageVisibilitySection } from "./page-visibility-section";
+import { RegistrationSection } from "./registration-section";
 import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
 
 export const metadata: Metadata = {
@@ -149,54 +150,6 @@ function formatDateTime(value: string): string {
 
 function formatPercent(value: number): string {
   return `${percentFormat.format(value)}%`;
-}
-
-// 登録の情報(FR-196)。Stripe のアカウントの状態は、サイトが最後に Stripe から読み直したもの(ENT-005)である。
-function RegistrationSection({ producer }: { producer: ProducerDetail }) {
-  const { stripe } = producer;
-  const rows: [string, string][] = [
-    ["メールアドレス", producer.email ?? "なし(退会した会員)"],
-    [
-      "利用規約(販売者向け)に同意した日時",
-      formatDateTime(producer.termsAgreedAt),
-    ],
-    ["役割が付いた日時", formatDateTime(producer.roleGrantedAt)],
-    [
-      "役割が外れた日時",
-      producer.removedAt ? formatDateTime(producer.removedAt) : "外れていない",
-    ],
-    ["Stripe のアカウントの ID", stripe.accountId ?? "まだない"],
-    ["支払いの受け付け", stripe.paymentsEnabled ? "有効" : "無効"],
-    [
-      "Stripe が求めている情報",
-      stripe.requirementsDue
-        ? stripe.requirementsDeadline
-          ? `あり(期限: ${formatDateTime(stripe.requirementsDeadline)})`
-          : "あり"
-        : "なし",
-    ],
-    ["入金", stripe.payoutsEnabled ? "有効" : "無効"],
-    [
-      "Stripe から最後に読み直した日時",
-      stripe.checkedAt ? formatDateTime(stripe.checkedAt) : "まだない",
-    ],
-  ];
-
-  return (
-    <section aria-labelledby="registration-heading" className="mt-8">
-      <h2 id="registration-heading" className="font-heading text-heading">
-        登録の情報
-      </h2>
-      <dl className="mt-4 space-y-3">
-        {rows.map(([term, value]) => (
-          <div key={term}>
-            <dt className="text-note text-text-muted">{term}</dt>
-            <dd className="break-all">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
 }
 
 // 生産者の公開の情報(FR-012、FR-014、FR-028)。管理者は、役割が外れた生産者のものも読める(FR-196)。

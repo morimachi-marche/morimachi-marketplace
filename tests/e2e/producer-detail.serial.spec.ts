@@ -13,8 +13,11 @@ import {
   enrollFirstFactor,
 } from "../support/e2e-member";
 import {
+  clearStripePaymentsStopped,
   createProducer,
   setProducerLegalNotice,
+  setStripeAccountState,
+  setStripePaymentsStoppedAt,
 } from "../support/producer-fixtures";
 import {
   createTestAnonClient,
@@ -24,7 +27,8 @@ import {
 
 // 生産者の一覧(SCR-047)から生産者の詳細(SCR-048)を開き、オーナーがアプリケーション手数料の率を変える流れと、
 // 管理者が運賃表を取り込む流れ(SCR-050。FR-029)を、本番と同じビルドで、画面から確かめる(基本設計書の TST-003)。
-// オーナーは1人だけで、運賃表もサイトに1つだけのため、このファイルは、ほかの E2E テストが終わってから動かす
+// 管理者のダッシュボード(SCR-046)の、Stripe が支払いの受け付けを止めている生産者の件数(FR-136。Issue #484)も、ここで確かめる。
+// オーナーは1人だけで、運賃表とダッシュボードの件数もサイトに1つだけのため、このファイルは、ほかの E2E テストが終わってから動かす
 // (playwright.config.ts の chromium-serial。TST-023)。ファイルの中のテストも、順に動かす。
 // Next.js は、前に開いたページを見えない状態で残すため、登録の情報の値は、詳細のページの項目(dd)から探す。
 
@@ -163,6 +167,118 @@ test("スタッフは、生産者の詳細を見られるが、率を変える�
   await expect(page.getByText("この森びとは見つかりません。")).toBeVisible();
   await page.goto("/admin/producers/00000000-0000-4000-8000-000000000000");
   await expect(page.getByText("この森びとは見つかりません。")).toBeVisible();
+});
+
+test("管理者は、ダッシュボードで、Stripe が支払いの受け付けを止めている生産者の件数を見て、その生産者だけの一覧と詳細を開ける(FR-136)", async ({
+  page,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  await clearStripePaymentsStopped();
+  // 止まった生産者(求めと期限がある)、売上の受け取りの登録をまだ終えていない生産者、止まったあとに役割が外れた生産者。
+  const stopped = await createProducer(db);
+  const notOnboarded = await createProducer(db);
+  const removed = await createProducer(db, { removed: true });
+  await setStripePaymentsStoppedAt(removed.producerId, new Date());
+  await signInAsAdmin(page, staff);
+
+  const main = page.getByRole("main");
+  const row = main
+    .getByRole("list", { name: "対応が必要なものの種類" })
+    .getByRole("link", {
+      name: /Stripe が支払いの受け付けを止めている森びと/,
+    });
+
+  // 止まった生産者がいないときは、0件の行と、ないことを示す。登録をまだ終えていない生産者と、役割が外れた生産者は数えない。
+  await expect(row).toContainText("0件");
+  await expect(row).toContainText("森びと管理");
+  await expect(
+    main.getByText("今、対応が必要なものはありません。"),
+  ).toBeVisible();
+
+  // 止まると、件数に入る。
+  await setStripeAccountState(stopped.producerId, {
+    requirementsDue: true,
+    requirementsDeadline: new Date("2027-01-10T15:00:00Z"),
+    paymentsEnabled: false,
+  });
+  await setStripePaymentsStoppedAt(
+    stopped.producerId,
+    new Date("2026-12-27T01:30:00Z"),
+  );
+  await page.reload();
+  await expect(row).toContainText("1件");
+  await expect(
+    main.getByText("今、対応が必要なものはありません。"),
+  ).toHaveCount(0);
+
+  // 行を押すと、「森びと管理」で、止まっている生産者だけを示す。招待の欄は出さない。
+  await row.click();
+  await expect(page).toHaveURL(/\/admin\/producers\?filter=payments_stopped$/);
+  await expect(
+    main.getByRole("heading", {
+      level: 2,
+      name: "Stripe が支払いの受け付けを止めている森びと",
+    }),
+  ).toBeVisible();
+  await expect(main.getByRole("link", { name: stopped.email })).toBeVisible();
+  await expect(main.getByText("止まった日時: 2026/12/27 10:30")).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: notOnboarded.email }),
+  ).toHaveCount(0);
+  await expect(main.getByRole("link", { name: removed.email })).toHaveCount(0);
+  await expect(
+    main.getByRole("heading", { name: "森びとを招待する" }),
+  ).toHaveCount(0);
+
+  // 詳細に、止まっていることと、止まった日時、情報を出す期限を示す。
+  await main.getByRole("link", { name: stopped.email }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/admin/producers/${stopped.producerId}$`),
+  );
+  const notice = main.getByRole("note");
+  await expect(notice).toContainText(
+    "Stripe が、この森びとの支払いの受け付けを止めています",
+  );
+  await expect(notice).toContainText("この森びとの商品は、今、買えません。");
+  await expect(notice).toContainText("止まった日時: 2026/12/27 10:30");
+  await expect(notice).toContainText("情報を出す期限: 2027/01/11 0:00");
+
+  // すべての生産者の一覧では、止まっている生産者に札を示し、登録をまだ終えていない生産者には示さない。
+  await page.getByRole("link", { name: "森びと管理に戻る" }).click();
+  await expect(page).toHaveURL(/\/admin\/producers$/);
+  await expect(
+    main.getByRole("heading", { name: "森びとを招待する" }),
+  ).toBeVisible();
+  await expect(
+    main
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: stopped.email }) })
+      .getByText("支払いの受け付けが止まっています"),
+  ).toBeVisible();
+  await expect(
+    main
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: notOnboarded.email }) })
+      .getByText("支払いの受け付けが止まっています"),
+  ).toHaveCount(0);
+
+  // 役割が外れた生産者の詳細には、止まっていることの案内を出さない。
+  await page.goto(`/admin/producers/${removed.producerId}`);
+  await expect(
+    main.getByRole("heading", { level: 2, name: "登録の情報" }),
+  ).toBeVisible();
+  await expect(main.getByRole("note")).toHaveCount(0);
+
+  // 支払いの受け付けが有効に戻ると、件数から外れる。
+  await setStripePaymentsStoppedAt(stopped.producerId, null);
+  await setStripeAccountState(stopped.producerId, {
+    requirementsDue: false,
+    requirementsDeadline: null,
+    paymentsEnabled: true,
+  });
+  await clickInAdminMenu(page, "ダッシュボード");
+  await expect(row).toContainText("0件");
 });
 
 test("ログインしていない人は、生産者の詳細を開けず、管理者の入口へ移る(AUTH-008)", async ({

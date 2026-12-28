@@ -4,7 +4,9 @@ import type { SignedInAccount } from "../account";
 
 import {
   changeFeeRate,
+  countPaymentsStoppedProducers,
   getProducerDetail,
+  isPaymentsStopped,
   listProducers,
   type ManagementDeps,
 } from "./management";
@@ -15,6 +17,7 @@ import {
 // pgTAP のテスト(supabase/tests/database/producer_fee_rate.test.sql)と E2E テストで確かめている。
 
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
+const OTHER_PRODUCER_ID = "30000000-0000-4000-8000-000000000002";
 const ACCESS_TOKEN = "access-token";
 
 const admin: SignedInAccount = {
@@ -78,6 +81,7 @@ const detailRow = {
   application_fee_percent: 15,
   stripe_account_id: null,
   stripe_payments_enabled: false,
+  stripe_payments_stopped_at: null,
   stripe_requirements_due: false,
   stripe_requirements_deadline: null,
   stripe_payouts_enabled: false,
@@ -101,6 +105,14 @@ describe("listProducers", () => {
               email: null,
               role_granted_at: "2026-12-04T00:00:00+00:00",
               removed_at: "2026-12-08T00:00:00+00:00",
+              stripe_payments_stopped_at: null,
+            },
+            {
+              producer_id: OTHER_PRODUCER_ID,
+              email: "p2@example.com",
+              role_granted_at: "2026-12-03T00:00:00+00:00",
+              removed_at: null,
+              stripe_payments_stopped_at: "2026-12-27T00:00:00+00:00",
             },
           ],
           error: null,
@@ -114,6 +126,14 @@ describe("listProducers", () => {
         email: null,
         roleGrantedAt: "2026-12-04T00:00:00+00:00",
         removedAt: "2026-12-08T00:00:00+00:00",
+        paymentsStoppedAt: null,
+      },
+      {
+        id: OTHER_PRODUCER_ID,
+        email: "p2@example.com",
+        roleGrantedAt: "2026-12-03T00:00:00+00:00",
+        removedAt: null,
+        paymentsStoppedAt: "2026-12-27T00:00:00+00:00",
       },
     ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
@@ -126,6 +146,55 @@ describe("listProducers", () => {
     });
 
     await expect(listProducers(d, ACCESS_TOKEN)).rejects.toBe(failure);
+  });
+});
+
+describe("isPaymentsStopped", () => {
+  it("止まった日時があり、役割が外れていない生産者だけを、止まっていると数える(FR-136)", () => {
+    const stoppedAt = "2026-12-27T00:00:00+00:00";
+    expect(
+      isPaymentsStopped({ paymentsStoppedAt: stoppedAt, removedAt: null }),
+    ).toBe(true);
+    expect(
+      isPaymentsStopped({ paymentsStoppedAt: null, removedAt: null }),
+    ).toBe(false);
+    expect(
+      isPaymentsStopped({
+        paymentsStoppedAt: stoppedAt,
+        removedAt: "2026-12-28T00:00:00+00:00",
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("countPaymentsStoppedProducers", () => {
+  it("その人のログインの状態で、支払いの受け付けが止まっている生産者の数を読む(FR-136)", async () => {
+    const {
+      deps: d,
+      createUserClient,
+      userDb,
+    } = deps({
+      user: { producer_count_payments_stopped: { data: 2, error: null } },
+    });
+
+    await expect(countPaymentsStoppedProducers(d, ACCESS_TOKEN)).resolves.toBe(
+      2,
+    );
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(userDb.rpc).toHaveBeenCalledWith("producer_count_payments_stopped");
+  });
+
+  it("データベースが誤りを返したときは、投げる", async () => {
+    const failure = new Error("失敗");
+    const { deps: d } = deps({
+      user: {
+        producer_count_payments_stopped: { data: null, error: failure },
+      },
+    });
+
+    await expect(countPaymentsStoppedProducers(d, ACCESS_TOKEN)).rejects.toBe(
+      failure,
+    );
   });
 });
 
@@ -180,6 +249,7 @@ describe("getProducerDetail", () => {
       stripe: {
         accountId: null,
         paymentsEnabled: false,
+        paymentsStoppedAt: null,
         requirementsDue: false,
         requirementsDeadline: null,
         payoutsEnabled: false,

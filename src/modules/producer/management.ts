@@ -22,11 +22,14 @@ export type ManagementDeps = {
 };
 
 // 生産者の一覧の1行。email は、会員のアカウントが消えているとき(退会した会員)は null である。
+// paymentsStoppedAt は、Stripe が支払いの受け付けを止めた日時で、止まっていないときと、
+// 売上の受け取りの登録をまだ終えていないときは null である(Issue #484)。
 export type ProducerSummary = {
   id: string;
   email: string | null;
   roleGrantedAt: string;
   removedAt: string | null;
+  paymentsStoppedAt: string | null;
 };
 
 // 生産者の一覧(SCR-047。FR-196)。役割が外れた生産者を含め、役割が付いた順(新しい順)に返す。
@@ -46,7 +49,33 @@ export async function listProducers(
     email: nullable(row.email),
     roleGrantedAt: row.role_granted_at,
     removedAt: nullable(row.removed_at),
+    paymentsStoppedAt: nullable(row.stripe_payments_stopped_at),
   }));
+}
+
+// Stripe が支払いの受け付けを止めている生産者か(FR-136)。役割が外れた生産者は、数えない。
+// データベースの関数 producer_count_payments_stopped と同じ条件である。
+export function isPaymentsStopped(producer: {
+  paymentsStoppedAt: string | null;
+  removedAt: string | null;
+}): boolean {
+  return producer.paymentsStoppedAt !== null && producer.removedAt === null;
+}
+
+// 管理者のダッシュボード(SCR-046)に示す、Stripe が支払いの受け付けを止めている生産者の数(FR-136)。
+// 売上の受け取りの登録を終えたあとに止まった生産者を数え、登録をまだ終えていない生産者と、役割が外れた生産者は数えない。
+// ログインを終えた管理者でないときは、0 になる。
+export async function countPaymentsStoppedProducers(
+  deps: Pick<ManagementDeps, "createUserClient">,
+  accessToken: string,
+): Promise<number> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("producer_count_payments_stopped");
+  if (error) {
+    throw error;
+  }
+  return data;
 }
 
 // 生産者の詳細(SCR-048)に示す、登録の情報(FR-196)と、率を変えた記録(FR-279)。
@@ -61,6 +90,8 @@ export type ProducerDetail = {
   stripe: {
     accountId: string | null;
     paymentsEnabled: boolean;
+    // Stripe が支払いの受け付けを止めた日時。止まっていないときと、一度も有効になっていないときは null。
+    paymentsStoppedAt: string | null;
     requirementsDue: boolean;
     requirementsDeadline: string | null;
     payoutsEnabled: boolean;
@@ -114,6 +145,7 @@ export async function getProducerDetail(
     stripe: {
       accountId: nullable(data.stripe_account_id),
       paymentsEnabled: data.stripe_payments_enabled,
+      paymentsStoppedAt: nullable(data.stripe_payments_stopped_at),
       requirementsDue: data.stripe_requirements_due,
       requirementsDeadline: nullable(data.stripe_requirements_deadline),
       payoutsEnabled: data.stripe_payouts_enabled,
