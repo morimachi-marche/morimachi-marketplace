@@ -161,14 +161,14 @@ create function pg_temp.add(
   );
 $$;
 -- P1: A(名前に「りんご」。買える。24時間前)、B(説明に「りんご」。森びとが販売を止めた。2時間前)、C(名前に「りんご」。在庫が0。3時間前)、
---     D(下書き。名前に「りんご」)、E(保管中。名前に「りんご」)、F(名前に「りんご」。買える。1時間前)、J(「りんご」がない。買える)、
+--     D(下書き。名前に「りんご」)、E(非公開。名前に「りんご」)、F(名前に「りんご」。買える。1時間前)、J(「りんご」がない。買える)、
 --     K(名前に「Coffee」、説明に「果汁100%」「a_b」)。
 -- P2: G(名前に「りんご」。在庫はあるが、森びとの支払いの受け付けが無効。4時間前)。P5: H(名前に「りんご」。公開したまま、役割が外れた)。
 select pg_temp.add(1, 'Aりんごジュース', '森町のしぼりたて', 'published', false, 5, 24);
 select pg_temp.add(1, 'Bジャム', E'甘さひかえめ。\nりんごを使っています', 'published', true, 5, 2);
 select pg_temp.add(1, 'Cりんごチップス', '薄切り', 'published', false, 0, 3);
 select pg_temp.add(1, 'Dりんごパイ', '下書き', 'draft', false, 5, 0);
-select pg_temp.add(1, 'Eりんご酢', '保管中', 'archived', true, 5, 5);
+select pg_temp.add(1, 'Eりんご酢', '非公開', 'archived', true, 5, 5);
 select pg_temp.add(1, 'Fりんごバター', 'しぼりたてのバター', 'published', false, 5, 1);
 select pg_temp.add(1, 'Jみかん', '冬の果物', 'published', false, 5, 6);
 select pg_temp.add(1, 'K Coffee', '果汁100%とa_bの説明', 'published', false, 5, 7);
@@ -206,7 +206,7 @@ grant execute on function pg_temp.producers_at(timestamptz, text, integer, integ
 set local role anon;
 select is(
   pg_temp.products('りんご'), 'F,A,B,C,G',
-  '言葉が名前か説明にある商品を、商品の一覧と同じ順(今買える商品を先に、公開した日時の新しい順)で返す。販売停止中と在庫切れの商品も返す。下書き、保管中、役割が外れた森びとの商品は返さない(FR-163、FR-297、FR-311、FR-325)'
+  '言葉が名前か説明にある商品を、商品の一覧と同じ順(今買える商品を先に、公開した日時の新しい順)で返す。販売停止中と在庫切れの商品も返す。下書き、非公開、役割が外れた森びとの商品は返さない(FR-163、FR-297、FR-311、FR-325)'
 );
 select is(
   (select array_agg(distinct total_count) from public.product_search_public('りんご', 100, 0)),
@@ -224,7 +224,7 @@ select is(pg_temp.products('%'), 'K', '「%」は、文字として探す(すべ
 select is(pg_temp.products('_'), 'K', '「_」は、文字として探す');
 select is(pg_temp.products('ぶどう'), '', '言葉がどの商品にもないときは、何も返さない');
 select is(pg_temp.products('下書き'), '', '下書きの説明にしかない言葉では、何も返さない(FR-311)');
-select is(pg_temp.products('保管中'), '', '保管中の商品の説明にしかない言葉では、何も返さない(FR-325)');
+select is(pg_temp.products('非公開'), '', '非公開の商品の説明にしかない言葉では、何も返さない(FR-325)');
 select is(pg_temp.products('役割が外れた'), '', '役割が外れた森びとの商品の説明にしかない言葉では、何も返さない(FR-163)');
 select is(pg_temp.products(''), '', '空の言葉では、何も返さない(すべての商品を返さない)');
 select is(pg_temp.products('　 '), '', '空白だけの言葉では、何も返さない');
@@ -299,9 +299,9 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select count(*)::integer from public.products where left(name, 1) in ('D', 'E')), 2,
-  '森びとは、自分の下書きと保管中の商品を、表からは読める'
+  '森びとは、自分の下書きと非公開の商品を、表からは読める'
 );
-select is(pg_temp.products('りんご'), 'F,A,B,C,G', '森びとが検索しても、自分の下書きと保管中の商品は、結果に出ない');
+select is(pg_temp.products('りんご'), 'F,A,B,C,G', '森びとが検索しても、自分の下書きと非公開の商品は、結果に出ない');
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000031", "session_id": "10000000-0000-0000-0000-000000000031", "role": "authenticated", "aal": "aal2"}';
 select is(
   (select count(*)::integer from public.producer_page_articles where producer_id = '30000000-0000-0000-0000-000000000003'), 1,

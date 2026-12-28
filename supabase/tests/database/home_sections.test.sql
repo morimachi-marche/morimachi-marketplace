@@ -175,7 +175,7 @@ returns void language sql as $$
     array['30000000-0000-0000-0000-00000000000' || p_producer || '/40000000-0000-0000-0000-000000000001.jpg']
   );
 $$;
--- P1: A(買える)、B(森びとが販売を止めた)、C(在庫が0)、D(下書き)、E(保管中)、F(買える)。
+-- P1: A(買える)、B(森びとが販売を止めた)、C(在庫が0)、D(下書き)、E(非公開)、F(買える)。
 -- P2: G(森びとの支払いの受け付けが無効)。P5: H(公開したまま、役割が外れた)。
 select pg_temp.add(1, 'A', 'published', false, 5);
 select pg_temp.add(1, 'B', 'published', true, 5);
@@ -260,7 +260,7 @@ select is(
   (select string_agg(name, ',' order by name)
    from private.product_list_public_matching(null, false, null, null,
      array[pg_temp.product('A'), pg_temp.product('D'), pg_temp.product('E'), pg_temp.product('H')], 100, 0)),
-  'A', 'id で絞り込んでも、一覧に出ていない商品(下書き、保管中、役割が外れた森びとの商品)は返さない'
+  'A', 'id で絞り込んでも、一覧に出ていない商品(下書き、非公開、役割が外れた森びとの商品)は返さない'
 );
 select is(
   (select count(*)::integer from private.producer_list_public_matching(now(), null, null, 100, 0)), 3,
@@ -407,7 +407,7 @@ select is(
   'not_found', '記録にないセクションには、足せない'
 );
 select is(pg_temp.add_item('商品', pg_temp.product('D')), 'not_listed', '下書きの商品は、足せない');
-select is(pg_temp.add_item('商品', pg_temp.product('E')), 'not_listed', '保管中の商品は、足せない');
+select is(pg_temp.add_item('商品', pg_temp.product('E')), 'not_listed', '非公開の商品は、足せない');
 select is(pg_temp.add_item('商品', pg_temp.product('H')), 'not_listed', '役割が外れた森びとの商品は、足せない');
 select is(pg_temp.add_item('商品', pg_temp.producer(1)), 'not_listed', '商品のセクションに、森びとは足せない');
 select is(pg_temp.add_item('商品', gen_random_uuid()), 'not_listed', '記録にない商品は、足せない');
@@ -508,7 +508,7 @@ reset role;
 update public.products set status = 'archived', sales_stopped = true where name = 'B';
 update public.producer_pages set hidden_at = now() where producer_id = pg_temp.producer(2);
 set local role anon;
-select is(pg_temp.public_products('商品', 24), 'A1,C2,F3,G4/4', '保管中に移した商品は返さず、残りを詰めて数える');
+select is(pg_temp.public_products('商品', 24), 'A1,C2,F3,G4/4', '非公開にした商品は返さず、残りを詰めて数える');
 select is(pg_temp.public_producers('店', 24), '61,12/2', '管理者が公開停止にした森びとは返さず、残りを詰めて数える');
 reset role;
 select is(pg_temp.items('商品') || '/' || pg_temp.items('店'), 'A,B,C,F,G/6,2,1', '一覧に出なくなっても、登録は残る');

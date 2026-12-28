@@ -26,7 +26,7 @@ import { shippingOriginOf, toProductCards } from "../product-cards";
 import { ProductPageView } from "./product-page-view";
 import { purchaseDeliveryOf } from "./purchase-delivery";
 
-// 商品ページ(SCR-009)。だれでも開ける(FR-031)。下書き、保管中の商品、役割が外れた森びとの商品は、見つからないと示す
+// 商品ページ(SCR-009)。だれでも開ける(FR-031)。下書き、森びとが非公開にした商品、役割が外れた森びとの商品は、見つからないと示す
 // (FR-163、FR-311、FR-325)。販売停止中と在庫切れの商品ページは開けるままにし、同じ森びとの今買える商品を下に並べる(議事録_2026_1221)。
 // ページは、求めのたびにサーバーで作る(OPS-001)。「シェアする」(FR-308)と、SNS で共有したときの題名と画像(FR-310)を付ける。
 

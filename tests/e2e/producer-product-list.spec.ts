@@ -11,8 +11,8 @@ import {
 import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
-// 商品の一覧(森びとの画面。SCR-037)で、状態の札、販売の停止と再開、お客さんへの一言、コピー、ページ送り、下書きの削除、
-// 保管と保管の解除を、本番と同じビルドで、画面から確かめる(基本設計書の TST-003。Issue #400、Issue #404、Issue #406)。生産者と商品は、データベースに直接作る(TST-023)。
+// 商品の一覧(森びとの画面。SCR-037)で、タブ(公開中、非公開、下書き)、状態の札、販売の停止と再開、お客さんへの一言、コピー、
+// ページ送り、下書きの削除、非公開にする操作と公開に戻す操作を、本番と同じビルドで、画面から確かめる(基本設計書の TST-003。Issue #400、Issue #404、Issue #406)。生産者と商品は、データベースに直接作る(TST-023)。
 // 書き込みの関数が、ほかの生産者の商品を書かないことは、pgTAP のテスト(supabase/tests/database/products.test.sql)で確かめる。
 
 const password = "correct-horse-battery";
@@ -24,10 +24,15 @@ function visibleMain(page: Page) {
   return page.getByRole("main");
 }
 
+// タブ(公開中、非公開、下書き)。今のタブは文で、ほかのタブはリンクである。
+function viewTabs(page: Page) {
+  return visibleMain(page).getByRole("navigation", { name: "商品の表示" });
+}
+
 // 一覧の中の、その名前の商品のカード。
 function productItem(page: Page, name: string) {
   return visibleMain(page)
-    .getByRole("list", { name: "商品" })
+    .getByRole("list", { name: "商品", exact: true })
     .getByRole("listitem")
     .filter({ has: page.getByText(name, { exact: true }) });
 }
@@ -128,33 +133,46 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
     share.getByRole("link", { name: "自分のページを見る" }),
   ).toHaveAttribute("href", `/producers/${producer.producerId}`);
 
-  await expect(main.getByText("全4件", { exact: true })).toBeVisible();
+  // 「公開中」のタブには、公開した商品だけが並ぶ。下書きは「下書き」のタブにある(FR-325)。
+  const tabs = viewTabs(page);
+  await expect(tabs.getByText("公開中(3)")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(tabs.getByRole("link", { name: "非公開(0)" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "下書き(1)" })).toBeVisible();
+  await expect(main.getByText("全3件", { exact: true })).toBeVisible();
   await expect(main.getByText("ほかの森びとの 茶葉")).toHaveCount(0);
-  const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
-  await expect(items).toHaveCount(4);
-  await expect(items.nth(0)).toContainText("書きかけの 釜飯");
-  await expect(items.nth(3)).toContainText("在庫のない 卵");
+  await expect(main.getByText("書きかけの 釜飯")).toHaveCount(0);
+  const items = main
+    .getByRole("list", { name: "商品", exact: true })
+    .getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText("売っている おにぎり");
+  await expect(items.nth(2)).toContainText("在庫のない 卵");
 
   // 札(FR-034 と同じ順。販売を止めていて在庫も0の商品は「販売停止中」)。数え方を添える(FR-322)。
   const draft = productItem(page, "書きかけの 釜飯");
   const selling = productItem(page, "売っている おにぎり");
   const stopped = productItem(page, "止めている 蕎麦粉");
   const soldOut = productItem(page, "在庫のない 卵");
-  await expect(draft.getByText("下書き", { exact: true })).toBeVisible();
-  await expect(draft.getByText("価格は未入力 ・ 在庫は未入力")).toBeVisible();
   await expect(selling.getByText("販売中", { exact: true })).toBeVisible();
   await expect(selling.getByText("¥1,000 ・ 在庫 12個")).toBeVisible();
   await expect(stopped.getByText("販売停止中", { exact: true })).toBeVisible();
   await expect(soldOut.getByText("在庫切れ", { exact: true })).toBeVisible();
   await expect(soldOut.getByText("¥1,000 ・ 在庫 0パック")).toBeVisible();
 
-  // 下書きには、販売の停止とシェアを置かない(購入者が開けないため)。
-  await expect(draft.getByRole("button", { name: "販売を止める" })).toHaveCount(
-    0,
-  );
-  await expect(draft.getByRole("button", { name: "シェアする" })).toHaveCount(
-    0,
-  );
+  // 「下書き」のタブ。札は付けない(タブの名前が示すため)。販売の停止、シェア、「非公開にする」を置かない(購入者が開けないため)。
+  await tabs.getByRole("link", { name: "下書き(1)" }).click();
+  await expect(page).toHaveURL(/\/producer\/products\?view=draft$/);
+  await expect(items).toHaveCount(1);
+  await expect(draft.getByText("価格は未入力 ・ 在庫は未入力")).toBeVisible();
+  await expect(draft.getByText("下書き", { exact: true })).toHaveCount(0);
+  for (const name of ["販売を止める", "シェアする", "非公開にする"]) {
+    await expect(draft.getByRole("button", { name })).toHaveCount(0);
+  }
+  await tabs.getByRole("link", { name: "公開中(3)" }).click();
+  await expect(page).toHaveURL(/\/producer\/products$/);
   await expect(
     selling.getByRole("button", { name: "シェアする" }),
   ).toBeVisible();
@@ -202,7 +220,7 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   ).toBeVisible();
   await expect(selling.getByText("販売停止中", { exact: true })).toBeVisible();
   await expect(selling.getByText("次は6月ごろに販売します")).toBeVisible();
-  await expect(items.nth(1)).toContainText("売っている おにぎり");
+  await expect(items.nth(0)).toContainText("売っている おにぎり");
 
   // 止めている商品の一言を編集する。欄には、今の一言を初めから入れる。
   await selling.getByRole("button", { name: "一言を編集する" }).click();
@@ -282,13 +300,13 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
     "売っている おにぎり",
   );
 
-  // 一覧の先頭に、コピーした下書きが並ぶ。
-  await page.goto("/producer/products");
+  // 「下書き」のタブの先頭に、コピーした下書きが並ぶ。
+  await page.goto("/producer/products?view=draft");
   await expect(
-    visibleMain(page).getByText("全5件", { exact: true }),
+    visibleMain(page).getByText("全2件", { exact: true }),
   ).toBeVisible();
   await expect(items.nth(0)).toContainText("売っている おにぎり");
-  await expect(items.nth(0).getByText("下書き", { exact: true })).toBeVisible();
+  await expect(items.nth(1)).toContainText("書きかけの 釜飯");
 });
 
 test("受け付けが止まっている森びとには、お客さんが注文できないことと、受け取りの登録への道を示す", async ({
@@ -323,10 +341,12 @@ test("商品が10件を超えると、ページ送りで次のページを開け
     });
   }
 
-  await page.goto("/producer/products");
+  await page.goto("/producer/products?view=draft");
   const main = visibleMain(page);
   await expect(main.getByText("全11件のうち 1〜10件目")).toBeVisible();
-  const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
+  const items = main
+    .getByRole("list", { name: "商品", exact: true })
+    .getByRole("listitem");
   await expect(items).toHaveCount(10);
   await expect(items.nth(0)).toContainText("下書き 11");
   const pages = main.getByRole("navigation", { name: "ページ" });
@@ -336,7 +356,7 @@ test("商品が10件を超えると、ページ送りで次のページを開け
   );
 
   await pages.getByRole("link", { name: "次のページ" }).click();
-  await expect(page).toHaveURL(/\/producer\/products\?page=2$/);
+  await expect(page).toHaveURL(/\/producer\/products\?view=draft&page=2$/);
   await expect(
     visibleMain(page).getByText("全11件のうち 11件目"),
   ).toBeVisible();
@@ -344,18 +364,20 @@ test("商品が10件を超えると、ページ送りで次のページを開け
   await expect(items.nth(0)).toContainText("下書き 1");
 
   // ない番号のページは、最後のページを開く。
-  await page.goto("/producer/products?page=9");
-  await expect(page).toHaveURL(/\/producer\/products\?page=2$/);
+  await page.goto("/producer/products?view=draft&page=9");
+  await expect(page).toHaveURL(/\/producer\/products\?view=draft&page=2$/);
 });
 
-test("森びとは、下書きを確認してから削除し、公開した商品を保管して、保管を解除できる(FR-323、FR-324)", async ({
+test("森びとは、下書きを確認してから削除し、公開した商品を非公開にして、非公開のまま編集の画面を開き、公開に戻せる(FR-323、FR-324、FR-325)", async ({
   page,
 }) => {
   const producer = await logInAsProducer(page, true);
   const base = Date.now();
+  // 販売を止めたまま、非公開にしてある商品。
   await createProduct(producer.producerId, {
     name: "去年の 柿",
     status: "archived",
+    salesStopped: true,
     createdAt: new Date(base - 3000),
   });
   await createProduct(producer.producerId, {
@@ -371,23 +393,33 @@ test("森びとは、下書きを確認してから削除し、公開した商�
 
   await page.goto("/producer/products");
   const main = visibleMain(page);
-  const tabs = main.getByRole("navigation", { name: "商品の表示" });
-  // ふだんは、保管中の商品を並べない。切り替えのタブに、どちらの件数も示す。
-  await expect(tabs.getByText("公開中・下書き(2)")).toHaveAttribute(
+  const tabs = viewTabs(page);
+  const items = main
+    .getByRole("list", { name: "商品", exact: true })
+    .getByRole("listitem");
+  // 「公開中」のタブには、非公開の商品と下書きを並べない。タブに、それぞれの件数を示す。
+  await expect(tabs.getByText("公開中(1)")).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(tabs.getByRole("link", { name: "保管中(1)" })).toBeVisible();
-  await expect(main.getByText("全2件", { exact: true })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "非公開(1)" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "下書き(1)" })).toBeVisible();
+  await expect(main.getByText("全1件", { exact: true })).toBeVisible();
   await expect(main.getByText("去年の 柿")).toHaveCount(0);
+  await expect(main.getByText("使わない 下書き")).toHaveCount(0);
 
-  // 削除できるのは下書きだけで、保管できるのは公開した商品だけである。
-  const draft = productItem(page, "使わない 下書き");
+  // 削除できるのは下書きだけで、非公開にできるのは公開した商品だけである。
   const published = productItem(page, "季節の 栗");
-  await expect(draft.getByRole("button", { name: "保管中に移す" })).toHaveCount(
+  await expect(published.getByRole("button", { name: "削除する" })).toHaveCount(
     0,
   );
-  await expect(published.getByRole("button", { name: "削除する" })).toHaveCount(
+  await expect(
+    published.getByRole("button", { name: "非公開にする" }),
+  ).toBeVisible();
+  await tabs.getByRole("link", { name: "下書き(1)" }).click();
+  await expect(page).toHaveURL(/\/producer\/products\?view=draft$/);
+  const draft = productItem(page, "使わない 下書き");
+  await expect(draft.getByRole("button", { name: "非公開にする" })).toHaveCount(
     0,
   );
 
@@ -408,58 +440,81 @@ test("森びとは、下書きを確認してから削除し、公開した商�
   await confirm.getByRole("button", { name: "削除する" }).click();
   await expect(main.getByText("下書きを削除しました。")).toBeVisible();
   await expect(main.getByText("使わない 下書き")).toHaveCount(0);
-  await expect(tabs.getByText("公開中・下書き(1)")).toBeVisible();
+  await expect(main.getByText("下書きはありません。")).toBeVisible();
+  await expect(tabs.getByText("下書き(0)")).toBeVisible();
 
-  // 保管すると、ふだんの表示から外れる。
-  await published.getByRole("button", { name: "保管中に移す" }).click();
+  // 「公開中」のタブで、非公開にすると、そのタブから外れ、「非公開」のタブに移る。
+  await tabs.getByRole("link", { name: "公開中(1)" }).click();
+  await expect(page).toHaveURL(/\/producer\/products$/);
+  await published.getByRole("button", { name: "非公開にする" }).click();
   await expect(
-    main.getByText(
-      "商品を保管中に移しました。お客さんには表示されません。「保管中」から、保管を解除できます。",
-    ),
+    main.getByText("商品を非公開にしました。お客さんには表示されません。"),
   ).toBeVisible();
-  await expect(
-    main.getByText("公開中と下書きの商品はありません。"),
-  ).toBeVisible();
+  await expect(main.getByText("公開中の商品はありません。")).toBeVisible();
+  await expect(tabs.getByText("公開中(0)")).toBeVisible();
 
-  // 保管中の表示には、保管中の商品だけが並ぶ。直す、販売の停止と再開、シェアはできず、保管の解除とコピーだけができる。
-  await tabs.getByRole("link", { name: "保管中(2)" }).click();
-  await expect(page).toHaveURL(/\/producer\/products\?view=archived$/);
-  const items = main.getByRole("list", { name: "商品" }).getByRole("listitem");
+  // 「非公開」のタブには、森びとが非公開にした商品だけが並ぶ。販売の停止と再開、シェア、削除はできず、「公開する」とコピーができる。
+  await tabs.getByRole("link", { name: "非公開(2)" }).click();
+  await expect(page).toHaveURL(/\/producer\/products\?view=private$/);
   await expect(items).toHaveCount(2);
-  const archived = productItem(page, "季節の 栗");
-  await expect(archived.getByText("保管中", { exact: true })).toBeVisible();
+  const hiddenBySelf = productItem(page, "季節の 栗");
+  const stoppedBefore = productItem(page, "去年の 柿");
   for (const name of [
     "販売を止める",
     "販売を再開する",
     "シェアする",
     "削除する",
+    "非公開にする",
   ]) {
-    await expect(archived.getByRole("button", { name })).toHaveCount(0);
+    await expect(hiddenBySelf.getByRole("button", { name })).toHaveCount(0);
   }
   await expect(
-    archived.getByRole("button", { name: "コピーする" }),
+    hiddenBySelf.getByRole("button", { name: "公開する" }),
+  ).toBeVisible();
+  await expect(
+    hiddenBySelf.getByRole("button", { name: "コピーする" }),
+  ).toBeVisible();
+  // 札は、タブの名前(非公開)を繰り返さない。公開しても注文を受けられない商品にだけ、その理由を示す。
+  await expect(hiddenBySelf.getByText("非公開", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(hiddenBySelf.getByText("販売中", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(
+    stoppedBefore.getByText("販売停止中", { exact: true }),
   ).toBeVisible();
 
-  // 保管中の商品を開くと、直すフォームではなく、保管中であることを示す。
-  await productItem(page, "去年の 柿").getByRole("link").click();
+  // 非公開の商品も、編集の画面を開ける。編集の画面には、状態を変える操作を置かない。
+  await stoppedBefore.getByRole("link").click();
   const detail = visibleMain(page);
   await expect(
-    detail.getByRole("heading", { level: 1, name: "保管中の商品" }),
+    detail.getByRole("heading", { level: 1, name: "非公開の商品を編集する" }),
   ).toBeVisible();
-  await expect(detail.getByText("この商品は保管中です")).toBeVisible();
-  await expect(detail.getByRole("textbox")).toHaveCount(0);
+  await expect(detail.getByRole("textbox", { name: "商品の名前" })).toHaveValue(
+    "去年の 柿",
+  );
+  await expect(
+    detail.getByRole("button", { name: "変更を保存する" }),
+  ).toBeVisible();
+  for (const name of ["公開する", "非公開にする", "販売を止める"]) {
+    await expect(detail.getByRole("button", { name })).toHaveCount(0);
+  }
   await page.goBack();
 
-  // 保管を解除すると、公開に戻るが、販売停止中のままである。
-  await archived.getByRole("button", { name: "保管を解除する" }).click();
-  await expect(
-    main.getByText(
-      "保管を解除しました。商品は販売停止中です。内容を確認してから、販売を再開してください。",
-    ),
-  ).toBeVisible();
+  // 「公開する」を押すと、非公開にする前の状態に戻る。販売中だった商品は、販売中に戻る。
+  await hiddenBySelf.getByRole("button", { name: "公開する" }).click();
+  await expect(main.getByText("商品を公開しました。")).toBeVisible();
   await expect(items).toHaveCount(1);
-  await tabs.getByRole("link", { name: "公開中・下書き(1)" }).click();
-  const restored = productItem(page, "季節の 栗");
+  // 販売を止めていた商品は、販売停止中に戻る。
+  await stoppedBefore.getByRole("button", { name: "公開する" }).click();
+  await expect(main.getByText("商品を公開しました。")).toBeVisible();
+  await expect(main.getByText("非公開の商品はありません。")).toBeVisible();
+  await tabs.getByRole("link", { name: "公開中(2)" }).click();
+  await expect(
+    productItem(page, "季節の 栗").getByText("販売中", { exact: true }),
+  ).toBeVisible();
+  const restored = productItem(page, "去年の 柿");
   await expect(restored.getByText("販売停止中", { exact: true })).toBeVisible();
   await expect(
     restored.getByRole("button", { name: "販売を再開する" }),

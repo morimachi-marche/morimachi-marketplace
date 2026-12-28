@@ -104,7 +104,7 @@ export type ProductValue = {
   photoPaths: string[];
 };
 
-// 商品の状態。下書き、公開、保管中(FR-324)。保管中の商品は、お客さんに見えず、注文できず、販売も止まっている。
+// 商品の状態。下書き、公開、非公開(FR-324。値は archived)。森びとが非公開にした商品は、お客さんに見えず、注文できない。
 export type ProductStatus = "draft" | "published" | "archived";
 
 export type Product = ProductValue & {
@@ -399,7 +399,6 @@ export function missingForPublish(value: ProductValue): ProductField[] {
 //   conflict: 画面を開いたあとに、商品が変わった(注文で在庫が減った、ほかのタブで直したなど)。開き直してもらう。
 //   fulfillment_locked: 公開した商品の受け渡しの方法を変えようとした。変えるときは、コピーして別の商品にする。
 //   photo_missing: 新しく足した写真が、ファイルの保存にない(送ってから時間がたったときなど)。選び直してもらう。
-//   archived: 保管中の商品は、保存しない。直すときは、保管を解除してから直す(FR-324)。
 //   not_found: 自分の商品にない。
 //   not_producer: ログインを終えた、役割が外れていない森びとでない。
 export type SaveProductResult =
@@ -410,7 +409,6 @@ export type SaveProductResult =
         | "conflict"
         | "fulfillment_locked"
         | "photo_missing"
-        | "archived"
         | "not_found"
         | "not_producer";
     };
@@ -501,7 +499,6 @@ function toSaveProductResult(data: {
     data.status === "conflict" ||
     data.status === "fulfillment_locked" ||
     data.status === "photo_missing" ||
-    data.status === "archived" ||
     data.status === "not_found" ||
     data.status === "not_producer"
   ) {
@@ -687,8 +684,9 @@ type ProductRow = Pick<
   | "version"
 >;
 
-// 公開した商品を保管する(FR-324)。販売も止まる。結果は、データベースの関数の返す値と同じである。
-//   archived: 保管した。not_published: 公開した商品でない(下書きと、保管中の商品)。
+// 公開した商品を非公開にする(FR-324)。販売を止めたかどうかと、お客さんへの一言は変えない。
+// 状態の値と関数の名前は、前の呼び方(保管。archived)のままである。結果は、データベースの関数の返す値と同じである。
+//   archived: 非公開にした。not_published: 公開した商品でない(下書きと、非公開の商品)。
 export type ArchiveProductResult =
   "archived" | "not_published" | "not_found" | "not_producer";
 
@@ -711,11 +709,11 @@ export async function archiveProduct(
   ) {
     return data;
   }
-  throw new Error(`商品の保管の結果が正しくありません: ${data}`);
+  throw new Error(`商品を非公開にした結果が正しくありません: ${data}`);
 }
 
-// 保管を解除して、公開に戻す(FR-324)。販売停止中のままにする(森びとが中身を確かめてから再開する)。
-//   restored: 公開に戻した。not_archived: 保管中の商品でない。
+// 非公開の商品を、公開に戻す(FR-324)。非公開にする前の状態(販売中か販売停止中)に、そのまま戻る。
+//   restored: 公開に戻した。not_archived: 非公開の商品でない。
 export type UnarchiveProductResult =
   "restored" | "not_archived" | "not_found" | "not_producer";
 
@@ -738,10 +736,10 @@ export async function unarchiveProduct(
   ) {
     return data;
   }
-  throw new Error(`商品の保管を解除した結果が正しくありません: ${data}`);
+  throw new Error(`商品を公開に戻した結果が正しくありません: ${data}`);
 }
 
-// 下書きを削除する(FR-323)。公開した商品と保管中の商品は削除しない(注文と通知の記録につながるため)。
+// 下書きを削除する(FR-323)。公開した商品と非公開の商品は削除しない(注文と通知の記録につながるため)。
 //   deleted: 削除した。not_draft: 下書きでない。
 export type DeleteDraftResult =
   "deleted" | "not_draft" | "not_found" | "not_producer";
@@ -789,13 +787,32 @@ export type ProductSummary = Pick<
   photoPath: string | null;
 };
 
-// 商品の一覧の表示。active は、下書きと公開した商品(ふだんの表示)。archived は、保管中の商品だけ(FR-324)。
-export type OwnProductsView = "active" | "archived";
+// 商品の一覧のタブ(FR-325)。published は公開中、private は非公開(森びとが自分で下げた商品)、draft は下書き。
+// 管理者が公開停止にしている商品(FR-177)は、どのタブにも入れず、hidden で返す。
+export type OwnProductsView = "published" | "private" | "draft";
+
+export const OWN_PRODUCTS_VIEWS = [
+  "published",
+  "private",
+  "draft",
+] as const satisfies readonly OwnProductsView[];
+
+// タブと、商品の状態の値。非公開の状態の値は、前の呼び方(保管。archived)のままである。
+const VIEW_STATUS: Record<OwnProductsView, ProductStatus> = {
+  published: "published",
+  private: "archived",
+  draft: "draft",
+};
+
+// 公開停止の商品を、一覧の上に並べる数の上限。公開停止は、まれな措置のため、ページ送りを付けない。
+export const OWN_HIDDEN_PRODUCTS_MAX = 50;
 
 export type OwnProductsPage = {
   products: ProductSummary[];
-  // 森びとの商品の数。表示ごとに数える(今の表示の件数とページ送りと、もう1つの表示への切り替えに示す)。
+  // 森びとの商品の数。タブごとに数える(タブの件数と、ページ送りに示す)。公開停止の商品は、数えない。
   counts: Record<OwnProductsView, number>;
+  // 管理者が公開停止にしている商品。どのタブでも、一覧の上に示す。
+  hidden: ProductSummary[];
 };
 
 const PRODUCT_SUMMARY_COLUMNS =
@@ -811,7 +828,7 @@ export type ProductOwner = { accessToken: string; producerId: string };
 // 並びは、登録した順にする。直した順にすると、販売を止めたり直したりするたびに、その商品が一覧の先頭に移り、
 // 森びとが、操作した商品と、続けて操作するつもりだった商品を見失うためである。
 // 商品の数より後ろのページは、商品を返さず、商品の数だけを返す(画面が、最後のページを開き直す)。
-// view は、ふだんの表示(下書きと公開した商品)か、保管中の商品だけかである。
+// view は、タブ(公開中、非公開、下書き)である。管理者が公開停止にしている商品は、タブに入れず、hidden で返す。
 export async function listOwnProducts(
   deps: ProductDeps,
   owner: ProductOwner,
@@ -825,32 +842,50 @@ export async function listOwnProducts(
     throw new Error(`森びとの id が正しくありません: ${owner.producerId}`);
   }
   const db = deps.createUserClient(owner.accessToken);
-  const otherView = view === "active" ? "archived" : "active";
-  // 保管中の商品だけを読むか、保管中の商品を外して読むか。
-  const statusOperator = (target: OwnProductsView) =>
-    target === "archived" ? "eq" : "neq";
   const countOf = (target: OwnProductsView) =>
     db
       .from("products")
       .select("id", { count: "exact", head: true })
       .eq("producer_id", owner.producerId)
-      .filter("status", statusOperator(target), "archived");
+      .eq("status", VIEW_STATUS[target])
+      .is("hidden_at", null);
+  const [otherA, otherB] = OWN_PRODUCTS_VIEWS.filter((item) => item !== view);
   const from = (page - 1) * OWN_PRODUCTS_PAGE_SIZE;
-  const [listed, other] = await Promise.all([
+  const [listed, countA, countB, hiddenRows] = await Promise.all([
     db
       .from("products")
       .select(PRODUCT_SUMMARY_COLUMNS, { count: "exact" })
       .eq("producer_id", owner.producerId)
-      .filter("status", statusOperator(view), "archived")
+      .eq("status", VIEW_STATUS[view])
+      .is("hidden_at", null)
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, from + OWN_PRODUCTS_PAGE_SIZE - 1),
-    countOf(otherView),
+    countOf(otherA),
+    countOf(otherB),
+    db
+      .from("products")
+      .select(PRODUCT_SUMMARY_COLUMNS)
+      .eq("producer_id", owner.producerId)
+      .not("hidden_at", "is", null)
+      .order("hidden_at", { ascending: false })
+      .order("id")
+      .limit(OWN_HIDDEN_PRODUCTS_MAX),
   ]);
-  if (other.error) {
-    throw other.error;
+  if (countA.error) {
+    throw countA.error;
   }
-  const otherCount = requireCount(other.count);
+  if (countB.error) {
+    throw countB.error;
+  }
+  if (hiddenRows.error) {
+    throw hiddenRows.error;
+  }
+  const others = {
+    [otherA]: requireCount(countA.count),
+    [otherB]: requireCount(countB.count),
+  };
+  const hidden = hiddenRows.data.map(toProductSummary);
   const { data, error, count } = listed;
   if (error?.code === RANGE_NOT_SATISFIABLE) {
     // 範囲の始まりが、商品の数を超えている(データの口が断る)。商品の数だけを数え直す。
@@ -860,33 +895,51 @@ export async function listOwnProducts(
     }
     return {
       products: [],
-      counts: {
-        [view]: requireCount(counted.count),
-        [otherView]: otherCount,
-      } as Record<OwnProductsView, number>,
+      counts: { ...others, [view]: requireCount(counted.count) } as Record<
+        OwnProductsView,
+        number
+      >,
+      hidden,
     };
   }
   if (error) {
     throw error;
   }
   return {
-    products: data.map((row) => ({
-      productId: row.id,
-      status: toProductStatus(row.status),
-      name: row.name,
-      price: row.price,
-      stock: row.stock,
-      unitLabel: row.unit_label,
-      salesStopped: row.sales_stopped,
-      salesStopNote: row.sales_stop_note,
-      updatedAt: row.updated_at,
-      hiddenAt: row.hidden_at,
-      photoPath: row.photo_paths[0] ?? null,
-    })),
-    counts: {
-      [view]: requireCount(count),
-      [otherView]: otherCount,
-    } as Record<OwnProductsView, number>,
+    products: data.map(toProductSummary),
+    counts: { ...others, [view]: requireCount(count) } as Record<
+      OwnProductsView,
+      number
+    >,
+    hidden,
+  };
+}
+
+function toProductSummary(row: {
+  id: string;
+  status: string;
+  name: string | null;
+  price: number | null;
+  stock: number | null;
+  unit_label: string;
+  sales_stopped: boolean;
+  sales_stop_note: string | null;
+  updated_at: string;
+  hidden_at: string | null;
+  photo_paths: string[];
+}): ProductSummary {
+  return {
+    productId: row.id,
+    status: toProductStatus(row.status),
+    name: row.name,
+    price: row.price,
+    stock: row.stock,
+    unitLabel: row.unit_label,
+    salesStopped: row.sales_stopped,
+    salesStopNote: row.sales_stop_note,
+    updatedAt: row.updated_at,
+    hiddenAt: row.hidden_at,
+    photoPath: row.photo_paths[0] ?? null,
   };
 }
 
@@ -911,9 +964,9 @@ function requireCount(count: number | null): number {
 // 販売を止めていて在庫も0の商品は「販売停止中」にする(商品ページの表示と同じ順。FR-034)。
 // Stripe の支払いの受け付けが止まっていることは、商品ごとの札ではなく、一覧の上の案内で示す。札を「販売停止中」にすると、
 // 「販売を再開する」を押しても売れるようにならず、森びとが、何が止めているのかを分からなくなるため(議事録_2026_1221)。
-// 保管中の商品は、販売も止まっているが、「販売停止中」ではなく「保管中」と示す(お客さんに見えないことが分かるようにする)。
+// 森びとが非公開にした商品(状態の値は archived)は、「非公開」と示す(お客さんに見えないことが分かるようにする)。
 // 管理者が公開停止にした商品(FR-177)は、「公開停止」と示す。販売中や販売停止中と示すと、お客さんに見えていると受け取られるためである。
-// 保管中の商品は、公開停止でも「保管中」と示す(森びとが自分で下げたことが分かるようにする。公開停止であることは、札とは別に示す)。
+// 森びとが非公開にしたあとに公開停止になった商品も、「公開停止」と示す(森びとが自分では戻せないことが分かるようにする)。
 export type ProductListStatus =
   "draft" | "archived" | "hidden" | "stopped" | "soldOut" | "selling";
 
@@ -925,11 +978,11 @@ export function productListStatus(
   if (product.status === "draft") {
     return "draft";
   }
-  if (product.status === "archived") {
-    return "archived";
-  }
   if (product.hiddenAt) {
     return "hidden";
+  }
+  if (product.status === "archived") {
+    return "archived";
   }
   if (product.salesStopped) {
     return "stopped";

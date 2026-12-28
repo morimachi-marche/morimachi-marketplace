@@ -58,6 +58,7 @@ export {
   ORDER_QUESTION_MAX_LENGTH,
   PHOTOS_MAX_COUNT,
   OWN_PRODUCTS_PAGE_SIZE,
+  OWN_PRODUCTS_VIEWS,
   PICKUP_PLACE_MAX_LENGTH,
   PREPARATION_DAYS_MAX,
   PRICE_MAX,
@@ -81,7 +82,7 @@ export {
 // 森びとの商品を読む(SCR-037、SCR-038)。その人のログインの状態で読む(AUTH-040)。
 // owner は、ログインしている森びとの、アクセストークンと森びとの id である(requireProducer が返す)。
 // 一覧は、1ページ分(OWN_PRODUCTS_PAGE_SIZE)だけを読む。page は 1 から数える。
-// view は、ふだんの表示(下書きと公開した商品)か、保管中の商品だけか。
+// view は、タブ(公開中、非公開、下書き)。管理者が公開停止にしている商品は、タブに入れず、hidden で返す。
 export function listOwnProducts(
   owner: products.ProductOwner,
   page: number,
@@ -167,12 +168,12 @@ export function copyProduct(accessToken: string, productId: string) {
   return products.copyProduct({ createUserClient }, accessToken, productId);
 }
 
-// 公開した商品を保管する(FR-324)。販売も止まる。
+// 公開した商品を非公開にする(FR-324)。販売を止めたかどうかと、お客さんへの一言は変わらない。
 export function archiveProduct(accessToken: string, productId: string) {
   return products.archiveProduct({ createUserClient }, accessToken, productId);
 }
 
-// 保管を解除して、公開に戻す(FR-324)。販売停止中のままにする。
+// 非公開の商品を、公開に戻す(FR-324)。非公開にする前の状態(販売中か販売停止中)に戻る。
 export function unarchiveProduct(accessToken: string, productId: string) {
   return products.unarchiveProduct(
     { createUserClient },
@@ -253,7 +254,7 @@ export function searchPublicProducts(
   return publicProducts.searchPublicProducts({ createPublicClient }, query);
 }
 
-// 購入者に見せる商品を1つ読む(SCR-009)。下書き、保管中、役割が外れた森びとの商品には、null を返す。
+// 購入者に見せる商品を1つ読む(SCR-009)。下書き、森びとが非公開にした商品、役割が外れた森びとの商品には、null を返す。
 export function getPublicProduct(
   productId: string,
 ): Promise<publicProducts.PublicProduct | null> {
@@ -385,7 +386,7 @@ export function listAdminProducts(
   );
 }
 
-// 管理者が、商品を1つ読む(SCR-049)。公開停止の商品と保管中の商品も読める。下書きは読めない。
+// 管理者が、商品を1つ読む(SCR-049)。公開停止の商品と、森びとが非公開にした商品も読める。下書きは読めない。
 export function getAdminProduct(
   accessToken: string,
   productId: string,

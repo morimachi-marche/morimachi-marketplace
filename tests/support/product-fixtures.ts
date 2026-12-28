@@ -9,8 +9,8 @@ import { openTestDatabase } from "./supabase";
 
 // 商品のテストの記録を作る道具。記録は、テストごとに、コードで作る(基本設計書の TST-023)。
 // 商品の書き込みは、森びとのログインの状態で呼ぶ関数で行う。一覧の画面のテストで、状態の違う商品をまとめて用意するため、
-// データベースに直接接続して作る。公開した商品と保管中の商品は、出品の条件(products_published_check)を満たす値で作る。
-// 保管中の商品は、販売を止めた状態で作る(products_archived_sales_stopped_check)。
+// データベースに直接接続して作る。公開した商品と、森びとが非公開にした商品(状態の値は archived)は、出品の条件(products_published_check)を満たす値で作る。
+// 非公開の商品は、渡さないときは、販売を止めた状態で作る(salesStopped で変えられる)。
 export async function createProduct(
   producerId: string,
   options: {
@@ -33,7 +33,7 @@ export async function createProduct(
     maxQuantity?: number | null;
     // まとめて買うと送料無料になる数(FR-346)。全国一律と地域別の商品で渡す。
     freeShippingMinQuantity?: number;
-    // 渡さないときは、公開した商品と保管中の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
+    // 渡さないときは、公開した商品と非公開の商品に、ファイルのない写真の場所を1つ入れる(出品の条件を満たすため)。
     photoPaths?: string[];
     // 管理者が公開停止にした日時(FR-177)。渡すと、管理者が公開停止にした商品になる(公開停止の記録は作らない)。
     hiddenAt?: Date;

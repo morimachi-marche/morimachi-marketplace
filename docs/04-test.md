@@ -39,7 +39,7 @@
 | FR-031 | SYS-035、SCR-008、SCR-009、SCR-061 |  |  | `tests/e2e/public-products.spec.ts`「ログインしていない人が、商品の一覧から商品ページを開き、価格、送料、引渡時期、表記へのリンクを見られる(FR-021、FR-031、FR-281、FR-287)」 |
 | FR-032 | SYS-035、SCR-009 |  |  | `tests/e2e/public-products.spec.ts`「商品ページで、お届け先と数量を選ぶと、送料と合計が出る。選んだ都道府県は、次の商品ページでも選ばれている(FR-026、FR-032)」<br>`tests/e2e/public-products.spec.ts`「在庫切れの商品ページには、数量と合計の枠と、合計の帯を出さない(FR-032、FR-034)」 |
 | FR-033 | SYS-035、TRN-047、ENT-009、SCR-037、SCR-038 |  |  |  |
-| FR-034 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-008、SCR-009、SCR-010 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」<br>`tests/e2e/public-products.spec.ts`「在庫切れの商品ページには、数量と合計の枠と、合計の帯を出さない(FR-032、FR-034)」<br>`tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-034、FR-346)」 |
+| FR-034 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-008、SCR-009、SCR-010 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」<br>`tests/e2e/public-products.spec.ts`「在庫切れの商品ページには、数量と合計の枠と、合計の帯を出さない(FR-032、FR-034)」<br>`tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-034、FR-346)」 |
 | FR-035 | SYS-035、TRN-042、TRN-043、TRN-044、TRN-047、TRN-049、SCR-018 |  |  |  |
 | FR-036 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
 | FR-037 | SYS-035、ENT-009、SCR-038 |  |  |  |
@@ -175,7 +175,7 @@
 | FR-174 | SYS-041、AUTH-012、AUTH-031 |  |  |  |
 | FR-175 | SYS-041、ENT-025、AUTH-039、SCR-057 |  |  |  |
 | FR-176 | SYS-041、AUTH-030、AUTH-031 |  |  |  |
-| FR-177 | SYS-035、TRN-048、ENT-009、AUTH-039、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)」 |
+| FR-177 | SYS-035、TRN-048、ENT-009、AUTH-039、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。非公開の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)」 |
 | FR-178 | SYS-025、SYS-035、TRN-048、AUTH-039、OPS-051、SCR-008、SCR-009 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
 | FR-179 | SYS-035、TRN-048 |  |  |  |
 | FR-180 | SYS-035、SYS-040、TRN-048、ENT-012、IF-082、SCR-037、SCR-038 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」 |
@@ -292,11 +292,11 @@
 | FR-292 | SYS-034、ENT-005、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、プロフィールと、店の情報と SNS を登録し、プレビューで確かめてから、ページを公開し、準備中に戻せる(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332、FR-334〜FR-336)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」 |
 | FR-293 | SYS-034、ENT-005、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、プロフィールと、店の情報と SNS を登録し、プレビューで確かめてから、ページを公開し、準備中に戻せる(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332、FR-334〜FR-336)」 |
 | FR-294 | SYS-034、AUTH-039、SCR-010、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、プロフィールと、店の情報と SNS を登録し、プレビューで確かめてから、ページを公開し、準備中に戻せる(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332、FR-334〜FR-336)」<br>`tests/e2e/producer-public-pages.spec.ts`「${name}がない生産者のページは、準備中であることと、表記へのリンクだけを示す(FR-294)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」<br>`tests/e2e/producer-list.spec.ts`「準備中のページの森びと(プロフィール画像がない)と、役割が外れた森びとは、森びとの一覧に並ばない(FR-163、FR-294)」<br>`tests/e2e/producer-public-pages.spec.ts`「5つの項目がそろっていても、生産者が公開していないページは、準備中であることと、表記へのリンクだけを示す(FR-294、FR-334)」 |
-| FR-295 | SYS-034、ENT-036、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、プロフィールと、店の情報と SNS を登録し、プレビューで確かめてから、ページを公開し、準備中に戻せる(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332、FR-334〜FR-336)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」<br>`tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」<br>`tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
+| FR-295 | SYS-034、ENT-036、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、プロフィールと、店の情報と SNS を登録し、プレビューで確かめてから、ページを公開し、準備中に戻せる(FR-014、FR-289、FR-290、FR-292〜FR-295、FR-310、FR-332、FR-334〜FR-336)」<br>`tests/e2e/producer-public-pages.spec.ts`「ログインしていない人が、生産者のページと表記のページを開き、生産者が登録した情報とサイトで共通の項目を見られる(FR-013、FR-210)」<br>`tests/e2e/producer-articles.spec.ts`「生産者は、紹介の記事を登録し、更新し、並べ替え、削除でき、公開しているページに「こだわり」として出る(FR-291、FR-295)」<br>`tests/e2e/producer-articles.spec.ts`「公開している生産者のページは、記事を3件まで出し、「すべて見る」で残りを出す。長い本文は、「続きを読む」で開く(FR-295)」<br>`tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-296 | SYS-034、AUTH-039、SCR-059、SCR-063、OPS-001 |  |  | `tests/e2e/producer-list.spec.ts`「ログインしていない人が、森びとの一覧を開き、カードから森びとのページに移れる。支払いの受け付けが有効でない森びとも並ぶ(FR-296、FR-332)」<br>`tests/e2e/producer-list.spec.ts`「準備中のページの森びと(プロフィール画像がない)と、役割が外れた森びとは、森びとの一覧に並ばない(FR-163、FR-294)」 |
 | FR-297 | SYS-034、SYS-035、SCR-059、SCR-064、OPS-001 |  |  | `tests/e2e/search.spec.ts`「ログインしていない人が、ページの上の枠の検索の欄から探すと、商品と森びとが、件数付きのタブに分かれて出る(FR-297、FR-298)」<br>`tests/e2e/search.spec.ts`「探す言葉がないとき、50文字を超えるとき、言葉が5つを超えるときは、検索せずに、理由を示す(FR-297)」 |
 | FR-298 | SYS-034、SYS-035、SCR-064 |  |  | `tests/e2e/search.spec.ts`「ログインしていない人が、ページの上の枠の検索の欄から探すと、商品と森びとが、件数付きのタブに分かれて出る(FR-297、FR-298)」<br>`tests/e2e/search.spec.ts`「商品が0件で、森びとが見つかったときは、「森びと」のタブを開く。どちらも見つからないときは、見つからないことと、一覧へのリンクを示す(FR-298)」 |
-| FR-299 | SYS-034、SYS-035、SCR-010 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
+| FR-299 | SYS-034、SYS-035、SCR-010 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-300 | SYS-034、SYS-048、TRN-065、ENT-037、AUTH-039、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」<br>`tests/e2e/producer-page-hide.spec.ts`「役割が外れた生産者と、記録にない生産者では、公開停止にする入口もボタンも出ない(FR-300)」 |
 | FR-301 | SYS-025、SYS-034、TRN-065、AUTH-039、OPS-051、SCR-010 | `src/modules/producer/page-photos.serial.test.ts`「公開停止のページの、公開停止にする前に置いた画像を、新しい名前に置き換え、ログインしていない人が前の URL で読めないようにする(FR-301)」<br>`src/modules/producer/page-hide.test.ts`「公開停止にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ」<br>`src/modules/producer/page-photos.test.ts`「新しい名前にコピーし、場所を書き換えてから、前のファイルを消す(この順で行う)」 |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
 | FR-302 | SYS-034、SYS-040、TRN-065、IF-111、SCR-039 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
@@ -308,7 +308,7 @@
 | FR-308 | SCR-009、SCR-010、SCR-059 |  |  |  |
 | FR-309 | SCR-037、SCR-038、SCR-059 |  |  |  |
 | FR-310 | SCR-009、SCR-010 |  |  |  |
-| FR-311 | SYS-035、ENT-009、TRN-046、SCR-009、SCR-010、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
+| FR-311 | SYS-035、ENT-009、TRN-046、SCR-009、SCR-010、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-312 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
 | FR-313 | SYS-035、ENT-009、SCR-037 |  |  |  |
 | FR-314 | SYS-035、ENT-009、TRN-046、SCR-038 |  |  |  |
@@ -322,9 +322,9 @@
 | FR-322 | SYS-035、ENT-009、SCR-038 |  |  |  |
 | FR-323 | SYS-035、TRN-064、ENT-009、SCR-037 |  |  |  |
 | FR-324 | SYS-035、TRN-064、ENT-009、SCR-037、SCR-038 |  |  |  |
-| FR-325 | SYS-035、TRN-064、ENT-009、SCR-009、SCR-010、SCR-037 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
+| FR-325 | SYS-035、TRN-064、ENT-009、SCR-009、SCR-010、SCR-037 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」 |
 | FR-326 | SYS-035、TRN-047、TRN-064、ENT-009、SCR-037 |  |  |  |
-| FR-327 | SYS-035、TRN-047、ENT-009、SCR-009 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと保管中の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」 |
+| FR-327 | SYS-035、TRN-047、ENT-009、SCR-009 |  |  | `tests/e2e/public-products.spec.ts`「森びとのページに、その森びとの商品が、今買える商品を先にして並び、販売停止中と在庫切れが示される。下書きと非公開の商品は出ない(FR-034、FR-295、FR-299、FR-311、FR-325、FR-327)」<br>`tests/e2e/public-products.spec.ts`「注文を受け付けられない森びとの商品は、販売停止中と示し、森びとの一言を示さない。役割が外れた森びとの商品は開けない(FR-034、FR-163、FR-327)」 |
 | FR-328 | SYS-005、SYS-025、SYS-035、ENT-009、SCR-037、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-329 | SYS-035、TRN-046、ENT-009、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-330 | SYS-025、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
@@ -345,7 +345,7 @@
 | FR-345 | SCR-061 |  |  | `tests/e2e/home-sections.serial.spec.ts`「スタッフが、カルーセルの画像を登録し、並べ替え、編集し、削除する。トップページのいちばん上に、決めた順に出て、押すと、決めたページが開く(FR-342〜FR-345)」 |
 | FR-346 | SYS-035、ENT-009、SCR-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-034、FR-346)」 |
 | FR-347 | SYS-035、ENT-009、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
-| FR-348 | SYS-035、AUTH-039、SCR-048、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。保管中の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」 |
+| FR-348 | SYS-035、AUTH-039、SCR-048、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。非公開の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |
