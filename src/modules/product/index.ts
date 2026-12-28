@@ -10,6 +10,7 @@ import { getSignedInAccount } from "@/modules/account";
 import { getProducerRecipient } from "@/modules/producer";
 
 import * as photos from "./photos";
+import * as productCheck from "./product-check";
 import * as productHide from "./product-hide";
 import * as products from "./products";
 import * as publicProducts from "./public-products";
@@ -409,6 +410,130 @@ export function replaceHiddenProductPhotos() {
 // 商品の公開停止と、解除した通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProductHideNoticeRecipient(notificationId: string) {
   return productHide.getProductHideNoticeRecipient(
+    { db: createAdminClient(), getProducerRecipient },
+    notificationId,
+  );
+}
+
+export type {
+  CheckProductResult,
+  CloseProductNoteResult,
+  NotedProduct,
+  OwnNotedProduct,
+  OwnProductNote,
+  ProductAdminNote,
+  ProductAdminNoteRecipient,
+  ProductCheckCounts,
+  ProductCheckState,
+  SendProductNoteResult,
+  UncheckedProduct,
+} from "./product-check";
+export {
+  ADMIN_PRODUCT_CHECK_LIST_SIZE,
+  PRODUCT_ADMIN_NOTE_MAX_LENGTH,
+} from "./product-check";
+
+function createProductCheckDeps(): productCheck.ProductCheckDeps {
+  return { db: createAdminClient(), createUserClient, getSignedInAccount };
+}
+
+// 管理者が、新しく公開した商品を確認済みにする(SCR-049)。
+export function checkProduct(
+  accessToken: string,
+  productId: string,
+): Promise<productCheck.CheckProductResult> {
+  return productCheck.checkProduct(
+    createProductCheckDeps(),
+    accessToken,
+    productId,
+  );
+}
+
+// 管理者が、商品について気づいた点を、森びとに伝える(SCR-049)。内容は、画面に入れられた文字のまま渡す。
+export function sendProductNote(
+  accessToken: string,
+  productId: string,
+  body: string,
+): Promise<productCheck.SendProductNoteResult> {
+  return productCheck.sendProductNote(
+    createProductCheckDeps(),
+    accessToken,
+    productId,
+    body,
+  );
+}
+
+// 管理者が、伝えた気づいた点を終える(SCR-049 の「確認した」)。
+export function closeProductNote(
+  accessToken: string,
+  productId: string,
+): Promise<productCheck.CloseProductNoteResult> {
+  return productCheck.closeProductNote(
+    createProductCheckDeps(),
+    accessToken,
+    productId,
+  );
+}
+
+// 新しく公開した商品のうち、管理者がまだ確認していないもの(SCR-049)。管理者だけが読める。
+export function listUncheckedProducts(accessToken: string) {
+  return productCheck.listUncheckedProducts({ createUserClient }, accessToken);
+}
+
+// 気づいた点を伝えて、まだ終えていない商品(SCR-049)。管理者だけが読める。
+// onlyEdited が true のときは、伝えたあとに森びとが編集した商品だけを返す。
+export function listNotedProducts(
+  accessToken: string,
+  options?: { onlyEdited: boolean },
+) {
+  return productCheck.listNotedProducts(
+    { createUserClient },
+    accessToken,
+    options,
+  );
+}
+
+// 商品の、確認した記録と、気づいた点の記録(SCR-049)。管理者だけが読める。
+export function getProductCheckState(
+  accessToken: string,
+  productId: string,
+): Promise<productCheck.ProductCheckState> {
+  return productCheck.getProductCheckState(
+    { createUserClient },
+    accessToken,
+    productId,
+  );
+}
+
+// ダッシュボード(SCR-046)に示す、確認していない商品の数と、気づいた点を伝えたあとに森びとが編集した商品の数。
+export function countProductChecks(
+  accessToken: string,
+): Promise<productCheck.ProductCheckCounts> {
+  return productCheck.countProductChecks({ createUserClient }, accessToken);
+}
+
+// 森びとが、自分の商品に届いている気づいた点を読む(SCR-037、SCR-038、お知らせ)。
+export function listOwnProductNotes(
+  owner: products.ProductOwner,
+  productIds?: string[],
+): Promise<productCheck.OwnProductNote[]> {
+  return productCheck.listOwnProductNotes(
+    { createUserClient },
+    owner,
+    productIds,
+  );
+}
+
+// 森びとの「お知らせ」のページに並べる、気づいた点が届いている商品。
+export function listOwnNotedProducts(
+  owner: products.ProductOwner,
+): Promise<productCheck.OwnNotedProduct[]> {
+  return productCheck.listOwnNotedProducts({ createUserClient }, owner);
+}
+
+// 気づいた点を伝える通知の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+export function getProductAdminNoteRecipient(notificationId: string) {
+  return productCheck.getProductAdminNoteRecipient(
     { db: createAdminClient(), getProducerRecipient },
     notificationId,
   );

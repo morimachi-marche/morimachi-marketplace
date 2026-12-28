@@ -134,7 +134,7 @@
 | FR-133 | SYS-036、SYS-040、IF-071 |  |  |  |
 | FR-134 | SYS-036、SCR-033 |  |  |  |
 | FR-135 | SYS-034、SYS-037、SYS-040、TRN-039、TRN-044、IF-080 |  |  |  |
-| FR-136 | SYS-034、SYS-040、TRN-027、TRN-029、TRN-030、TRN-035、TRN-036、TRN-039、TRN-044、ENT-005、ENT-024、IF-094、IF-095、IF-096、SCR-046、SCR-047、SCR-048 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、ダッシュボードで、Stripe が支払いの受け付けを止めている生産者の件数を見て、その生産者だけの一覧と詳細を開ける(FR-136)」 |
+| FR-136 | SYS-034、SYS-040、TRN-027、TRN-029、TRN-030、TRN-035、TRN-036、TRN-039、TRN-044、ENT-005、ENT-024、ENT-041、ENT-042、IF-094、IF-095、IF-096、SCR-046、SCR-047、SCR-048、SCR-049 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、ダッシュボードで、Stripe が支払いの受け付けを止めている生産者の件数を見て、その生産者だけの一覧と詳細を開ける(FR-136)」<br>`tests/e2e/producer-detail.serial.spec.ts`「管理者は、新しく公開した商品を確認し、気づいた点を森びとに伝える。森びとの画面に内容が出て、森びとが編集したあとに、管理者が確認を終えると、案内が消える(FR-116、FR-136)」 |
 | FR-137 | SYS-040、SYS-041、TRN-039、TRN-040、ENT-008、AUTH-039、IF-094、IF-095、IF-096、SCR-051、SCR-052、SCR-053、SCR-054 |  |  |  |
 | FR-138 | SYS-037、SYS-041、TRN-039、AUTH-039、SCR-054 |  |  |  |
 | FR-139 | SYS-033、AUTH-019、AUTH-044、SCR-022 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」 | `tests/integration/member-registration.test.ts`「申し込み、メールのリンクで「登録を完了する」を押すと、会員になり、Supabase の認証で、申し込んだパスワードが使える(FR-139〜FR-141)」 | `tests/e2e/signup.spec.ts`「入力が正しければ、「確認のメールを送りました。」を示し、メールを送る(FR-139、FR-140、FR-142)」 |
@@ -346,6 +346,10 @@
 | FR-346 | SYS-035、ENT-009、SCR-009、SCR-038 |  |  | `tests/e2e/public-products.spec.ts`「数量の上限のない商品は、在庫の数まで選べ、まとめて買うと送料無料になる。上限のある商品は、上限まで選べる(FR-025、FR-026、FR-034、FR-346)」 |
 | FR-347 | SYS-035、ENT-009、SCR-038 |  |  | `tests/e2e/producer-products.spec.ts`「生産者は、商品を下書きに保存し、足りない項目を直して公開し、公開した商品を直せる(FR-020、FR-311、FR-312、FR-314、FR-320〜FR-322、FR-328〜FR-331)」 |
 | FR-348 | SYS-035、AUTH-039、SCR-048、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「森びとの詳細から、その森びとの商品だけを並べられる。非公開の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」 |
+| FR-349 | SYS-035、AUTH-039、AUTH-041、ENT-041、SCR-046、SCR-049 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、新しく公開した商品を確認し、気づいた点を森びとに伝える。森びとの画面に内容が出て、森びとが編集したあとに、管理者が確認を終えると、案内が消える(FR-116、FR-136)」 |
+| FR-350 | SYS-035、AUTH-039、ENT-041、SCR-049 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、新しく公開した商品を確認し、気づいた点を森びとに伝える。森びとの画面に内容が出て、森びとが編集したあとに、管理者が確認を終えると、案内が消える(FR-116、FR-136)」 |
+| FR-351 | SYS-035、SYS-040、AUTH-039、AUTH-041、ENT-042、IF-112、SCR-037、SCR-038、SCR-049、SCR-073 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、新しく公開した商品を確認し、気づいた点を森びとに伝える。森びとの画面に内容が出て、森びとが編集したあとに、管理者が確認を終えると、案内が消える(FR-116、FR-136)」 |
+| FR-352 | SYS-035、AUTH-039、AUTH-041、ENT-042、SCR-046、SCR-049 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「管理者は、新しく公開した商品を確認し、気づいた点を森びとに伝える。森びとの画面に内容が出て、森びとが編集したあとに、管理者が確認を終えると、案内が消える(FR-116、FR-136)」 |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -11,14 +12,17 @@ import {
   clickInAdminMenu,
   clickSettingRow,
   enrollFirstFactor,
+  logInAsMember,
 } from "../support/e2e-member";
 import {
   clearStripePaymentsStopped,
   createProducer,
   setProducerLegalNotice,
+  setProducerPage,
   setStripeAccountState,
   setStripePaymentsStoppedAt,
 } from "../support/producer-fixtures";
+import { clearProductChecks, createProduct } from "../support/product-fixtures";
 import {
   createTestAnonClient,
   createTestSupabase,
@@ -28,6 +32,7 @@ import {
 // 生産者の一覧(SCR-047)から生産者の詳細(SCR-048)を開き、オーナーがアプリケーション手数料の率を変える流れと、
 // 管理者が運賃表を取り込む流れ(SCR-050。FR-029)を、本番と同じビルドで、画面から確かめる(基本設計書の TST-003)。
 // 管理者のダッシュボード(SCR-046)の、Stripe が支払いの受け付けを止めている生産者の件数(FR-136。Issue #484)も、ここで確かめる。
+// 新しく公開した商品の確認と、気づいた点を森びとに伝える流れ(Issue #466)も、ダッシュボードの件数を使うため、ここで確かめる。
 // オーナーは1人だけで、運賃表とダッシュボードの件数もサイトに1つだけのため、このファイルは、ほかの E2E テストが終わってから動かす
 // (playwright.config.ts の chromium-serial。TST-023)。ファイルの中のテストも、順に動かす。
 // Next.js は、前に開いたページを見えない状態で残すため、登録の情報の値は、詳細のページの項目(dd)から探す。
@@ -176,6 +181,8 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
   const staff = await createStaff(db, { password });
   await clearStripePaymentsStopped();
   // 止まった生産者(求めと期限がある)、売上の受け取りの登録をまだ終えていない生産者、止まったあとに役割が外れた生産者。
+  // ダッシュボードの、商品の2つの行も、0件にする(ほかのテストが、画面から公開した商品を、確認済みにする)。
+  await clearProductChecks(staff.adminId);
   const stopped = await createProducer(db);
   const notOnboarded = await createProducer(db);
   const removed = await createProducer(db, { removed: true });
@@ -279,6 +286,239 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
   });
   await clickInAdminMenu(page, "ダッシュボード");
   await expect(row).toContainText("0件");
+});
+
+test("管理者は、新しく公開した商品を確認し、気づいた点を森びとに伝える。森びとの画面に内容が出て、森びとが編集したあとに、管理者が確認を終えると、案内が消える(FR-116、FR-136)", async ({
+  page,
+  browser,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  await clearStripePaymentsStopped();
+  await clearProductChecks(staff.adminId);
+  // 支払いの受け付けが有効な森びとと、新しく公開した、まだ確認していない商品を2つ作る。
+  const producer = await createProducer(db, { password });
+  await setStripeAccountState(producer.producerId, {
+    requirementsDue: false,
+    requirementsDeadline: null,
+    paymentsEnabled: true,
+  });
+  await setProducerPage(producer.producerId, {
+    displayName: "確認の確かめ農園",
+  });
+  const word = `e2e${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+  const firstName = `${word} とうもろこし`;
+  const secondName = `${word} たまご`;
+  await createProduct(producer.producerId, {
+    name: firstName,
+    status: "published",
+    publishedAt: new Date(Date.now() - 60 * 60 * 1000),
+    adminChecked: false,
+  });
+  const secondId = await createProduct(producer.producerId, {
+    name: secondName,
+    status: "published",
+    adminChecked: false,
+  });
+  const noteBody =
+    "内容量が、名前と説明で違います。\nどちらが正しいか、ご確認ください。";
+
+  await signInAsAdmin(page, staff);
+  const main = page.getByRole("main");
+  const todo = main.getByRole("list", { name: "対応が必要なものの種類" });
+  const uncheckedRow = todo.getByRole("link", {
+    name: /新しく公開した商品\(まだ確認していないもの\)/,
+  });
+  const editedRow = todo.getByRole("link", {
+    name: /気づいた点を伝えたあとに、森びとが編集した商品/,
+  });
+
+  // ダッシュボードに、まだ確認していない商品の件数が出る。行を押すと、「商品管理」で、その商品だけを示す。
+  await expect(uncheckedRow).toContainText("2件");
+  await expect(uncheckedRow).toContainText("商品管理");
+  await expect(editedRow).toContainText("0件");
+  await expect(
+    main.getByText("今、対応が必要なものはありません。"),
+  ).toHaveCount(0);
+  await uncheckedRow.click();
+  await expect(page).toHaveURL(/\/admin\/products\?filter=unchecked$/);
+  await expect(
+    main.getByRole("heading", { level: 2, name: "新しく公開した商品(2)" }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "商品管理のすべてを見る" }),
+  ).toBeVisible();
+  await expect(main.getByRole("search")).toHaveCount(0);
+  const unchecked = main.getByRole("list", { name: "新しく公開した商品" });
+  // 公開した日時の古い順に並ぶ。
+  await expect(unchecked.getByRole("listitem")).toHaveCount(2);
+  await expect(unchecked.getByRole("listitem").first()).toContainText(
+    firstName,
+  );
+  await expect(unchecked.getByRole("listitem").first()).toContainText(
+    "森びと: 確認の確かめ農園",
+  );
+
+  // 1つ目の商品を開き、「確認した」を押すと、並びから外れる。
+  await unchecked.getByRole("link", { name: new RegExp(firstName) }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "商品の詳細" }),
+  ).toBeVisible();
+  await expect(
+    main.getByText("新しく公開した商品です。まだ確認していません。"),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "確認した" }).click();
+  await expect(page).toHaveURL(/\/admin\/products\?result=checked$/);
+  await expect(
+    page.getByRole("status").filter({ hasText: "商品を確認済みにしました。" }),
+  ).toBeVisible();
+  await expect(unchecked.getByRole("listitem")).toHaveCount(1);
+  await expect(unchecked).not.toContainText(firstName);
+
+  // 2つ目の商品を開く。内容を入れないと、気づいた点を伝えられない。
+  await unchecked.getByRole("link", { name: new RegExp(secondName) }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/products/${secondId}$`));
+  await main.getByRole("button", { name: "森びとに伝える" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "内容を入力してください。" }),
+  ).toBeVisible();
+
+  // 内容を入れて伝えると、記録が出て、商品は確認済みになる。森びとへの通知が、1件記録される。
+  await main.getByLabel("気づいた点").fill(noteBody);
+  await main.getByRole("button", { name: "森びとに伝える" }).click();
+  await expect(page).toHaveURL(/\?result=note_sent$/);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "気づいた点を、森びとに伝えました。" }),
+  ).toBeVisible();
+  await expect(
+    main.getByText("気づいた点を、森びとに伝えています"),
+  ).toBeVisible();
+  await expect(
+    main.getByText("どちらが正しいか、ご確認ください。"),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: "森びとに伝える" }),
+  ).toHaveCount(0);
+  const notifications = await db
+    .from("sent_notifications")
+    .select("id")
+    .eq("kind", "product_admin_note")
+    .eq("recipient_producer_id", producer.producerId);
+  expect(notifications.error).toBeNull();
+  expect(notifications.data).toHaveLength(1);
+
+  // ダッシュボードの件数は、どちらも0件になる(伝えた商品は、森びとが編集するまで、数えない)。
+  await clickInAdminMenu(page, "ダッシュボード");
+  await expect(uncheckedRow).toContainText("0件");
+  await expect(editedRow).toContainText("0件");
+  await expect(
+    main.getByText("今、対応が必要なものはありません。"),
+  ).toBeVisible();
+
+  // 森びとの「お知らせ」のページに、気づいた点が届いている商品が、1行で出る。内容は、ここには出ない。
+  const producerContext = await browser.newContext();
+  const producerPage = await producerContext.newPage();
+  await logInAsMember(producerPage, producer.email, password);
+  await expect(producerPage).toHaveURL(/\/second-factor(\?|$)/);
+  await enrollFirstFactor(producerPage, producer.email);
+  await producerPage.goto("/producer");
+  const producerMain = producerPage.getByRole("main");
+  const noticeRows = producerMain.getByRole("list", {
+    name: "気づいた点が届いている商品",
+  });
+  await expect(noticeRows.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    producerMain.getByText("今、お知らせはありません。"),
+  ).toHaveCount(0);
+  await expect(
+    producerMain.getByText("どちらが正しいか、ご確認ください。"),
+  ).toHaveCount(0);
+
+  // 行を押すと、商品を編集する画面に、内容と、修正するかどうかは森びとが決めることが出る。
+  await noticeRows.getByRole("link", { name: secondName }).click();
+  await expect(producerPage).toHaveURL(
+    new RegExp(`/producer/products/${secondId}$`),
+  );
+  const editNote = producerMain.getByRole("note").filter({
+    hasText: "森町マルシェから、気づいた点が届いています",
+  });
+  await expect(editNote).toContainText("どちらが正しいか、ご確認ください。");
+  await expect(editNote).toContainText(
+    "修正するかどうかは、あなたが決めてください。",
+  );
+
+  // 森びとが、商品を編集して保存する。商品の一覧の、その商品にも、内容が出ている。
+  await producerMain
+    .getByRole("textbox", { name: "商品の名前" })
+    .fill(`${secondName} 6個`);
+  await producerMain.getByRole("button", { name: "変更を保存する" }).click();
+  await expect(producerMain.getByText("変更を保存しました。")).toBeVisible();
+  await producerPage.goto("/producer/products");
+  await expect(
+    producerPage
+      .getByRole("main")
+      .getByRole("note")
+      .filter({ hasText: "森町マルシェから、気づいた点が届いています" }),
+  ).toHaveCount(1);
+
+  // 管理者のダッシュボードに、森びとが編集した商品の件数が出る。行を押すと、「商品管理」で、森びとが編集した商品だけを示す。
+  await page.reload();
+  await expect(editedRow).toContainText("1件");
+  await editedRow.click();
+  await expect(page).toHaveURL(/\/admin\/products\?filter=edited$/);
+  await expect(
+    main.getByRole("heading", {
+      level: 2,
+      name: "気づいた点を伝えたあとに、森びとが編集した商品(1)",
+    }),
+  ).toBeVisible();
+  const noted = main.getByRole("list", { name: "気づいた点を伝えた商品" });
+  const notedItem = noted
+    .getByRole("listitem")
+    .filter({ hasText: `${secondName} 6個` });
+  await expect(noted.getByRole("listitem")).toHaveCount(1);
+  await expect(notedItem).toContainText("森びとが、伝えたあとに編集しました");
+  await expect(notedItem).toContainText("どちらが正しいか、ご確認ください。");
+
+  // 商品を開いて「確認した」を押すと終わり、並びから外れる。
+  await notedItem.getByRole("link").click();
+  await expect(
+    main.getByText("森びとが、伝えたあとに商品を編集しました"),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "確認した" }).click();
+  await expect(page).toHaveURL(/\/admin\/products\?result=note_closed$/);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "気づいた点の確認を終えました。" }),
+  ).toBeVisible();
+  await expect(
+    main.getByText("気づいた点を伝えて、確認を待っている商品はありません。"),
+  ).toBeVisible();
+
+  // 森びとの画面の案内は、消える。
+  await producerPage.reload();
+  await expect(
+    producerPage
+      .getByRole("main")
+      .getByRole("note")
+      .filter({ hasText: "森町マルシェから、気づいた点が届いています" }),
+  ).toHaveCount(0);
+  await producerPage.goto("/producer");
+  await expect(
+    producerPage.getByRole("main").getByText("今、お知らせはありません。"),
+  ).toBeVisible();
+
+  // 商品の詳細には、確認済みであることと、伝えた記録が残る。森びとの商品の画面には、確認したことは出ない。
+  await page.goto(`/admin/products/${secondId}`);
+  await expect(main.getByText(/^確認済み\(/)).toBeVisible();
+  await expect(
+    main.getByRole("heading", { level: 3, name: "気づいた点を伝えた記録" }),
+  ).toBeVisible();
+  await expect(main.getByText(`伝えた管理者: ${staff.email}`)).toBeVisible();
+  await producerContext.close();
 });
 
 test("ログインしていない人は、生産者の詳細を開けず、管理者の入口へ移る(AUTH-008)", async ({

@@ -351,6 +351,76 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"product_admin_checks": {
+                  Row: {
+                    "checked_at": string,"checked_by_admin_id": string,"product_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checked_at"?: string,"checked_by_admin_id": string,"product_id": string
+                  }
+                  Update: {
+                    "checked_at"?: string,"checked_by_admin_id"?: string,"product_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_admin_checks_checked_by_admin_id_fkey"
+      columns: ["checked_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_admin_checks_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: true
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"product_admin_notes": {
+                  Row: {
+                    "body": string,"closed_at": string | null,"closed_by_admin_id": string | null,"id": string,"notification_id": string,"producer_id": string,"product_id": string,"product_name": string,"sent_at": string,"sent_by_admin_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"closed_at"?: string | null,"closed_by_admin_id"?: string | null,"id"?: string,"notification_id": string,"producer_id": string,"product_id": string,"product_name": string,"sent_at"?: string,"sent_by_admin_id": string
+                  }
+                  Update: {
+                    "body"?: string,"closed_at"?: string | null,"closed_by_admin_id"?: string | null,"id"?: string,"notification_id"?: string,"producer_id"?: string,"product_id"?: string,"product_name"?: string,"sent_at"?: string,"sent_by_admin_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_admin_notes_closed_by_admin_id_fkey"
+      columns: ["closed_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_admin_notes_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: true
+      referencedRelation: "sent_notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_admin_notes_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_admin_notes_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_admin_notes_sent_by_admin_id_fkey"
+      columns: ["sent_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"product_hide_records": {
                   Row: {
                     "action": string,"changed_at": string,"changed_by_admin_id": string,"id": string,"notification_id": string | null,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped": boolean | null,"restored_status": string | null
@@ -1046,6 +1116,17 @@ isOneToOne: true
 "producer_update_page_article":
 { Args: { "p_article_id": string,"p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
                            },
+"product_admin_check":
+{ Args: { "p_auth_user_id": string,"p_product_id": string,"p_session_id": string }; Returns: string
+                           },
+"product_admin_close_note":
+{ Args: { "p_auth_user_id": string,"p_product_id": string,"p_session_id": string }; Returns: string
+                           },
+"product_admin_count_checks":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "notes_edited": number,"unchecked": number
+            }[]
+                           },
 "product_admin_hide":
 { Args: { "p_auth_user_id": string,"p_product_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["product_hide_result"]
                           SetofOptions: {
@@ -1059,11 +1140,34 @@ isOneToOne: true
               "edited_at": string,"hidden_at": string,"hidden_reason": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"status": string,"stock": number,"total_count": number
             }[]
                            },
+"product_admin_list_check_records":
+{ Args: { "p_product_id": string }; Returns: {
+              "body": string,"closed_at": string,"closed_by_email": string,"edited_at": string,"kind": string,"recorded_at": string,"recorded_by_email": string
+            }[]
+                           },
 "product_admin_list_hide_records":
 { Args: { "p_product_id": string }; Returns: {
               "action": string,"changed_at": string,"changed_by_email": string,"reason": string
             }[]
                            },
+"product_admin_list_open_notes":
+{ Args: { "p_limit": number,"p_offset": number,"p_only_edited": boolean }; Returns: {
+              "body": string,"edited_at": string,"hidden_at": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"sent_at": string,"status": string,"stock": number,"total_count": number
+            }[]
+                           },
+"product_admin_list_unchecked":
+{ Args: { "p_limit": number,"p_offset": number }; Returns: {
+              "id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"published_at": string,"sales_stopped": boolean,"stock": number,"total_count": number
+            }[]
+                           },
+"product_admin_send_note":
+{ Args: { "p_auth_user_id": string,"p_body": string,"p_product_id": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["product_admin_note_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "product_admin_note_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "product_admin_unhide":
 { Args: { "p_auth_user_id": string,"p_product_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["product_hide_result"]
                           SetofOptions: {
@@ -1164,6 +1268,8 @@ isOneToOne: true
                         "status": string | null,"notification_ids": (string)[] | null
                       },"producer_page_publish_result": {
                         "status": string | null,"missing_fields": (string)[] | null
+                      },"product_admin_note_result": {
+                        "status": string | null,"notification_ids": (string)[] | null
                       },"product_hide_result": {
                         "status": string | null,"notification_ids": (string)[] | null
                       },"product_save_result": {

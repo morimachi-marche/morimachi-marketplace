@@ -5,6 +5,7 @@ import {
   producerPageHiddenMail,
   producerPageUnhiddenMail,
   producerStripeRequirementsMail,
+  productAdminNoteMail,
   productHiddenMail,
   productUnhiddenMail,
   secondFactorAllRemovedMail,
@@ -202,6 +203,30 @@ describe("producerPageUnhiddenMail", () => {
 });
 
 // 商品の公開停止と、解除した通知(IF-082)の文面。商品の名前、理由、解除したときの商品の状態は、公開停止の記録に残した値である(IF-105)。
+describe("productAdminNoteMail", () => {
+  it("商品の名前、気づいた点の内容、公開のままであること、修正するかどうかは森びとが決めること、商品の更新の画面へのリンクを書く", () => {
+    const productUrl = "https://example.com/producer/products/p1";
+    const mail = productAdminNoteMail(
+      "p@example.com",
+      "平飼い たまご 10個",
+      "内容量が、名前と説明で違います。\nご確認ください。",
+      productUrl,
+    );
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「平飼い たまご 10個」について、気づいた点をお伝えします",
+    );
+    expect(mail.text).toContain("商品は、公開されたままです。");
+    // 内容のすぐあとに、修正するかどうかは森びとが決めることを書く(修正を求める通知と受け取られないため)。
+    expect(mail.text).toContain(
+      "気づいた点:\n内容量が、名前と説明で違います。\nご確認ください。\n\n修正するかどうかは、あなたが決めてください。",
+    );
+    expect(mail.text).toContain(productUrl);
+    expect(mail.text).not.toContain("公開停止");
+  });
+});
+
 describe("productHiddenMail", () => {
   const productUrl = "https://example.com/producer/products/p1";
 

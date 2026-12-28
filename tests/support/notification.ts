@@ -15,6 +15,7 @@ import {
   getProducerRecipient,
   getProducerStripeNoticeRecipient,
 } from "@/modules/producer/notification-recipients";
+import { getProductAdminNoteRecipient } from "@/modules/product/product-check";
 import { getProductHideNoticeRecipient } from "@/modules/product/product-hide";
 import type { MailSender } from "@/modules/notification/mail-sender";
 import type { NotificationDeps } from "@/modules/notification/send";
@@ -98,6 +99,15 @@ export function createTestNotificationDeps(
         getProducerPageHideNoticeRecipient(producerReadDeps, notificationId),
       getProductHideNoticeRecipient: (notificationId) =>
         getProductHideNoticeRecipient(
+          {
+            db,
+            getProducerRecipient: (producerId) =>
+              getProducerRecipient(producerReadDeps, producerId),
+          },
+          notificationId,
+        ),
+      getProductAdminNoteRecipient: (notificationId) =>
+        getProductAdminNoteRecipient(
           {
             db,
             getProducerRecipient: (producerId) =>

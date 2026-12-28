@@ -18,6 +18,7 @@ import {
 
 import { PRODUCER_PAYOUT_PATH } from "../producer-paths";
 import { DeleteDraftButton } from "./delete-draft-button";
+import { AdminNoteNotice } from "./admin-note-notice";
 import { HiddenProductNotice } from "./hidden-notice";
 import {
   archiveProductAction,
@@ -49,7 +50,10 @@ export function ProductListView({
   message,
   paymentsStopped,
   hideReasons,
+  adminNotes,
 }: {
+  // 森町マルシェから届いている、気づいた点(Issue #466)。商品の id ごと。届いていないときは、空である。
+  adminNotes: Record<string, { body: string; sentAt: string }>;
   // 今のタブの、今のページの商品。
   products: ProductSummary[];
   // 管理者が公開停止にしている商品(FR-177)。どのタブにも入れず、タブの上に、理由と一緒に示す(FR-180)。
@@ -125,6 +129,7 @@ export function ProductListView({
                 view={view}
                 siteUrl={siteUrl}
                 hideReason={hideReasons[item.productId] ?? null}
+                adminNote={adminNotes[item.productId] ?? null}
               />
             ))}
           </ul>
@@ -158,6 +163,7 @@ export function ProductListView({
                 view={view}
                 siteUrl={siteUrl}
                 hideReason={hideReasons[item.productId] ?? null}
+                adminNote={adminNotes[item.productId] ?? null}
               />
             ))}
           </ul>
@@ -245,7 +251,10 @@ export function ProductItem({
   view,
   siteUrl,
   hideReason,
+  adminNote,
 }: {
+  // 森町マルシェから届いている、気づいた点。届いていないときは null。
+  adminNote: { body: string; sentAt: string } | null;
   product: ProductSummary;
   page: number;
   view: OwnProductsView;
@@ -322,6 +331,14 @@ export function ProductItem({
             </TextLink>
           </p>
         </HiddenProductNotice>
+      ) : null}
+      {/* 公開停止の商品では、公開停止の案内だけを示す(修正しなければ解除されないため、気づいた点の案内と並べない) */}
+      {adminNote && !hidden ? (
+        <AdminNoteNotice
+          body={adminNote.body}
+          sentAt={adminNote.sentAt}
+          className="mt-3"
+        />
       ) : null}
       {published && product.salesStopped ? (
         <SalesStopNote {...noteTarget} />

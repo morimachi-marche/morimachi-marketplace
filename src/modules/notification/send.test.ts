@@ -14,6 +14,7 @@ import {
   createProducer,
 } from "../../../tests/support/producer-fixtures";
 import {
+  addProductAdminNote,
   addProductHideNotice,
   createProduct,
 } from "../../../tests/support/product-fixtures";
@@ -221,6 +222,45 @@ describe("sendNotification", () => {
       `${testSiteUrl}/producer/products/${productId}`,
     );
     expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer-terms`);
+  });
+
+  it("気づいた点を伝える通知には、記録に残した商品の名前と内容と、商品の更新の画面へのリンクを入れる", async () => {
+    const producer = await createProducer(db);
+    const productId = await createProduct(producer.producerId, {
+      name: "今の名前",
+      status: "published",
+    });
+    const notificationId = await addProductAdminNote(
+      db,
+      {
+        productId,
+        producerId: producer.producerId,
+        name: "伝えたときの名前",
+      },
+      "内容量が、名前と説明で違います。\n2行目",
+    );
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, notificationId)).toBe("sent");
+
+    expect(delivered[0].mail.to).toBe(producer.email);
+    // 商品の名前は、記録に残した、伝えたときの名前である(IF-105)。
+    expect(delivered[0].mail.subject).toBe(
+      "【森町マルシェ】商品「伝えたときの名前」について、気づいた点をお伝えします",
+    );
+    expect(delivered[0].mail.text).toContain(
+      "気づいた点:\n内容量が、名前と説明で違います。\n2行目",
+    );
+    expect(delivered[0].mail.text).toContain(
+      "修正するかどうかは、あなたが決めてください。",
+    );
+    expect(delivered[0].mail.text).toContain(
+      `${testSiteUrl}/producer/products/${productId}`,
+    );
   });
 
   it("商品の公開停止を解除した通知には、理由と、記録に残した、解除したときの商品の状態を入れる(IF-082、FR-224)", async () => {
@@ -525,6 +565,7 @@ describe("sendNotification", () => {
       getProducerStripeNoticeRecipient: async () => null,
       getProducerPageHideNoticeRecipient: async () => null,
       getProductHideNoticeRecipient: async () => null,
+      getProductAdminNoteRecipient: async () => null,
     };
 
     expect(await sendNotification(deps, application.notificationId)).toBe(

@@ -7,16 +7,23 @@ import {
   ADMIN_PRODUCTS_PAGE_SIZE,
   getAdminProduct,
   listAdminProducts,
+  listNotedProducts,
+  listUncheckedProducts,
   productPhotoUrl,
 } from "@/modules/product";
 import { getProducerProfile } from "@/modules/producer";
 
 import { adminAccessToken } from "../access-token";
-import { AdminProductListView } from "./admin-product-list-view";
 import {
+  AdminProductFilteredView,
+  AdminProductListView,
+} from "./admin-product-list-view";
+import {
+  adminProductCheckMessage,
   adminProductPath,
   adminProductsPath,
   productIdFromSearchInput,
+  readAdminProductsFilter,
 } from "./state";
 
 export const metadata: Metadata = {
@@ -24,8 +31,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// 管理者の「商品」のページ(SCR-049)。管理者が公開停止にしている商品を並べ、商品を、名前か、商品ページのアドレスでさがす。
+// 管理者の「商品管理」のページ(SCR-049)。新しく公開した商品のうち、まだ確認していないものと、気づいた点を伝えた商品(Issue #466)、
+// 管理者が公開停止にしている商品を並べ、商品を、名前か、商品ページのアドレスでさがす。
 // 森びとの詳細(SCR-048)からは、その森びとの商品だけを並べて開く(?producer=)。
+// ダッシュボード(SCR-046)の件数からは、件数に入っている商品だけを並べて開く(?filter=。FR-136)。
 // 開いただけでは、何も変えない。2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。
 export default function AdminProductsPage({
   searchParams,
@@ -47,7 +56,34 @@ async function Products({
   searchParams,
 }: Pick<PageProps<"/admin/products">, "searchParams">) {
   const accessToken = await adminAccessToken();
-  const { q, producer: producerParam, page: pageParam } = await searchParams;
+  const {
+    q,
+    producer: producerParam,
+    page: pageParam,
+    result,
+    filter: filterParam,
+  } = await searchParams;
+
+  // ダッシュボードの件数から開いたときは、その商品だけを読んで並べる。
+  const filter = readAdminProductsFilter(filterParam);
+  if (filter === "unchecked") {
+    return (
+      <AdminProductFilteredView
+        filter="unchecked"
+        unchecked={await listUncheckedProducts(accessToken)}
+        photoUrl={productPhotoUrl}
+      />
+    );
+  }
+  if (filter === "edited") {
+    return (
+      <AdminProductFilteredView
+        filter="edited"
+        noted={await listNotedProducts(accessToken, { onlyEdited: true })}
+        photoUrl={productPhotoUrl}
+      />
+    );
+  }
   const producerId =
     typeof producerParam === "string" && UUID_PATTERN.test(producerParam)
       ? producerParam
@@ -72,7 +108,9 @@ async function Products({
   const page =
     Number.isSafeInteger(pageNumber) && pageNumber >= 1 ? pageNumber : 1;
 
-  const [hidden, listed, profile] = await Promise.all([
+  const [unchecked, noted, hidden, listed, profile] = await Promise.all([
+    listUncheckedProducts(accessToken),
+    listNotedProducts(accessToken),
     listAdminProducts(accessToken, { onlyHidden: true, page: 1 }),
     // 商品の並びは、言葉を入れてさがしたときと、森びとの詳細から移ってきたときだけ読む。
     keywordError || (!keyword && !producerId)
@@ -95,6 +133,9 @@ async function Products({
 
   return (
     <AdminProductListView
+      unchecked={unchecked}
+      noted={noted}
+      message={adminProductCheckMessage(result)}
       hidden={hidden.products}
       products={listed.products}
       total={listed.total}

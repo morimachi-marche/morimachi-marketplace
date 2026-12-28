@@ -39,6 +39,21 @@ export function adminProductUnhidePath(productId: string): string {
   return `${adminProductPath(productId)}/visibility/unhide`;
 }
 
+// ダッシュボード(SCR-046)の件数から開いたときの、「商品管理」のページ(?filter=)。件数に入っている商品だけを並べる
+// (ダッシュボードの件数と、開いた先に並ぶ数を、同じにするため。森びとの一覧の ?filter=payments_stopped と同じ形)。
+//   unchecked: 新しく公開した商品のうち、まだ確認していないもの。
+//   edited: 気づいた点を伝えたあとに、森びとが編集した商品。
+export type AdminProductsFilter = "unchecked" | "edited";
+
+export const ADMIN_UNCHECKED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=unchecked`;
+export const ADMIN_EDITED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=edited`;
+
+export function readAdminProductsFilter(
+  value: string | string[] | undefined,
+): AdminProductsFilter | null {
+  return value === "unchecked" || value === "edited" ? value : null;
+}
+
 // さがす欄に入れた文字から、商品の id を読む。商品ページのアドレス(…/products/<id>)か、id そのものを貼ったときに返す。
 // 苦情に書かれた商品ページのアドレスを、そのまま貼って開けるようにするためである。どちらでもないときは、null を返す。
 export function productIdFromSearchInput(input: string): string | null {
@@ -86,3 +101,48 @@ export const ADMIN_PRODUCT_RESULTS = {
   not_published: PRODUCT_HIDE_MESSAGES.archived,
   removed: PRODUCT_HIDE_MESSAGES.removed,
 } as const;
+
+// 気づいた点を森びとに伝えるフォームの状態(Issue #466)。伝えたときと、相手の状態が違ったときは、詳細のページへ移るため、状態は返さない。
+//   idle: まだ送っていない。
+//   invalid_body: 内容が空か、長すぎる。
+export type ProductNoteFormState =
+  { status: "idle" } | { status: "invalid_body" };
+
+export const initialProductNoteFormState: ProductNoteFormState = {
+  status: "idle",
+};
+
+export const PRODUCT_NOTE_MESSAGES = {
+  body_required: "内容を入力してください。",
+  body_too_long: "長すぎます。短くしてください。",
+} as const;
+
+// 商品の確認と、気づいた点の操作のあとに示す結果(?result=)。
+//   checked: 確認済みにした。already_checked: すでに確認済みだったため、何も変えなかった。
+//   note_sent: 気づいた点を伝えた。note_already_open: 終えていない気づいた点があるため、伝えなかった。
+//   note_unavailable: お客さんに表示されていない商品のため、伝えなかった。
+//   note_closed: 気づいた点を終えた。note_not_open: 終えていない気づいた点がないため、何も変えなかった。
+export const ADMIN_PRODUCT_CHECK_RESULTS = {
+  checked: "商品を確認済みにしました。",
+  already_checked: "この商品は、すでに確認済みのため、何も変えていません。",
+  note_sent:
+    "気づいた点を、森びとに伝えました。森びとには、メールと、森びとの画面で知らせます。",
+  note_already_open:
+    "この商品には、すでに気づいた点を伝えています。「確認した」を押して終えてから、伝えてください。",
+  note_unavailable:
+    "この商品は、お客さんに表示されていないため、気づいた点を伝えられません。",
+  note_closed: "気づいた点の確認を終えました。森びとの画面の案内は、消えます。",
+  note_not_open:
+    "この商品には、確認を待っている気づいた点がないため、何も変えていません。",
+} as const;
+
+export function adminProductCheckMessage(
+  result: string | string[] | undefined,
+): string | null {
+  return typeof result === "string" &&
+    Object.hasOwn(ADMIN_PRODUCT_CHECK_RESULTS, result)
+    ? ADMIN_PRODUCT_CHECK_RESULTS[
+        result as keyof typeof ADMIN_PRODUCT_CHECK_RESULTS
+      ]
+    : null;
+}

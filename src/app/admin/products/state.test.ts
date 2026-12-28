@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADMIN_EDITED_PRODUCTS_PATH,
+  ADMIN_PRODUCT_CHECK_RESULTS,
+  ADMIN_UNCHECKED_PRODUCTS_PATH,
+  adminProductCheckMessage,
   adminProductHidePath,
   adminProductPath,
   adminProductPreviewPath,
   adminProductsPath,
   adminProductUnhidePath,
   productIdFromSearchInput,
+  readAdminProductsFilter,
 } from "./state";
 
 // 管理者の「商品」のページ(SCR-049)の、道と、さがす欄に貼られた商品ページのアドレスの読み取り。
@@ -82,4 +87,39 @@ describe("productIdFromSearchInput", () => {
       expect(productIdFromSearchInput(input)).toBeNull();
     },
   );
+});
+
+describe("ダッシュボードの件数から開く道", () => {
+  it("「商品管理」のページを、件数に入っている商品だけを並べる形で開く", () => {
+    expect(ADMIN_UNCHECKED_PRODUCTS_PATH).toBe(
+      "/admin/products?filter=unchecked",
+    );
+    expect(ADMIN_EDITED_PRODUCTS_PATH).toBe("/admin/products?filter=edited");
+  });
+
+  it("知っている絞り込みだけを読み、ほかの値、並び、値がないときは、null を返す", () => {
+    expect(readAdminProductsFilter("unchecked")).toBe("unchecked");
+    expect(readAdminProductsFilter("edited")).toBe("edited");
+    expect(readAdminProductsFilter("payments_stopped")).toBeNull();
+    expect(readAdminProductsFilter(["edited"])).toBeNull();
+    expect(readAdminProductsFilter(undefined)).toBeNull();
+  });
+});
+
+describe("adminProductCheckMessage", () => {
+  it("確認と、気づいた点の操作の結果を、文にする", () => {
+    expect(adminProductCheckMessage("checked")).toBe(
+      ADMIN_PRODUCT_CHECK_RESULTS.checked,
+    );
+    expect(adminProductCheckMessage("note_closed")).toBe(
+      ADMIN_PRODUCT_CHECK_RESULTS.note_closed,
+    );
+  });
+
+  it("知らない値、並び、値がないときは、null を返す", () => {
+    expect(adminProductCheckMessage("hidden")).toBeNull();
+    expect(adminProductCheckMessage("toString")).toBeNull();
+    expect(adminProductCheckMessage(["checked"])).toBeNull();
+    expect(adminProductCheckMessage(undefined)).toBeNull();
+  });
 });
