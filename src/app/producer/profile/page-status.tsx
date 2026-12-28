@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
+import { CopyUrlButton, ShareButton } from "@/components/share-button";
 import { StatusBadge } from "@/components/status-badge";
 import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
@@ -12,7 +13,8 @@ import { missingFieldLinks, PAGE_PREVIEW_PATH, PAGE_STATUS_ID } from "./state";
 
 // 森びとのページが公開中か、準備中か、公開停止かと、公開の操作を示す(FR-294、FR-301、FR-334、FR-335)。
 // 準備中: プレビューと「ページを公開する」。公開の5つの項目が足りないときは、足りない項目を並べ(押すとその欄に移る)、公開のボタンは押せない。
-// 公開中: 自分のページへのリンクと「準備中にする」。
+// 公開中: 自分のページへのリンク、ページを知らせる「シェアする」と「URL をコピー」(FR-309)、「準備中にする」。
+// 「シェアする」は、公開中にだけ示す。準備中と公開停止のページは、広めても、お客さんには「準備中」と表示されるためである。
 // 公開停止: 管理者だけが解除できるため、公開の操作は出さない。解除されると、公開停止にする前の状態に戻る(FR-305)。
 // 公開停止の理由は、この画面のいちばん上の帯(PageHiddenNotice)に示す。
 export function PageStatus({
@@ -20,6 +22,8 @@ export function PageStatus({
   published,
   missing,
   pagePath,
+  pageUrl,
+  shareText,
   result,
 }: {
   state: ProducerPageState;
@@ -27,6 +31,9 @@ export function PageStatus({
   published: boolean;
   missing: PagePublishField[];
   pagePath: string;
+  // 森びとのページの URL(https から)と、「シェアする」に添える文。
+  pageUrl: string;
+  shareText: string;
   // 公開の操作の結果の文。ないときは null。
   result: string | null;
 }) {
@@ -94,7 +101,24 @@ export function PageStatus({
         >
           自分のページを見る
         </TextLink>
-        <div>
+        <section
+          aria-labelledby="producer-share-heading"
+          className="flex flex-col gap-3 border-t border-border pt-3"
+        >
+          <h3 id="producer-share-heading" className="font-bold">
+            あなたのページを、Instagram や LINE で知らせましょう
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            <ShareButton
+              url={pageUrl}
+              text={shareText}
+              variant="primary"
+              fullWidth
+            />
+            <CopyUrlButton url={pageUrl} fullWidth />
+          </div>
+        </section>
+        <div className="border-t border-border pt-3">
           <UnpublishPage />
         </div>
       </div>

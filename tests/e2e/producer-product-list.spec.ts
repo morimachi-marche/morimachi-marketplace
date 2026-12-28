@@ -111,27 +111,17 @@ test("森びとは、商品の一覧で状態の札を見て、販売を止め�
   await expect(
     main.getByRole("link", { name: "商品を登録する" }),
   ).toHaveAttribute("href", "/producer/products/new");
-  // 森びとのページが準備中の間は、シェアの代わりに、公開への案内を示す。
-  const guide = main.getByRole("region", {
-    name: "ページを公開すると、Instagram や LINE で知らせられます",
-  });
+  // 森びとのページを知らせる枠は、この画面には置かない(FR-309。森びとの情報の画面に置く)。準備中でも、公開中でも同じ。
+  await expect(main.getByText("知らせましょう")).toHaveCount(0);
   await expect(
-    guide.getByRole("link", { name: "森びとの情報を入れて、公開する" }),
-  ).toHaveAttribute("href", "/producer/profile");
-  await expect(guide.getByRole("button")).toHaveCount(0);
-  // ページが公開中のときは、「シェアする」と「URL をコピー」を置く(FR-309)。
+    main.getByRole("link", { name: "森びとの情報を入れて、公開する" }),
+  ).toHaveCount(0);
   await setProducerPage(producer.producerId, { displayName: "見本農園" });
   await page.reload();
-  const share = main.getByRole("region", {
-    name: "あなたのページを、Instagram や LINE で知らせましょう",
-  });
-  await expect(share.getByRole("button", { name: "シェアする" })).toBeVisible();
+  await expect(main.getByText("知らせましょう")).toHaveCount(0);
   await expect(
-    share.getByRole("button", { name: "URL をコピー" }),
-  ).toBeVisible();
-  await expect(
-    share.getByRole("link", { name: "自分のページを見る" }),
-  ).toHaveAttribute("href", `/producers/${producer.producerId}`);
+    main.getByRole("link", { name: "自分のページを見る" }),
+  ).toHaveCount(0);
 
   // 「公開中」のタブには、公開した商品だけが並ぶ。下書きは「下書き」のタブにある(FR-325)。
   const tabs = viewTabs(page);

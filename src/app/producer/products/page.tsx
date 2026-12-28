@@ -5,11 +5,6 @@ import { Suspense } from "react";
 import { requireEnv } from "@/lib/env";
 import { requireProducer } from "@/lib/current-producer";
 import {
-  getProducerPage,
-  getProducerProfile,
-  producerPageState,
-} from "@/modules/producer";
-import {
   listOwnProducts,
   OWN_PRODUCTS_PAGE_SIZE,
   SALES_STOP_NOTE_MAX_LENGTH,
@@ -28,7 +23,8 @@ export const metadata: Metadata = {
 };
 
 // 商品の一覧(SCR-037)。森びとが、自分の商品の状態を一目で見て、編集する、コピーする、販売を止める・再開する(お客さんへの一言。FR-326)、
-// シェアする、非公開にする・公開する、下書きを削除する操作を、ここから行う(FR-033、FR-308、FR-309、FR-313、FR-323、FR-324)。
+// 商品ページをシェアする、非公開にする・公開する、下書きを削除する操作を、ここから行う(FR-033、FR-308、FR-309、FR-313、FR-323、FR-324)。
+// 森びとのページを知らせる操作は、ここには置かず、森びとの情報の画面(SCR-039)に置く(この画面は、商品の登録と編集だけにするため)。
 // 商品の登録(SCR-038)も、ここから開く。タブで、公開中、非公開(?view=private)、下書き(?view=draft)に分ける(FR-325)。
 // 管理者が公開停止にしている商品は、どのタブにも入れず、タブの上に、理由と一緒に示す(FR-180)。
 // 1ページに OWN_PRODUCTS_PAGE_SIZE 件を並べ、それより多いときだけ、ページ送りを示す。読むのも、そのページの分だけにする。
@@ -59,16 +55,11 @@ async function ProductList({
   const { accessToken, producer } = await requireProducer(
     productListPath(page, view),
   );
-  const [{ products, counts, hidden }, profile, producerPage] =
-    await Promise.all([
-      listOwnProducts(
-        { accessToken, producerId: producer.producerId },
-        page,
-        view,
-      ),
-      getProducerProfile(accessToken, producer.producerId),
-      getProducerPage(accessToken, producer.producerId),
-    ]);
+  const { products, counts, hidden } = await listOwnProducts(
+    { accessToken, producerId: producer.producerId },
+    page,
+    view,
+  );
   const total = counts[view];
   const pageCount = Math.max(1, Math.ceil(total / OWN_PRODUCTS_PAGE_SIZE));
   if (page > pageCount) {
@@ -113,11 +104,6 @@ async function ProductList({
       page={page}
       pageCount={pageCount}
       siteUrl={siteUrl}
-      producerId={producer.producerId}
-      displayName={profile?.displayName ?? null}
-      pageState={
-        producerPage === null ? "preparing" : producerPageState(producerPage)
-      }
       message={message}
       paymentsStopped={paymentsStopped}
       hideReasons={hideReasons}
