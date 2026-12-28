@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { createLinkToken } from "@/modules/account/link-token";
 
 import { createStaff, uniqueEmail } from "../support/account-fixtures";
+import { clickInAdminMenu } from "../support/e2e-member";
 import { createTestSupabase } from "../support/supabase";
 import { totpCode } from "../support/totp";
 
@@ -64,7 +65,7 @@ test("生産者の一覧から招待を送り、送り直し、取り消す(FR-0
   page,
 }) => {
   const staffEmail = await signInAsStaff(page);
-  await page.getByRole("link", { name: "森びとの一覧" }).click();
+  await clickInAdminMenu(page, "森びと管理");
   await expect(page).toHaveURL(/\/admin\/producers$/);
 
   const emailInput = page.getByRole("textbox", {

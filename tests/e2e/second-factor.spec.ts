@@ -3,6 +3,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { createLinkToken } from "@/modules/account/link-token";
 
 import { createStaff } from "../support/account-fixtures";
+import {
+  adminMenu,
+  clickInAdminMenu,
+  clickSettingRow,
+} from "../support/e2e-member";
 import { createTestSupabase } from "../support/supabase";
 import { totpCode, wrongTotpCode } from "../support/totp";
 
@@ -88,11 +93,11 @@ test("手段のない管理者は、リンクを開いて認証アプリを登�
   await page.getByRole("link", { name: "サイトに戻る" }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "管理者の画面" }),
+    page.getByRole("heading", { level: 1, name: "ダッシュボード" }),
   ).toBeVisible();
 
   // ログアウトして、もう一度ログインすると、コードを求める(FR-147)。
-  await page.getByRole("button", { name: "ログアウトする" }).click();
+  await adminMenu(page).getByRole("button", { name: "ログアウト" }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);
   await logInAsAdmin(page, staff.email);
   await page
@@ -189,9 +194,10 @@ test("2つ目の手段を足すと、どちらの手段でもログインでき�
   const methods = page.getByRole("listitem").filter({ hasText: "認証アプリ" });
   await expect(methods).toHaveCount(2);
 
-  // 管理者の画面から、手段の画面に戻れる。
+  // 管理者の画面の基本設定から、手段の画面に戻れる。
   await page.getByRole("link", { name: "サイトに戻る" }).click();
-  await page.getByRole("link", { name: "2段階認証の手段" }).click();
+  await clickInAdminMenu(page, "基本設定");
+  await clickSettingRow(page, "2段階認証");
   await expect(page).toHaveURL(/\/second-factor\/methods$/);
   await expect(methods).toHaveCount(2);
   await expect(page.getByText("2つ目の手段(別のスマートフォン")).toHaveCount(0);
@@ -207,7 +213,9 @@ test("2つ目の手段を足すと、どちらの手段でもログインでき�
     await otherPage.getByRole("button", { name: "確認する" }).click();
     await expect(otherPage).toHaveURL(/\/admin$/);
     if (secret === secondSecret) {
-      await otherPage.getByRole("button", { name: "ログアウトする" }).click();
+      await adminMenu(otherPage)
+        .getByRole("button", { name: "ログアウト" })
+        .click();
       await expect(otherPage).toHaveURL(/\/admin\/login$/);
     }
   }

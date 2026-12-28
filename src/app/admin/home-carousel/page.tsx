@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// トップページのカルーセルの画像の一覧(Issue #448。SCR-068)。管理者の画面の最初の画面(SCR-046)から開く。
+// トップページのカルーセルの画像の一覧(Issue #448。SCR-068)。トップページの設定から開く。
 // 管理者が、トップページ(SCR-061)のいちばん上に流す画像を、登録し、並べ替える。編集と削除は、行を押して開く編集の画面で行う。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function HomeCarouselListPage({

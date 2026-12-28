@@ -20,7 +20,7 @@ import {
 } from "./state";
 
 export const metadata: Metadata = {
-  title: "商品",
+  title: "商品管理",
   robots: { index: false, follow: false },
 };
 

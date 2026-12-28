@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { ADMIN_HOME_PATH } from "@/modules/account";
 import {
   COOL_SIZES,
   getShippingRateTable,
@@ -11,6 +10,7 @@ import {
 } from "@/modules/product";
 
 import { adminAccessToken } from "../access-token";
+import { ADMIN_SETTINGS_PATH } from "../admin-paths";
 import { ShippingRatesImportForm } from "./import-form";
 import {
   SHIPPING_RATES_DOWNLOAD_PATH,
@@ -35,7 +35,7 @@ export default function ShippingRatesAdminPage({
     <main className="mx-auto w-full max-w-content flex-1 px-4 py-8">
       <h1 className="font-heading text-title">運賃表の取り込み</h1>
       <p className="mt-4">
-        <BackLink href={ADMIN_HOME_PATH}>管理者の画面に戻る</BackLink>
+        <BackLink href={ADMIN_SETTINGS_PATH}>基本設定に戻る</BackLink>
       </p>
       {/* ログインの状態は、求めのたびに確かめるため、Suspense の中で読む(Next.js の Cache Components) */}
       <Suspense>

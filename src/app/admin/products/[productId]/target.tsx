@@ -72,7 +72,7 @@ export function TargetNotFound() {
         {PRODUCT_HIDE_MESSAGES.not_found}
       </p>
       <p className="mt-4">
-        <BackLink href={ADMIN_PRODUCTS_PATH}>商品の一覧に戻る</BackLink>
+        <BackLink href={ADMIN_PRODUCTS_PATH}>商品管理に戻る</BackLink>
       </p>
     </>
   );

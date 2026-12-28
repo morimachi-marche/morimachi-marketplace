@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 import { type Admin, createStaff } from "../support/account-fixtures";
-import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
+import {
+  clickInAdminMenu,
+  enrollFirstFactor,
+  logInAsMember,
+} from "../support/e2e-member";
 import {
   createProducer,
   setProducerPage,
@@ -114,11 +118,9 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
     }),
   ).toHaveCount(0);
 
-  // 管理者の最初の画面から「商品」のページを開き、商品の名前でさがす。
+  // 管理者のメニューから「商品管理」のページを開き、商品の名前でさがす。
   await signInAsAdmin(page, staff);
-  await visibleMain(page)
-    .getByRole("link", { name: "商品", exact: true })
-    .click();
+  await clickInAdminMenu(page, "商品管理");
   await expect(page).toHaveURL(/\/admin\/products$/);
   await expect(
     page.getByRole("heading", { level: 2, name: "公開停止にしている商品" }),

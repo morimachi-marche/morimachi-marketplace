@@ -7,7 +7,11 @@ import {
   createStaff,
   replaceOwner,
 } from "../support/account-fixtures";
-import { enrollFirstFactor } from "../support/e2e-member";
+import {
+  clickInAdminMenu,
+  clickSettingRow,
+  enrollFirstFactor,
+} from "../support/e2e-member";
 import {
   createProducer,
   setProducerLegalNotice,
@@ -50,7 +54,7 @@ test("オーナーは、生産者の一覧から詳細を開き、率を変え�
   const producer = await createProducer(db);
   await signInAsAdmin(page, owner);
 
-  await page.getByRole("link", { name: "森びとの一覧" }).click();
+  await clickInAdminMenu(page, "森びと管理");
   await page.getByRole("link", { name: producer.email }).click();
   await expect(page).toHaveURL(
     new RegExp(`/admin/producers/${producer.producerId}$`),
@@ -191,7 +195,8 @@ test("スタッフは、運賃表を CSV でダウンロードし、直した CS
   >`select checked_on::text, imported_by_admin_id, imported_at from public.shipping_rate_table`;
   try {
     await signInAsAdmin(page, staff);
-    await page.getByRole("link", { name: "運賃表の取り込み" }).click();
+    await clickInAdminMenu(page, "基本設定");
+    await clickSettingRow(page, "運賃表の取り込み");
     await expect(page).toHaveURL(/\/admin\/shipping-rates$/);
     await expect(
       page.getByRole("definition").filter({ hasText: before.checked_on }),

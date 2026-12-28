@@ -6,6 +6,7 @@ import { Notice } from "@/components/notice";
 import { SortableList } from "@/components/sortable-list";
 import { BackLink } from "@/components/text-link";
 
+import { ADMIN_HOME_SETTINGS_PATH } from "../admin-paths";
 import { moveSlideAction } from "./actions";
 import { HOME_CAROUSEL_NEW_PATH, homeCarouselEditPath } from "./state";
 
@@ -81,7 +82,9 @@ export function HomeCarouselListView({
         </div>
       )}
       <p className="mt-6">
-        <BackLink href="/admin">管理者の画面に戻る</BackLink>
+        <BackLink href={ADMIN_HOME_SETTINGS_PATH}>
+          トップページの設定に戻る
+        </BackLink>
       </p>
     </>
   );
