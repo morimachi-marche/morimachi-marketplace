@@ -15,11 +15,8 @@ import {
   type ProductSummary,
   SALES_STOP_NOTE_MAX_LENGTH,
 } from "@/modules/product";
-import type { ProducerPageState } from "@/modules/producer";
 
-import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { ProducerNav } from "../producer-nav";
-import { PROFILE_PATH } from "../profile/state";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { HiddenProductNotice } from "./hidden-notice";
 import {
@@ -50,9 +47,6 @@ export function ProductListView({
   page,
   pageCount,
   siteUrl,
-  producerId,
-  displayName,
-  pageState,
   message,
   paymentsStopped,
   hideReasons,
@@ -69,21 +63,13 @@ export function ProductListView({
   view: OwnProductsView;
   page: number;
   pageCount: number;
+  // 商品ページの URL を作る元(商品のカードの「シェアする」と「URL をコピー」。FR-309)。
   siteUrl: string;
-  producerId: string;
-  displayName: string | null;
-  // 森びとのページの状態。「シェアする」は、公開しているときだけ示す(FR-309)。準備中のページは、広めても中身がないため、
-  // 公開への案内を示す。管理者が公開停止にしているページでは、公開停止であることを示す(FR-301)。
-  pageState: ProducerPageState;
   // 操作のあとに示す文。
   message: string | null;
   // 受け付けが止まっていて、お客さんがどの商品も買えないか(FR-034)。
   paymentsStopped: boolean;
 }) {
-  const producerPageUrl = new URL(
-    producerPagePath(producerId),
-    siteUrl,
-  ).toString();
   const total = counts[view];
   const first = (page - 1) * OWN_PRODUCTS_PAGE_SIZE + 1;
   const last = first + products.length - 1;
@@ -125,64 +111,6 @@ export function ProductListView({
           <PlusIcon />
           商品を登録する
         </Link>
-
-        <section
-          aria-labelledby="producer-share-heading"
-          className="flex flex-col gap-3 rounded-card bg-brand-surface p-4"
-        >
-          <h2 id="producer-share-heading" className="font-bold">
-            {pageState === "public"
-              ? "あなたのページを、Instagram や LINE で知らせましょう"
-              : pageState === "hidden"
-                ? "あなたのページは、公開停止になっています"
-                : "ページを公開すると、Instagram や LINE で知らせられます"}
-          </h2>
-          {pageState === "public" ? (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                <ShareButton
-                  url={producerPageUrl}
-                  text={
-                    displayName
-                      ? `${displayName} | 森町マルシェ`
-                      : "森町マルシェ"
-                  }
-                  variant="primary"
-                  fullWidth
-                />
-                <CopyUrlButton url={producerPageUrl} fullWidth />
-              </div>
-              <TextLink
-                href={producerPagePath(producerId)}
-                className="inline-flex min-h-11 items-center self-start"
-              >
-                自分のページを見る
-              </TextLink>
-            </>
-          ) : pageState === "hidden" ? (
-            <>
-              <p>
-                森町マルシェが、あなたのページを公開停止にしています。商品と注文は、変わりません。
-              </p>
-              <TextLink
-                href={PROFILE_PATH}
-                className="inline-flex min-h-11 items-center self-start"
-              >
-                森びとの情報で、理由を確かめる
-              </TextLink>
-            </>
-          ) : (
-            <>
-              <p>あなたのページは、まだ準備中です。</p>
-              <TextLink
-                href={PROFILE_PATH}
-                className="inline-flex min-h-11 items-center self-start"
-              >
-                森びとの情報を入れて、公開する
-              </TextLink>
-            </>
-          )}
-        </section>
       </div>
 
       {hiddenProducts.length > 0 ? (

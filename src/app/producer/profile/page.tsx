@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
 import { FormSection } from "@/components/form-section";
 import { requireProducer } from "@/lib/current-producer";
+import { requireEnv } from "@/lib/env";
 import {
   ARTICLE_MAX_COUNT,
   BUSINESS_HOURS_MAX_LENGTH,
@@ -184,6 +185,15 @@ async function ProducerProfile({
             published={page.publishedAt !== null}
             missing={missingForPublicPage(profile.displayName, page)}
             pagePath={producerPagePath(producer.producerId)}
+            pageUrl={new URL(
+              producerPagePath(producer.producerId),
+              requireEnv("SITE_URL"),
+            ).toString()}
+            shareText={
+              profile.displayName
+                ? `${profile.displayName} | 森町マルシェ`
+                : "森町マルシェ"
+            }
             result={
               savedMessage("page_published") ??
               savedMessage("page_unpublished") ??

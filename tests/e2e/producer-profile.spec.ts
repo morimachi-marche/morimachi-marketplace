@@ -275,6 +275,11 @@ test("生産者は、プロフィールと、店の情報と SNS を登録し、
   });
   const ownPage = section.getByRole("link", { name: "自分のページを見る" });
   await expect(ownPage).toHaveCount(0);
+  // 準備中の間は、ページを知らせる「シェアする」と「URL をコピー」を示さない(FR-309)。
+  const share = section.getByRole("region", {
+    name: "あなたのページを、Instagram や LINE で知らせましょう",
+  });
+  await expect(share).toHaveCount(0);
   await expect(section.getByRole("listitem")).toHaveText([
     "表示名",
     "売っているもの",
@@ -386,6 +391,11 @@ test("生産者は、プロフィールと、店の情報と SNS を登録し、
     "href",
     `/producers/${producer.producerId}`,
   );
+  // 公開中は、ページを知らせる「シェアする」と「URL をコピー」を、ここに示す(FR-309)。
+  await expect(share.getByRole("button", { name: "シェアする" })).toBeVisible();
+  await expect(
+    share.getByRole("button", { name: "URL をコピー" }),
+  ).toBeVisible();
   await expect(content.getByRole("textbox", { name: "紹介文" })).toHaveValue(
     "野菜を育てています。\n漬物も出します。",
   );

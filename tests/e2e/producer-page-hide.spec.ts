@@ -178,6 +178,10 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   await expect(
     producerPage.getByRole("link", { name: "自分のページを見る" }),
   ).toHaveCount(0);
+  // 公開停止の間は、ページを知らせる「シェアする」を示さない(FR-309)。
+  await expect(
+    producerPage.getByRole("button", { name: "シェアする" }),
+  ).toHaveCount(0);
   // 公開停止の間は、公開の操作を出さず、解除されると公開に戻ることを示す(FR-304、FR-305)。
   await expect(
     producerPage.getByRole("button", { name: "ページを公開する" }),
@@ -206,17 +210,6 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   await expect(
     visitor.getByRole("heading", { level: 1, name: "準備中の森びと" }),
   ).toBeVisible();
-
-  // 商品の一覧でも、「シェアする」の代わりに、公開停止であることを示す(FR-309)。
-  await producerPage.goto("/producer/products");
-  await expect(
-    producerPage.getByRole("heading", {
-      name: "あなたのページは、公開停止になっています",
-    }),
-  ).toBeVisible();
-  await expect(
-    producerPage.getByRole("button", { name: "シェアする" }),
-  ).toHaveCount(0);
 
   // 管理者が、理由を入れて解除すると、公開に戻り、公開停止の間に生産者が変えた内容が出る(FR-304、FR-305)。
   await page.goto(detailPath);
