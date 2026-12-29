@@ -9,8 +9,11 @@
 # 近くに狭めて、npx supabase start を動かす。範囲を狭めるのは、まれにしか起きない重なりを、起きやすくするためである。
 #
 # 引数:
-#   off: 何も足さずに起動する。同じ失敗が起きることと、ポートを使っているプロセスを確かめる。
-#   on:  Supabase のポートを、自動の割り当てから外して(ip_local_reserved_ports)起動する。失敗しないことを確かめる。
+#   off: 何も足さずに起動する。
+#   on:  54320〜54329 を、自動の割り当てから外して(ip_local_reserved_ports)起動する。
+#
+# Supabase のポートを 24320〜24329 に変えたあとの確かめ: 変える前に失敗した条件(off)で、5回とも起動することを確かめる。
+# 記録には、54320〜54329 を使っている外向きの接続を、変える前と同じように出す。
 set -uo pipefail
 
 if [ "$#" -ne 1 ] || { [ "$1" != "off" ] && [ "$1" != "on" ]; }; then
@@ -33,6 +36,8 @@ uname -r
 docker version --format 'Docker {{.Server.Version}}'
 echo "ip_local_port_range: $(sysctl -n net.ipv4.ip_local_port_range)"
 echo "ip_local_reserved_ports: $(sysctl -n net.ipv4.ip_local_reserved_ports)"
+echo "24320〜24329 で待ち受けているもの(起動の前。何も出なければ、空いている):"
+sudo ss -H -tlnp "sport >= :24320 and sport <= :24329" || true
 echo "今ある外向きの接続:"
 sudo ss -H -tnp state connected || true
 echo "::endgroup::"
@@ -101,19 +106,12 @@ for cycle in $(seq 1 "$max_cycles"); do
   fi
 
   npx supabase stop --no-backup > /dev/null 2>&1 || true
-  if [ "$reserve" = "off" ] && [ "$bind_failures" -gt 0 ]; then
-    break
-  fi
   # 次の回も、イメージのダウンロードから行う。
   docker system prune --all --force --volumes > /dev/null
 done
 
 echo "ポートの重なりの失敗: ${bind_failures}回。ほかの失敗: ${other_failures}回。"
-if [ "$reserve" = "off" ] && [ "$bind_failures" -eq 0 ]; then
-  echo "::error::${max_cycles}回の起動で、ポートの重なりの失敗が起きませんでした。"
-  exit 1
-fi
-if [ "$reserve" = "on" ] && [ $((bind_failures + other_failures)) -gt 0 ]; then
-  echo "::error::ポートを自動の割り当てから外しても、起動に失敗しました。"
+if [ $((bind_failures + other_failures)) -gt 0 ]; then
+  echo "::error::起動に失敗しました。"
   exit 1
 fi
