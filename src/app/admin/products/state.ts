@@ -91,6 +91,7 @@ export const PRODUCT_HIDE_MESSAGES = {
 // 詳細のページに戻ったときに示す結果(?result=)。
 //   hidden: 商品を公開停止にした(FR-177)。already_hidden: すでに公開停止だったため、何も変えなかった。
 //   unhidden: 公開停止を解除した(FR-183)。not_hidden: 公開停止でなかったため、何も変えなかった。
+//   hide_changed: 解除のページを開いたあとに、解除され、もう一度公開停止になっていたため、解除しなかった(Issue #490)。
 //   not_published、removed: 公開停止にできない商品のため、何も変えなかった。
 export const ADMIN_PRODUCT_RESULTS = {
   hidden: "商品を公開停止にしました。森びとには、理由をメールで知らせます。",
@@ -98,6 +99,8 @@ export const ADMIN_PRODUCT_RESULTS = {
   unhidden:
     "商品の公開停止を解除しました。森びとには、理由をメールで知らせます。",
   not_hidden: "この商品は、公開停止ではないため、何も変えていません。",
+  hide_changed:
+    "この商品は、解除の画面を開いたあとに、もう一度公開停止になったため、解除していません。今の理由を確かめてください。",
   not_published: PRODUCT_HIDE_MESSAGES.archived,
   removed: PRODUCT_HIDE_MESSAGES.removed,
 } as const;

@@ -328,6 +328,12 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   // 管理者が、理由を入れて解除すると、公開停止の間に森びとが変えた内容で、表示に戻る(FR-183、FR-221)。
   await page.getByRole("link", { name: unhideLink, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/visibility/unhide$`));
+  // 解除のページは、どの公開停止を解除するのか(理由)を示す(Issue #490)。
+  await expect(
+    visibleMain(page)
+      .getByRole("definition")
+      .filter({ hasText: "アレルギーの表示がありません。" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: unhideLink, exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "理由を入力してください。" }),
@@ -371,6 +377,88 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
 
   await visitorContext.close();
   await producerContext.close();
+});
+
+test("解除のページを開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(Issue #490。FR-203)", async ({
+  page,
+  browser,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  const otherStaff = await createStaff(db, { password });
+  const producer = await createSellingProducer("解除の確かめ農園");
+  const productId = await createProduct(producer.producerId, {
+    name: `${uniqueWord()} 解除を確かめる商品`,
+    status: "published",
+  });
+  const detailPath = `/admin/products/${productId}`;
+  const firstReason = "アレルギーの表示がありません。";
+  const secondReason = "写真が、ほかの商品のものです。";
+
+  // 理由を入れて、公開停止にする。
+  async function hide(admin: Page, reason: string): Promise<void> {
+    await admin.goto(`${detailPath}/visibility/hide`);
+    await admin.getByLabel("理由").fill(reason);
+    await admin.getByRole("button", { name: hideLink, exact: true }).click();
+    await expect(admin).toHaveURL(/\?result=hidden$/);
+  }
+
+  // 管理者 A が公開停止にし、解除のページを開く。ページは、解除する公開停止の理由を示す。
+  await signInAsAdmin(page, staff);
+  await hide(page, firstReason);
+  await page.goto(`${detailPath}/visibility/unhide`);
+  await expect(
+    visibleMain(page).getByRole("definition").filter({ hasText: firstReason }),
+  ).toBeVisible();
+
+  // その間に、管理者 B が解除し、別の理由で、もう一度公開停止にする。
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  await signInAsAdmin(other, otherStaff);
+  await other.goto(`${detailPath}/visibility/unhide`);
+  await other.getByLabel("理由").fill("表示を確認しました。");
+  await other.getByRole("button", { name: unhideLink, exact: true }).click();
+  await expect(other).toHaveURL(/\?result=unhidden$/);
+  await hide(other, secondReason);
+  await otherContext.close();
+
+  // 管理者 A が、開いたままのページで解除を押しても、見ていない2回目の公開停止は、解除されない。
+  await page.getByLabel("理由").fill("表示を確認しました。");
+  await page.getByRole("button", { name: unhideLink, exact: true }).click();
+  await expect(page).toHaveURL(/\?result=hide_changed$/);
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "もう一度公開停止になったため、解除していません。",
+    }),
+  ).toBeVisible();
+  await expect(
+    visibleMain(page).getByText(/今の状態: 公開停止\(/),
+  ).toBeVisible();
+  // シークレットキーは、商品の表を読めないため、データベースに直接接続して確かめる。
+  const sql = openTestDatabase();
+  try {
+    const [saved] = await sql<{ hidden: boolean; unhidden: number }[]>`
+      select
+        p.hidden_at is not null as hidden,
+        (select count(*)::integer from public.product_hide_records r
+         where r.product_id = p.id and r.action = 'unhidden') as unhidden
+      from public.products p
+      where p.id = ${productId}
+    `;
+    expect(saved).toEqual({ hidden: true, unhidden: 1 });
+  } finally {
+    await sql.end();
+  }
+
+  // 解除のページを開き直すと、今の公開停止の理由が出て、解除できる。
+  await page.getByRole("link", { name: unhideLink, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${detailPath}/visibility/unhide$`));
+  await expect(
+    visibleMain(page).getByRole("definition").filter({ hasText: secondReason }),
+  ).toBeVisible();
+  await page.getByLabel("理由").fill("写真を確認しました。");
+  await page.getByRole("button", { name: unhideLink, exact: true }).click();
+  await expect(page).toHaveURL(/\?result=unhidden$/);
 });
 
 test("森びとの詳細から、その森びとの商品だけを並べられる。非公開の商品、役割が外れた森びとの商品、記録にない商品では、公開停止にするボタンが出ない(FR-177)", async ({

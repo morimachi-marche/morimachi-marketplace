@@ -39,6 +39,7 @@ export function normalizeProductHideReason(input: string): string | null {
 // 公開停止にした結果、解除した結果。
 // hidden、unhidden: 変えた。notificationIds の通知(IF-082)を、応答のあとに送る。役割が外れた生産者の商品の公開停止を解除したときは、空である(FR-224)。
 // already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
+// hide_changed: 解除の画面が示していた公開停止は、すでに解除され、今の公開停止は別のもののため、解除しなかった(Issue #490)。
 // invalid_reason: 理由が空か、長すぎる。
 // not_found: 記録にない商品。not_published: 公開した商品でない(下書きと、森びとが非公開にした商品は、お客さんに見えないため、公開停止にしない)。
 // removed: 役割が外れた生産者の商品は開けないため、公開停止にしなかった。
@@ -58,10 +59,18 @@ export type HideProductResult =
 export type UnhideProductResult =
   | { status: "unhidden"; notificationIds: string[] }
   | {
-      status: "not_hidden" | "invalid_reason" | "not_found" | "not_signed_in";
+      status:
+        | "not_hidden"
+        | "hide_changed"
+        | "invalid_reason"
+        | "not_found"
+        | "not_signed_in";
     };
 
-type Operation = "product_admin_hide" | "product_admin_unhide";
+// 解除するときは、解除の画面が示していた「公開停止にした」記録(ENT-012)の id を渡す。
+type Operation =
+  | { name: "product_admin_hide" }
+  | { name: "product_admin_unhide"; hideRecordId: string };
 
 // 2つの操作に共通の、確かめと呼び出し。理由は、画面に入れられた文字のまま受け取り、ここで形を直す。
 async function callOperation(
@@ -87,12 +96,19 @@ async function callOperation(
     return { status: "invalid_reason" };
   }
 
-  const { data, error } = await deps.db.rpc(operation, {
+  const args = {
     p_session_id: account.sessionId,
     p_auth_user_id: account.authUserId,
     p_product_id: productId,
     p_reason: reason,
-  });
+  };
+  const { data, error } =
+    operation.name === "product_admin_unhide"
+      ? await deps.db.rpc(operation.name, {
+          ...args,
+          p_hide_record_id: operation.hideRecordId,
+        })
+      : await deps.db.rpc(operation.name, args);
   if (error) {
     throw error;
   }
@@ -120,7 +136,7 @@ export async function hideProduct(
 ): Promise<HideProductResult> {
   const called = await callOperation(
     deps,
-    "product_admin_hide",
+    { name: "product_admin_hide" },
     accessToken,
     productId,
     reasonInput,
@@ -153,15 +169,26 @@ export async function hideProduct(
 }
 
 // 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。オーナーとスタッフの両方が使える。
+// hideRecordId は、解除の画面が示していた「公開停止にした」記録の id である(getProductHide で読んだ値を、フォームで受け取る)。
+// 管理者が画面を開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(hide_changed)。
+// 管理者が見ていない公開停止を、解除させないためである(FR-203)。
 export async function unhideProduct(
   deps: Pick<ProductHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
   productId: string,
+  hideRecordId: string,
   reasonInput: string,
 ): Promise<UnhideProductResult> {
+  // 記録の id は、フォームから受け取る。形の違う値は、データベースが誤りを返すため、ない記録の id に置き換える
+  // (データベースの関数が、ログインの状態、理由、商品を確かめたあとに、hide_changed を返す)。
   const called = await callOperation(
     deps,
-    "product_admin_unhide",
+    {
+      name: "product_admin_unhide",
+      hideRecordId: UUID_PATTERN.test(hideRecordId)
+        ? hideRecordId
+        : MISSING_RECORD_ID,
+    },
     accessToken,
     productId,
     reasonInput,
@@ -173,6 +200,7 @@ export async function unhideProduct(
     case "unhidden":
       return { status: "unhidden", notificationIds: called.notificationIds };
     case "not_hidden":
+    case "hide_changed":
     case "invalid_reason":
     case "not_found":
       return { status: called.result };
@@ -223,6 +251,35 @@ export async function listProductHideRecords(
     // データベースの関数が返す表の列は、型では空でないものとして作られる。空のことがある列を、null として扱う。
     changedByEmail: (row.changed_by_email as string | null) ?? null,
   }));
+}
+
+// 商品の、今の公開停止(まだ解除されていない「公開停止にした」記録。ENT-012)。recordId は、解除するときに渡す。
+export type ProductHide = {
+  recordId: string;
+  reason: string;
+  hiddenAt: string;
+};
+
+// 管理者が、商品の、今の公開停止を読む(SCR-049 の、解除のページ)。公開停止でない商品では、null を返す。
+// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときも、null になる。
+export async function getProductHide(
+  deps: Pick<ProductHideDeps, "createUserClient">,
+  accessToken: string,
+  productId: string,
+): Promise<ProductHide | null> {
+  if (!UUID_PATTERN.test(productId)) {
+    return null;
+  }
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_admin_get_hide", { p_product_id: productId });
+  if (error) {
+    throw error;
+  }
+  const row = data[0];
+  return row
+    ? { recordId: row.id, reason: row.reason, hiddenAt: row.changed_at }
+    : null;
 }
 
 // 生産者が、自分の公開停止の商品の理由を読む(SCR-037、SCR-038)。その人のセッションで読み、生産者の id でも絞る。
@@ -407,3 +464,6 @@ export async function getProductHideNoticeRecipient(
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// どの記録の id でもない値。フォームから受け取った記録の id の形が違うときに、代わりに渡す。
+const MISSING_RECORD_ID = "00000000-0000-0000-0000-000000000000";

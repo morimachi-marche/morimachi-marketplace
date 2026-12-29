@@ -110,22 +110,32 @@ export async function submitPageHide(
 }
 
 // 森びとのページの公開停止を解除する(FR-304〜FR-307)。作りは、公開停止にする操作と同じである。
+// 解除のページを開いたあとに、解除され、もう一度公開停止になっていたときは、解除せず、詳細のページで今の理由を確かめてもらう。
 // 役割が外れた森びとのページの公開停止を解除したときは、通知はない(FR-306)。
 export async function submitPageUnhide(
   _previous: PageHideFormState,
   formData: FormData,
 ): Promise<PageHideFormState> {
   const producerId = text(formData.get("producerId"));
+  // 解除のページが示していた公開停止の記録の id。管理者が見た公開停止だけを解除するために渡す(FR-304)。
+  const hideRecordId = text(formData.get("hideRecordId"));
   const reason = text(formData.get("reason"));
   const accessToken = await adminAccessToken();
 
-  const result = await unhideProducerPage(accessToken, producerId, reason);
+  const result = await unhideProducerPage(
+    accessToken,
+    producerId,
+    hideRecordId,
+    reason,
+  );
   switch (result.status) {
     case "unhidden":
       sendAfterResponse(result.notificationIds);
       redirect(`${producerDetailPath(producerId)}?result=page_unhidden`);
     case "not_hidden":
       redirect(`${producerDetailPath(producerId)}?result=page_not_hidden`);
+    case "hide_changed":
+      redirect(`${producerDetailPath(producerId)}?result=page_hide_changed`);
     case "invalid_reason":
       return { status: "invalid_reason", reason };
     case "not_found":

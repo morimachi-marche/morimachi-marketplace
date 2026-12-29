@@ -4,6 +4,7 @@ import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
 
 import type { AdminProductDetail } from "../../admin-product-detail-view";
 import { adminProductPath, adminProductPreviewPath } from "../../state";
+import { ShownHide } from "../../../shown-hide";
 import { ReasonForm } from "./reason-form";
 
 // 理由を入れるページ(公開停止にする、解除する)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
@@ -70,9 +71,11 @@ export function HideConfirmation({
 // 商品の公開停止を解除する前に示す、起きることと、理由のフォーム(FR-183、FR-221)。
 export function UnhideConfirmation({
   detail,
+  hide,
   maxLength,
 }: {
   detail: AdminProductDetail;
+  hide: { recordId: string; reason: string; hiddenAt: string };
   maxLength: number;
 }) {
   const removed = detail.producerRemoved;
@@ -81,6 +84,7 @@ export function UnhideConfirmation({
   return (
     <>
       <TargetSummary detail={detail} />
+      <ShownHide hide={hide} />
       <p className="mt-6">解除すると、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
         {removed ? (
@@ -117,6 +121,7 @@ export function UnhideConfirmation({
       <ReasonForm
         mode="unhide"
         productId={detail.productId}
+        hideRecordId={hide.recordId}
         maxLength={maxLength}
       />
       <p className="mt-6">

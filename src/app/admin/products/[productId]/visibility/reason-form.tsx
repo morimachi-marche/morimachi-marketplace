@@ -34,10 +34,13 @@ const TEXTS = {
 export function ReasonForm({
   mode,
   productId,
+  hideRecordId,
   maxLength,
 }: {
   mode: keyof typeof TEXTS;
   productId: string;
+  // 解除のときに、このページが示している公開停止の記録の id。公開停止にするときは、渡さない。
+  hideRecordId?: string;
   maxLength: number;
 }) {
   const texts = TEXTS[mode];
@@ -68,6 +71,9 @@ export function ReasonForm({
       noValidate
     >
       <input type="hidden" name="productId" value={productId} />
+      {hideRecordId ? (
+        <input type="hidden" name="hideRecordId" value={hideRecordId} />
+      ) : null}
       <Field
         id={id}
         label="理由"

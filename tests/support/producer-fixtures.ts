@@ -312,6 +312,7 @@ export async function addProducerPageArticles(
 // 生産者のページの公開停止の記録(ENT-037)と、その通知(IF-111)を入れ、通知の id を返す。画面を通さずに、通知を送る処理を
 // 確かめるためである。公開停止にする関数と解除する関数は、ログインを終えた管理者のセッションが要るため、ここでは、関数が書くのと
 // 同じ行を、データベースに直接入れる。関数そのものは、pgTAP のテスト(supabase/tests/database/producer_page_hides.test.sql)で確かめる。
+// 解除した記録のときは、解除した「公開停止にした」記録が要るため(表の決まり)、その記録と通知を、先に入れる。
 // 管理者は、新しく作る。足りない項目と、森びとがページを公開していたか(pagePublished。渡さないときは、していなかった)は、解除した記録のときだけ渡す。
 export async function addProducerPageHideNotice(
   db: Db,
@@ -329,13 +330,30 @@ export async function addProducerPageHideNotice(
   const notificationId = randomUUID();
   const sql = openTestDatabase();
   try {
+    let hiddenRecordId: string | null = null;
+    if (record.action === "unhidden") {
+      const hiddenNotificationId = randomUUID();
+      await sql`
+        insert into public.sent_notifications (id, kind, recipient_producer_id)
+        values (${hiddenNotificationId}, 'producer_page_hidden', ${producerId})
+      `;
+      const [hidden] = await sql<{ id: string }[]>`
+        insert into public.producer_page_hide_records (
+          producer_id, action, reason, changed_by_admin_id, notification_id
+        )
+        values (${producerId}, 'hidden', '解除する前の公開停止', ${staff.adminId}, ${hiddenNotificationId})
+        returning id
+      `;
+      hiddenRecordId = hidden.id;
+    }
     await sql`
       insert into public.sent_notifications (id, kind, recipient_producer_id)
       values (${notificationId}, ${`producer_page_${record.action}`}, ${producerId})
     `;
     await sql`
       insert into public.producer_page_hide_records (
-        producer_id, action, reason, changed_by_admin_id, missing_fields, page_published, notification_id
+        producer_id, action, reason, changed_by_admin_id, missing_fields, page_published, notification_id,
+        hidden_record_id
       )
       values (
         ${producerId},
@@ -344,7 +362,8 @@ export async function addProducerPageHideNotice(
         ${staff.adminId},
         ${record.action === "unhidden" ? record.missingFields : null}::text[],
         ${record.action === "unhidden" ? (record.pagePublished ?? false) : null},
-        ${notificationId}
+        ${notificationId},
+        ${hiddenRecordId}
       )
     `;
     return notificationId;

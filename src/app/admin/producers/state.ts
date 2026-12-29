@@ -103,6 +103,7 @@ export const PAGE_HIDE_MESSAGES = {
 //   second_factors_not_producer: 役割のある生産者でないため、消さなかった。
 //   page_hidden: 森びとのページを公開停止にした(FR-300)。page_already_hidden: すでに公開停止だったため、何も変えなかった。
 //   page_unhidden: 公開停止を解除した(FR-304)。page_not_hidden: 公開停止でなかったため、何も変えなかった。
+//   page_hide_changed: 解除のページを開いたあとに、解除され、もう一度公開停止になっていたため、解除しなかった(Issue #490)。
 //   page_hide_removed: 役割が外れた森びとのため、公開停止にしなかった。
 export const PRODUCER_DETAIL_RESULTS = {
   fee_rate_changed: "アプリケーション手数料の率を変えました。",
@@ -120,6 +121,8 @@ export const PRODUCER_DETAIL_RESULTS = {
     "森びとのページの公開停止を解除しました。本人には、理由をメールで知らせます。",
   page_not_hidden:
     "この森びとのページは、公開停止ではないため、何も変えていません。",
+  page_hide_changed:
+    "この森びとのページは、解除の画面を開いたあとに、もう一度公開停止になったため、解除していません。今の理由を確かめてください。",
   page_hide_removed: PAGE_HIDE_MESSAGES.removed,
 } as const;
 

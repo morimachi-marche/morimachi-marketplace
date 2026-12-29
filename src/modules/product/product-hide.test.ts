@@ -4,6 +4,7 @@ import type { SignedInAccount } from "@/modules/account";
 
 import {
   ADMIN_PRODUCTS_PAGE_SIZE,
+  getProductHide,
   getProductHideNoticeRecipient,
   hideProduct,
   listAdminProducts,
@@ -24,6 +25,7 @@ const PRODUCT_ID = "50000000-0000-4000-8000-000000000001";
 const OTHER_PRODUCT_ID = "50000000-0000-4000-8000-000000000002";
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 const NOTIFICATION_ID = "60000000-0000-4000-8000-000000000001";
+const HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000001";
 const ACCESS_TOKEN = "access-token";
 
 const admin: SignedInAccount = {
@@ -115,9 +117,19 @@ describe("normalizeProductHideReason", () => {
   });
 });
 
+// 解除の画面が示していた公開停止の記録の id を添えて、解除する(2つの操作を、同じ形で確かめるため)。
+function unhideShown(
+  d: ProductHideDeps,
+  accessToken: string,
+  id: string,
+  reason: string,
+) {
+  return unhideProduct(d, accessToken, id, HIDE_RECORD_ID, reason);
+}
+
 describe.each([
   ["hideProduct", hideProduct, "product_admin_hide", "hidden"],
-  ["unhideProduct", unhideProduct, "product_admin_unhide", "unhidden"],
+  ["unhideProduct", unhideShown, "product_admin_unhide", "unhidden"],
 ] as const)("%s", (_name, operation, functionName, done) => {
   it("ログインを終えた画面でないときは、データベースを呼ばずに断る", async () => {
     const { deps: d, rpc } = deps({ account: null });
@@ -173,6 +185,8 @@ describe.each([
       p_auth_user_id: admin.authUserId,
       p_product_id: PRODUCT_ID,
       p_reason: "表示に誤りがある",
+      // 解除するときだけ、画面が示していた公開停止の記録の id を渡す(Issue #490)。
+      ...(done === "unhidden" ? { p_hide_record_id: HIDE_RECORD_ID } : {}),
     });
   });
 
@@ -256,7 +270,7 @@ describe("公開停止にした商品の写真の置き換え(FR-178)", () => {
     const { deps: d, replaceHiddenPhotos } = deps({
       db: result("unhidden", [NOTIFICATION_ID]),
     });
-    await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由");
+    await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, HIDE_RECORD_ID, "理由");
     expect(replaceHiddenPhotos).not.toHaveBeenCalled();
   });
 });
@@ -271,7 +285,9 @@ describe("操作ごとの結果", () => {
 
   it("unhideProduct は、not_hidden を、そのまま返す", async () => {
     const { deps: d } = deps({ db: result("not_hidden") });
-    expect(await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由")).toEqual({
+    expect(
+      await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, HIDE_RECORD_ID, "理由"),
+    ).toEqual({
       status: "not_hidden",
     });
   });
@@ -281,10 +297,85 @@ describe("操作ごとの結果", () => {
     async (status) => {
       const { deps: d } = deps({ db: result(status) });
       await expect(
-        unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由"),
+        unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, HIDE_RECORD_ID, "理由"),
       ).rejects.toThrow(status);
     },
   );
+});
+
+describe("解除するのは、画面が示していた公開停止だけである(Issue #490。FR-203)", () => {
+  it("画面が示していた公開停止が、今の公開停止でないとき(hide_changed)は、そのまま返す", async () => {
+    const { deps: d } = deps({ db: result("hide_changed") });
+    expect(
+      await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, HIDE_RECORD_ID, "理由"),
+    ).toEqual({ status: "hide_changed" });
+  });
+
+  it.each(["", "not-a-uuid"])(
+    "記録の id がないときと、形が違うとき(%j)は、どの記録でもない id を渡し、データベースの関数に確かめさせる",
+    async (hideRecordId) => {
+      const { deps: d, rpc } = deps({ db: result("hide_changed") });
+      expect(
+        await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, hideRecordId, "理由"),
+      ).toEqual({ status: "hide_changed" });
+      expect(rpc).toHaveBeenCalledWith(
+        "product_admin_unhide",
+        expect.objectContaining({
+          p_hide_record_id: "00000000-0000-0000-0000-000000000000",
+        }),
+      );
+    },
+  );
+});
+
+describe("getProductHide", () => {
+  it("その人のアクセストークンで、今の公開停止を読む関数を呼び、記録の id、理由、日時を返す", async () => {
+    const {
+      deps: d,
+      userRpc,
+      createUserClient,
+    } = deps({
+      user: {
+        data: [
+          {
+            id: HIDE_RECORD_ID,
+            reason: "表示に誤りがある",
+            changed_at: "2026-12-29T00:15:00Z",
+          },
+        ],
+        error: null,
+      },
+    });
+    expect(await getProductHide(d, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
+      recordId: HIDE_RECORD_ID,
+      reason: "表示に誤りがある",
+      hiddenAt: "2026-12-29T00:15:00Z",
+    });
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(userRpc).toHaveBeenCalledWith("product_admin_get_hide", {
+      p_product_id: PRODUCT_ID,
+    });
+  });
+
+  it("公開停止でないとき(行がない)は、null を返す", async () => {
+    const { deps: d } = deps({ user: { data: [], error: null } });
+    expect(await getProductHide(d, ACCESS_TOKEN, PRODUCT_ID)).toBeNull();
+  });
+
+  it("形の違う id は、データベースを呼ばずに null を返す", async () => {
+    const { deps: d, createUserClient } = deps();
+    expect(await getProductHide(d, ACCESS_TOKEN, "not-a-uuid")).toBeNull();
+    expect(createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("呼び出しの誤りは、投げる", async () => {
+    const { deps: d } = deps({
+      user: { data: null, error: new Error("接続できない") },
+    });
+    await expect(getProductHide(d, ACCESS_TOKEN, PRODUCT_ID)).rejects.toThrow(
+      "接続できない",
+    );
+  });
 });
 
 describe("listProductHideRecords", () => {

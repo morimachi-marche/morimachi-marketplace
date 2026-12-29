@@ -103,6 +103,7 @@ export async function createProduct(
 // 商品の公開停止の記録(ENT-012)と、その通知(IF-082)を作る。公開停止にする操作は、管理者のログインの状態が要るため、
 // 記録だけが要るテスト(通知の文面、森びとの画面の表示)では、データベースに直接接続して作る。
 // action が hidden のときは、商品の公開停止にした日時も入れる。返す値は、通知の id。
+// action が unhidden のときは、解除した「公開停止にした」記録が要るため(表の決まり)、その記録と通知を、先に入れる。
 export async function addProductHideNotice(
   db: SupabaseClient<Database>,
   product: { productId: string; producerId: string; name: string },
@@ -119,6 +120,25 @@ export async function addProductHideNotice(
   const notificationId = randomUUID();
   const sql = openTestDatabase();
   try {
+    let hiddenRecordId: string | null = null;
+    if (record.action === "unhidden") {
+      const hiddenNotificationId = randomUUID();
+      await sql`
+        insert into public.sent_notifications (id, kind, recipient_producer_id)
+        values (${hiddenNotificationId}, 'product_hidden', ${product.producerId})
+      `;
+      const [hidden] = await sql<{ id: string }[]>`
+        insert into public.product_hide_records (
+          product_id, producer_id, action, reason, product_name, changed_by_admin_id, notification_id
+        )
+        values (
+          ${product.productId}, ${product.producerId}, 'hidden', '解除する前の公開停止', ${product.name},
+          ${staff.adminId}, ${hiddenNotificationId}
+        )
+        returning id
+      `;
+      hiddenRecordId = hidden.id;
+    }
     await sql`
       insert into public.sent_notifications (id, kind, recipient_producer_id)
       values (${notificationId}, ${`product_${record.action}`}, ${product.producerId})
@@ -126,7 +146,7 @@ export async function addProductHideNotice(
     await sql`
       insert into public.product_hide_records (
         product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-        restored_status, restored_sales_stopped, notification_id
+        restored_status, restored_sales_stopped, notification_id, hidden_record_id
       )
       values (
         ${product.productId},
@@ -137,7 +157,8 @@ export async function addProductHideNotice(
         ${staff.adminId},
         ${record.action === "unhidden" ? record.restoredStatus : null},
         ${record.action === "unhidden" ? record.restoredSalesStopped : null},
-        ${notificationId}
+        ${notificationId},
+        ${hiddenRecordId}
       )
     `;
     if (record.action === "hidden") {

@@ -43,6 +43,7 @@ export function normalizePageHideReason(input: string): string | null {
 // 公開停止にした結果、解除した結果。
 // hidden、unhidden: 変えた。notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの公開停止を解除したときは、空である(FR-306)。
 // already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
+// hide_changed: 解除の画面が示していた公開停止は、すでに解除され、今の公開停止は別のもののため、解除しなかった(Issue #490)。
 // invalid_reason: 理由が空か、長すぎる。
 // not_found: 記録にない生産者。removed: 役割が外れた生産者のページは開けないため、公開停止にしなかった。
 // not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
@@ -60,10 +61,18 @@ export type HidePageResult =
 export type UnhidePageResult =
   | { status: "unhidden"; notificationIds: string[] }
   | {
-      status: "not_hidden" | "invalid_reason" | "not_found" | "not_signed_in";
+      status:
+        | "not_hidden"
+        | "hide_changed"
+        | "invalid_reason"
+        | "not_found"
+        | "not_signed_in";
     };
 
-type Operation = "producer_admin_hide_page" | "producer_admin_unhide_page";
+// 解除するときは、解除の画面が示していた「公開停止にした」記録(ENT-037)の id を渡す。
+type Operation =
+  | { name: "producer_admin_hide_page" }
+  | { name: "producer_admin_unhide_page"; hideRecordId: string };
 
 // 2つの操作に共通の、確かめと呼び出し。理由は、画面に入れられた文字のまま受け取り、ここで形を直す。
 async function callOperation(
@@ -89,12 +98,19 @@ async function callOperation(
     return { status: "invalid_reason" };
   }
 
-  const { data, error } = await deps.db.rpc(operation, {
+  const args = {
     p_session_id: account.sessionId,
     p_auth_user_id: account.authUserId,
     p_producer_id: producerId,
     p_reason: reason,
-  });
+  };
+  const { data, error } =
+    operation.name === "producer_admin_unhide_page"
+      ? await deps.db.rpc(operation.name, {
+          ...args,
+          p_hide_record_id: operation.hideRecordId,
+        })
+      : await deps.db.rpc(operation.name, args);
   if (error) {
     throw error;
   }
@@ -119,7 +135,7 @@ export async function hidePage(
 ): Promise<HidePageResult> {
   const called = await callOperation(
     deps,
-    "producer_admin_hide_page",
+    { name: "producer_admin_hide_page" },
     accessToken,
     producerId,
     reasonInput,
@@ -151,15 +167,26 @@ export async function hidePage(
 }
 
 // 生産者のページの公開停止を解除する(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
+// hideRecordId は、解除の画面が示していた「公開停止にした」記録の id である(getPageHide で読んだ値を、フォームで受け取る)。
+// 管理者が画面を開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(hide_changed)。
+// 管理者が見ていない公開停止を、解除させないためである(FR-304)。
 export async function unhidePage(
   deps: Pick<PageHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
   producerId: string,
+  hideRecordId: string,
   reasonInput: string,
 ): Promise<UnhidePageResult> {
+  // 記録の id は、フォームから受け取る。形の違う値は、データベースが誤りを返すため、ない記録の id に置き換える
+  // (データベースの関数が、ログインの状態、理由、生産者を確かめたあとに、hide_changed を返す)。
   const called = await callOperation(
     deps,
-    "producer_admin_unhide_page",
+    {
+      name: "producer_admin_unhide_page",
+      hideRecordId: UUID_PATTERN.test(hideRecordId)
+        ? hideRecordId
+        : MISSING_RECORD_ID,
+    },
     accessToken,
     producerId,
     reasonInput,
@@ -171,6 +198,7 @@ export async function unhidePage(
     case "unhidden":
       return { status: "unhidden", notificationIds: called.notificationIds };
     case "not_hidden":
+    case "hide_changed":
     case "invalid_reason":
     case "not_found":
       return { status: called.result };
@@ -179,6 +207,35 @@ export async function unhidePage(
         `生産者のページの公開停止を解除した結果が分かりません: ${called.result}`,
       );
   }
+}
+
+// 生産者のページの、今の公開停止(まだ解除されていない「公開停止にした」記録。ENT-037)。recordId は、解除するときに渡す。
+export type PageHide = {
+  recordId: string;
+  reason: string;
+  hiddenAt: string;
+};
+
+// 管理者が、生産者のページの、今の公開停止を読む(SCR-048 の、解除のページ)。公開停止でないページでは、null を返す。
+// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときも、null になる。
+export async function getPageHide(
+  deps: Pick<PageHideDeps, "createUserClient">,
+  accessToken: string,
+  producerId: string,
+): Promise<PageHide | null> {
+  if (!UUID_PATTERN.test(producerId)) {
+    return null;
+  }
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("producer_admin_get_page_hide", { p_producer_id: producerId });
+  if (error) {
+    throw error;
+  }
+  const row = data[0];
+  return row
+    ? { recordId: row.id, reason: row.reason, hiddenAt: row.changed_at }
+    : null;
 }
 
 export type PageHideAction = "hidden" | "unhidden";
@@ -247,3 +304,6 @@ export async function getOwnPageHideReason(
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// どの記録の id でもない値。フォームから受け取った記録の id の形が違うときに、代わりに渡す。
+const MISSING_RECORD_ID = "00000000-0000-0000-0000-000000000000";

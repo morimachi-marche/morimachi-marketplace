@@ -201,7 +201,7 @@
 | FR-200 | SYS-039、AUTH-039、SCR-055 |  |  |  |
 | FR-201 | SYS-041 |  |  |  |
 | FR-202 | SYS-033、SYS-041、AUTH-014、AUTH-018 |  |  |  |
-| FR-203 | SYS-035、TRN-048、AUTH-039、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」 |
+| FR-203 | SYS-035、TRN-048、AUTH-039、SCR-049 |  |  | `tests/e2e/admin-product-hide.spec.ts`「スタッフが、商品をさがし、理由を入れて公開停止にすると、お客さんには表示されず、森びとには理由が示される。解除すると、森びとが変えた内容で、表示に戻る(FR-177〜FR-184、FR-203、FR-221、FR-224)」<br>`tests/e2e/admin-product-hide.spec.ts`「ログインしていない人と、森びとの本人は、管理者の商品のページを開けず、管理者の入口へ移る(AUTH-008、FR-203)」<br>`tests/e2e/admin-product-hide.spec.ts`「解除のページを開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(Issue #490。FR-203)」 |
 | FR-204 | SYS-041、ENT-025、AUTH-035、AUTH-036、AUTH-037 |  |  |  |
 | FR-205 | SYS-041、AUTH-035 |  |  |  |
 | FR-206 | SYS-033、TRN-034 | `supabase/tests/database/producer_consent.test.sql`「退会した会員のメールアドレスへの招待は、会員がいないものとして返す(FR-206)」<br>`supabase/tests/database/producer_consent.test.sql`「退会した会員のアカウントには、生産者の役割を付けない(FR-206)」<br>`supabase/tests/database/producer_consent.test.sql`「退会した会員を指しているアカウントを渡しても、会員にしない(FR-206)」 |  |  |
@@ -301,7 +301,7 @@
 | FR-301 | SYS-025、SYS-034、TRN-065、AUTH-039、OPS-051、SCR-010 | `src/modules/producer/page-photos.serial.test.ts`「公開停止のページの、公開停止にする前に置いた画像を、新しい名前に置き換え、ログインしていない人が前の URL で読めないようにする(FR-301)」<br>`src/modules/producer/page-hide.test.ts`「公開停止にしたら、その生産者の画像を、前の URL で読めなくする処理を呼ぶ」<br>`src/modules/producer/page-photos.test.ts`「新しい名前にコピーし、場所を書き換えてから、前のファイルを消す(この順で行う)」 |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
 | FR-302 | SYS-034、SYS-040、TRN-065、IF-111、SCR-039 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
 | FR-303 | SYS-034、TRN-065、SCR-039 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
-| FR-304 | SYS-034、TRN-066、AUTH-039、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」<br>`tests/e2e/producer-page-hide.spec.ts`「ログインしていない人と、生産者の本人は、公開停止に関わる管理者のページを開けず、管理者の入口へ移る(AUTH-008、FR-304)」 |
+| FR-304 | SYS-034、TRN-066、AUTH-039、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」<br>`tests/e2e/producer-page-hide.spec.ts`「ログインしていない人と、生産者の本人は、公開停止に関わる管理者のページを開けず、管理者の入口へ移る(AUTH-008、FR-304)」<br>`tests/e2e/producer-page-hide.spec.ts`「解除のページを開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(Issue #490。FR-304)」 |
 | FR-305 | SYS-034、TRN-066、SCR-010 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
 | FR-306 | SYS-034、SYS-040、TRN-066、IF-111 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
 | FR-307 | SYS-034、ENT-037、AUTH-036、SCR-007、SCR-048 |  |  | `tests/e2e/producer-page-hide.spec.ts`「スタッフが、理由を入れて、生産者のページを公開停止にすると、お客さんには準備中と表示され、生産者には理由が示される。解除すると、公開に戻る(FR-300〜FR-307)」 |
