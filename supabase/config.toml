@@ -6,6 +6,9 @@
 # working directory name when running `supabase init`.
 project_id = "emu-farm-ec"
 
+# このファイルのポートは、Supabase の初期値(54320〜54329)ではなく、24320〜24329 にしている。
+# 初期値は、Linux が外向きの接続に自動で割り当てるポートの範囲(32768〜60999)の中にあり、
+# その接続が同じポートを先に使っていると、起動が「address already in use」で失敗するためである(Issue #494)。
 [api]
 enabled = true
 # Port to use for the API URL.

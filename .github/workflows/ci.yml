@@ -209,23 +209,6 @@ jobs:
           # 公開可能キーはブラウザに渡す値のため、Secrets ではなく Variables に置く。STRIPE_SECRET_KEY と同じ CI のサンドボックスの値である。
           STRIPE_PUBLISHABLE_KEY: ${{ vars.STRIPE_PUBLISHABLE_KEY }}
 
-  # 一時的なジョブ(Issue #494)。Supabase の起動がポートの重なりで失敗する原因を確かめる。確かめたら消す。
-  supabase-port-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        reserve: ["off"]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: bash scripts/ci-supabase-port-check.sh ${{ matrix.reserve }}
-
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10

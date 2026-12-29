@@ -18,6 +18,11 @@ for attempt in $(seq 1 "$max_attempts"); do
     exit 0
   fi
   echo "::warning::Supabase の起動に失敗しました(${attempt}回目)。理由は、このステップの上のログにあります。"
+  # ポートの重なり(address already in use)で失敗したときに、原因が分かるように、
+  # Supabase のポート(supabase/config.toml の 24320〜24329)を使っているものを、プロセスの名前とともに出す(Issue #494)。
+  echo "::group::Supabase のポートを使っているもの(何も出なければ、使っているものはない)"
+  sudo ss -H -tanp "sport >= :24320 and sport <= :24329" || true
+  echo "::endgroup::"
   # 途中まで作ったコンテナを削除し、ポートを空ける。CI のデータベースは、残す必要がない。
   npx supabase stop --no-backup || true
   if [ "$attempt" -lt "$max_attempts" ]; then
