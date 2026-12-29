@@ -15,14 +15,23 @@ import {
   logInAsMember,
 } from "../support/e2e-member";
 import {
+  addProducerPageHideNotice,
   clearStripePaymentsStopped,
   createProducer,
+  removeProducerRole,
+  reportPageHideFix,
   setProducerLegalNotice,
   setProducerPage,
   setStripeAccountState,
   setStripePaymentsStoppedAt,
 } from "../support/producer-fixtures";
-import { clearProductChecks, createProduct } from "../support/product-fixtures";
+import {
+  addProductHideNotice,
+  clearHideFixReports,
+  clearProductChecks,
+  createProduct,
+  reportProductHideFix,
+} from "../support/product-fixtures";
 import {
   createTestAnonClient,
   createTestSupabase,
@@ -33,6 +42,7 @@ import {
 // 管理者が運賃表を取り込む流れ(SCR-050。FR-029)を、本番と同じビルドで、画面から確かめる(基本設計書の TST-003)。
 // 管理者のダッシュボード(SCR-046)の、Stripe が支払いの受け付けを止めている生産者の件数(FR-136。Issue #484)も、ここで確かめる。
 // 新しく公開した商品の確認と、気づいた点を森びとに伝える流れ(Issue #466)も、ダッシュボードの件数を使うため、ここで確かめる。
+// 公開停止の修正の報告があった商品と、森びとのページの件数(Issue #478)も、ここで確かめる。
 // オーナーは1人だけで、運賃表とダッシュボードの件数もサイトに1つだけのため、このファイルは、ほかの E2E テストが終わってから動かす
 // (playwright.config.ts の chromium-serial。TST-023)。ファイルの中のテストも、順に動かす。
 // Next.js は、前に開いたページを見えない状態で残すため、登録の情報の値は、詳細のページの項目(dd)から探す。
@@ -183,6 +193,7 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
   // 止まった生産者(求めと期限がある)、売上の受け取りの登録をまだ終えていない生産者、止まったあとに役割が外れた生産者。
   // ダッシュボードの、商品の2つの行も、0件にする(ほかのテストが、画面から公開した商品を、確認済みにする)。
   await clearProductChecks(staff.adminId);
+  await clearHideFixReports();
   const stopped = await createProducer(db);
   const notOnboarded = await createProducer(db);
   const removed = await createProducer(db, { removed: true });
@@ -296,6 +307,7 @@ test("管理者は、新しく公開した商品を確認し、気づいた点�
   const staff = await createStaff(db, { password });
   await clearStripePaymentsStopped();
   await clearProductChecks(staff.adminId);
+  await clearHideFixReports();
   // 支払いの受け付けが有効な森びとと、新しく公開した、まだ確認していない商品を2つ作る。
   // Stripe のアカウントがあり、求めのない森びとにする(お知らせがないときに、ないことが出る)。
   const producer = await createProducer(db, {
@@ -523,6 +535,164 @@ test("管理者は、新しく公開した商品を確認し、気づいた点�
   ).toBeVisible();
   await expect(main.getByText(`伝えた管理者: ${staff.email}`)).toBeVisible();
   await producerContext.close();
+});
+
+test("ダッシュボードに、公開停止の修正の報告があった商品と、森びとのページの件数が出る。行を押すと、その商品と森びとだけを示す(Issue #478。FR-136)", async ({
+  page,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  await clearStripePaymentsStopped();
+  await clearProductChecks(staff.adminId);
+  await clearHideFixReports();
+  // 報告のある商品(公開停止が2件)、報告のない公開停止の商品、役割が外れた森びとの、報告のある商品。
+  const producer = await createProducer(db);
+  const other = await createProducer(db);
+  const removed = await createProducer(db);
+  const word = randomUUID().slice(0, 8);
+  const reportedName = `${word} 報告のある商品`;
+  const reportedId = await createProduct(producer.producerId, {
+    name: reportedName,
+    status: "published",
+  });
+  const waitingName = `${word} 報告のない商品`;
+  const waitingId = await createProduct(producer.producerId, {
+    name: waitingName,
+    status: "published",
+  });
+  const removedName = `${word} 役割が外れた森びとの商品`;
+  const removedId = await createProduct(removed.producerId, {
+    name: removedName,
+    status: "published",
+  });
+  for (const reason of ["1件目の理由", "2件目の理由"]) {
+    await addProductHideNotice(
+      db,
+      {
+        productId: reportedId,
+        producerId: producer.producerId,
+        name: reportedName,
+      },
+      { action: "hidden", reason },
+    );
+  }
+  await addProductHideNotice(
+    db,
+    {
+      productId: waitingId,
+      producerId: producer.producerId,
+      name: waitingName,
+    },
+    { action: "hidden", reason: "報告のない理由" },
+  );
+  await addProductHideNotice(
+    db,
+    { productId: removedId, producerId: removed.producerId, name: removedName },
+    { action: "hidden", reason: "役割が外れた森びとの理由" },
+  );
+  // ページは、報告のある森びと、報告のない公開停止の森びと、役割が外れた、報告のある森びと。
+  for (const item of [producer, other, removed]) {
+    await addProducerPageHideNotice(db, item.producerId, {
+      action: "hidden",
+      reason: "ページの理由",
+    });
+  }
+  // 道具は、記録だけを作るため、ページを公開停止の状態にする(「ページを公開停止中」の札は、ページの状態から示す)。
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.producer_pages
+      set hidden_at = now()
+      where producer_id in ${sql([producer.producerId, other.producerId, removed.producerId])}
+    `;
+  } finally {
+    await sql.end();
+  }
+
+  await signInAsAdmin(page, staff);
+  const main = page.getByRole("main");
+  const todo = main.getByRole("list", { name: "対応が必要なものの種類" });
+  const productRow = todo.getByRole("link", {
+    name: /公開停止の修正の報告があった商品/,
+  });
+  const pageRow = todo.getByRole("link", {
+    name: /公開停止の修正の報告があった森びとのページ/,
+  });
+
+  // 報告がないときは、0件の行と、ないことを示す。
+  await expect(productRow).toContainText("0件");
+  await expect(productRow).toContainText("商品管理");
+  await expect(pageRow).toContainText("0件");
+  await expect(pageRow).toContainText("森びと管理");
+  await expect(
+    main.getByText("今、対応が必要なものはありません。"),
+  ).toBeVisible();
+
+  // 報告があると、件数に入る。公開停止の件数ではなく、商品と森びとで数える。役割が外れた森びとは、数えない。
+  const reportedAt = new Date("2026-12-29T03:10:00Z");
+  await reportProductHideFix(reportedId, reportedAt);
+  await reportProductHideFix(removedId, reportedAt);
+  await reportPageHideFix(producer.producerId, reportedAt);
+  await reportPageHideFix(removed.producerId, reportedAt);
+  await removeProducerRole(removed.producerId);
+  await page.reload();
+  await expect(productRow).toContainText("1件");
+  await expect(pageRow).toContainText("1件");
+  await expect(
+    main.getByText("今、対応が必要なものはありません。"),
+  ).toHaveCount(0);
+
+  // 商品の行を押すと、「商品管理」で、報告のあった商品だけを示す。商品ごとに、報告の表示は1つだけである。
+  await productRow.click();
+  await expect(page).toHaveURL(/\/admin\/products\?filter=fix_reported$/);
+  await expect(
+    main.getByRole("heading", {
+      level: 2,
+      name: "公開停止の修正の報告があった商品(1)",
+    }),
+  ).toBeVisible();
+  const reportedItems = main
+    .getByRole("list", { name: "公開停止の修正の報告があった商品" })
+    .locator("> li");
+  await expect(reportedItems).toHaveCount(1);
+  await expect(reportedItems).toContainText(reportedName);
+  await expect(reportedItems.getByText("修正の報告があります")).toHaveCount(1);
+  await expect(reportedItems).toContainText(
+    "最後に報告した日時: 2026/12/29 12:10",
+  );
+  await expect(main.getByText(waitingName)).toHaveCount(0);
+  await expect(main.getByText(removedName)).toHaveCount(0);
+  await expect(
+    main.getByRole("link", { name: "商品管理のすべてを見る" }),
+  ).toBeVisible();
+
+  // ページの行を押すと、「森びと管理」で、報告のあった森びとだけを示す。
+  await clickInAdminMenu(page, "ダッシュボード");
+  await pageRow.click();
+  await expect(page).toHaveURL(/\/admin\/producers\?filter=page_fix_reported$/);
+  await expect(
+    main.getByRole("heading", {
+      level: 2,
+      name: "ページの修正の報告があった森びと",
+    }),
+  ).toBeVisible();
+  await expect(main.getByRole("link", { name: producer.email })).toBeVisible();
+  await expect(main.getByText("ページを公開停止中")).toHaveCount(1);
+  await expect(main.getByRole("link", { name: other.email })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: removed.email })).toHaveCount(0);
+  await expect(
+    main.getByRole("heading", { name: "森びとを招待する" }),
+  ).toHaveCount(0);
+
+  // すべての森びとの一覧では、ページが公開停止の森びとにだけ、札が出る。
+  await main.getByRole("link", { name: "すべての森びとを見る" }).click();
+  await expect(page).toHaveURL(/\/admin\/producers$/);
+  const otherItem = main.getByRole("listitem").filter({ hasText: other.email });
+  await expect(otherItem).toContainText("ページを公開停止中");
+  await expect(otherItem).not.toContainText("修正の報告があります");
+
+  // 後片付け。ほかのテストの件数に、残さない。
+  await clearHideFixReports();
 });
 
 test("ログインしていない人は、生産者の詳細を開けず、管理者の入口へ移る(AUTH-008)", async ({

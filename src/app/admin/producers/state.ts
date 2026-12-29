@@ -142,8 +142,28 @@ export const PRODUCER_DETAIL_RESULTS = {
   page_already_unhidden:
     "この公開停止は、すでに解除されているため、何も変えていません。今の状態を、ご確認ください。",
   page_hide_removed: PAGE_HIDE_MESSAGES.removed,
+  // 修正が済んでいないことを伝えた結果(Issue #478)。
+  page_unresolved_sent:
+    "修正が済んでいないことを、森びとに伝えました。本人には、内容をメールで知らせます。",
+  page_unresolved_not_reported:
+    "この公開停止には、修正の報告がないため、何も伝えていません。今の状態を、ご確認ください。",
+  page_unresolved_report_changed:
+    "森びとが、もう一度、修正を報告したため、何も伝えていません。内容を確かめ直してください。",
+  page_unresolved_removed: "役割が外れた森びとには、伝えられません。",
 } as const;
 
 export const SECOND_FACTOR_REMOVAL_MESSAGES = {
   removed: "役割が外れた森びとの、2段階認証の手段の登録は消せません。",
 } as const;
+
+// 修正が済んでいないことを伝える前の、内容を入れるページ(Issue #478)。伝える公開停止の記録の id を、?hide= で渡す。
+export function pageUnresolvedPath(
+  producerId: string,
+  hideRecordId: string,
+): string {
+  return `${producerDetailPath(producerId)}/page-visibility/unresolved?hide=${encodeURIComponent(hideRecordId)}`;
+}
+
+// ダッシュボード(SCR-046)の件数から開いたときの、ページの修正の報告があった森びとだけの一覧(Issue #478)。
+export const PAGE_FIX_REPORTED_FILTER = "page_fix_reported";
+export const PAGE_FIX_REPORTED_PRODUCERS_PATH = `${PRODUCERS_PATH}?filter=${PAGE_FIX_REPORTED_FILTER}`;

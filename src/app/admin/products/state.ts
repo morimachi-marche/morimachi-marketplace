@@ -47,19 +47,30 @@ export function adminProductUnhidePath(
   return `${adminProductPath(productId)}/visibility/unhide?hide=${encodeURIComponent(hideRecordId)}`;
 }
 
+// 修正が済んでいないことを伝える前の、内容を入れるページ(Issue #478)。伝える公開停止の記録の id を、?hide= で渡す。
+export function adminProductUnresolvedPath(
+  productId: string,
+  hideRecordId: string,
+): string {
+  return `${adminProductPath(productId)}/visibility/unresolved?hide=${encodeURIComponent(hideRecordId)}`;
+}
+
 // ダッシュボード(SCR-046)の件数から開いたときの、「商品管理」のページ(?filter=)。件数に入っている商品だけを並べる
 // (ダッシュボードの件数と、開いた先に並ぶ数を、同じにするため。森びとの一覧の ?filter=payments_stopped と同じ形)。
 //   unchecked: 新しく公開した商品のうち、まだ確認していないもの。
 //   edited: 気づいた点を伝えたあとに、森びとが編集した商品。
-export type AdminProductsFilter = "unchecked" | "edited";
+export type AdminProductsFilter = "unchecked" | "edited" | "fix_reported";
 
 export const ADMIN_UNCHECKED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=unchecked`;
 export const ADMIN_EDITED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=edited`;
+export const ADMIN_FIX_REPORTED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=fix_reported`;
 
 export function readAdminProductsFilter(
   value: string | string[] | undefined,
 ): AdminProductsFilter | null {
-  return value === "unchecked" || value === "edited" ? value : null;
+  return value === "unchecked" || value === "edited" || value === "fix_reported"
+    ? value
+    : null;
 }
 
 // さがす欄に入れた文字から、商品の id を読む。商品ページのアドレス(…/products/<id>)か、id そのものを貼ったときに返す。
@@ -121,6 +132,14 @@ export const ADMIN_PRODUCT_RESULTS = {
     "この公開停止は、すでに解除されているため、何も変えていません。今の状態を、ご確認ください。",
   not_published: PRODUCT_HIDE_MESSAGES.archived,
   removed: PRODUCT_HIDE_MESSAGES.removed,
+  // 修正が済んでいないことを伝えた結果(Issue #478)。
+  unresolved_sent:
+    "修正が済んでいないことを、森びとに伝えました。森びとには、内容をメールで知らせます。",
+  unresolved_not_reported:
+    "この公開停止には、修正の報告がないため、何も伝えていません。今の状態を、ご確認ください。",
+  unresolved_report_changed:
+    "森びとが、もう一度、修正を報告したため、何も伝えていません。内容を確かめ直してください。",
+  unresolved_removed: "役割が外れた森びとには、伝えられません。",
 } as const;
 
 // 気づいた点を森びとに伝えるフォームの状態(Issue #466)。伝えたときと、相手の状態が違ったときは、詳細のページへ移るため、状態は返さない。

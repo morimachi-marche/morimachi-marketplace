@@ -226,6 +226,10 @@ export type PageHide = {
   recordId: string;
   reason: string;
   hiddenAt: string;
+  // 生産者が修正を報告し、管理者がまだ答えていないときの、報告した日時。ないときは null(Issue #478)。
+  fixReportedAt: string | null;
+  // 管理者が、修正が済んでいないことを最後に伝えたときの、内容と日時。ないときは null。
+  unresolvedNote: { body: string; sentAt: string } | null;
 };
 
 // 管理者が、生産者のページの、解除されていない公開停止を、公開停止にした順に読む(SCR-048 の、生産者の詳細と、解除のページ)。
@@ -245,11 +249,18 @@ export async function listPageOpenHides(
   if (error) {
     throw error;
   }
-  return data.map((row) => ({
-    recordId: row.id,
-    reason: row.reason,
-    hiddenAt: row.changed_at,
-  }));
+  return data.map((row) => {
+    // データベースの関数が返す表の列は、型では空でないものとして作られる。空のことがある列を、null として扱う。
+    const body = row.unresolved_body as string | null;
+    const sentAt = row.unresolved_sent_at as string | null;
+    return {
+      recordId: row.id,
+      reason: row.reason,
+      hiddenAt: row.changed_at,
+      fixReportedAt: (row.fix_reported_at as string | null) ?? null,
+      unresolvedNote: body != null && sentAt != null ? { body, sentAt } : null,
+    };
+  });
 }
 
 export type PageHideAction = "hidden" | "unhidden";
@@ -300,7 +311,7 @@ export async function listPageHideRecords(
 }
 
 // 生産者に示す、解除されていない公開停止の1件(SCR-039)。
-export type OwnPageHide = { reason: string; hiddenAt: string };
+export type OwnPageHide = PageHide;
 
 // 生産者が、自分のページの、解除されていない公開停止を、公開停止にした順に読む(SCR-039。FR-302)。
 // その人のセッションで読み、生産者の id でも絞る。記録がないときは、空の一覧を返す。
@@ -309,20 +320,154 @@ export async function listOwnPageOpenHides(
   deps: Pick<PageHideDeps, "createUserClient">,
   owner: { accessToken: string; producerId: string },
 ): Promise<OwnPageHide[]> {
-  const { data, error } = await deps
-    .createUserClient(owner.accessToken)
+  const db = deps.createUserClient(owner.accessToken);
+  const { data, error } = await db
     .from("producer_page_hide_records")
-    .select("id, action, reason, changed_at, hidden_record_id")
+    .select("id, action, reason, changed_at, hidden_record_id, fix_reported_at")
     .eq("producer_id", owner.producerId)
     .order("changed_at", { ascending: true });
   if (error) {
     throw error;
   }
+  // 管理者が、修正が済んでいないことを伝えた記録(Issue #478)。公開停止の1件ごとに、最後に伝えた内容を示す。
+  const notes = await db
+    .from("producer_page_hide_unresolved_notes")
+    .select("hide_record_id, body, sent_at")
+    .eq("producer_id", owner.producerId)
+    .order("sent_at", { ascending: true });
+  if (notes.error) {
+    throw notes.error;
+  }
+  // 古い順に読むため、あとの記録で上書きされ、最後に伝えた内容が残る。
+  const lastNotes = new Map(
+    notes.data.map((note) => [
+      note.hide_record_id,
+      { body: note.body, sentAt: note.sent_at },
+    ]),
+  );
   // 解除の記録から指されていない「公開停止にした」記録が、解除されていない公開停止である。
   const unhidden = new Set(data.map((row) => row.hidden_record_id));
   return data
     .filter((row) => row.action === "hidden" && !unhidden.has(row.id))
-    .map((row) => ({ reason: row.reason, hiddenAt: row.changed_at }));
+    .map((row) => ({
+      recordId: row.id,
+      reason: row.reason,
+      hiddenAt: row.changed_at,
+      fixReportedAt: row.fix_reported_at,
+      unresolvedNote: lastNotes.get(row.id) ?? null,
+    }));
+}
+
+// 生産者が、自分の公開停止のページの修正を、管理者に報告した結果(FR-355)。
+// reported: 報告した。not_hidden: 公開停止でないか、画面が示していた公開停止が、すべて解除されている。
+// not_producer: ログインを終えた、役割が外れていない生産者でない。
+export type ReportPageHideFixResult =
+  "reported" | "not_hidden" | "not_producer";
+
+// 生産者が、自分の公開停止のページの修正を、管理者に報告する(SCR-039。FR-355)。
+// shownHideIds は、生産者の情報の画面が示していた、解除されていない公開停止の記録の id である(フォームで受け取る)。
+// 報告した日時は、そのうち、今も解除されていない公開停止にだけ残る(画面を開いたあとに追加された公開停止には、残らない)。
+// その人のセッションでデータベースを呼ぶ。だれのページかは、データベースが、ログインの状態から決める。
+export async function reportPageHideFix(
+  deps: Pick<PageHideDeps, "createUserClient">,
+  accessToken: string,
+  shownHideIds: string[],
+): Promise<ReportPageHideFixResult> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("producer_report_page_hide_fix", {
+      p_shown_hide_ids: shownHideIds.filter((id) => UUID_PATTERN.test(id)),
+    });
+  if (error) {
+    throw error;
+  }
+  switch (data) {
+    case "reported":
+    case "not_hidden":
+    case "not_producer":
+      return data;
+    default:
+      throw new Error(`修正を報告した結果が分かりません: ${data}`);
+  }
+}
+
+// 管理者が、修正が済んでいないことを伝えた結果(FR-356)。商品の公開停止(src/modules/product/product-hide.ts)と、同じ形である。
+// sent: 伝えた。notificationIds の通知(IF-113)を、応答のあとに送る。
+// already_unhidden: その公開停止は、すでに解除されている。not_reported: その公開停止に、修正の報告がない。
+// report_changed: 画面を開いたあとに、生産者が、もう一度報告した。removed: 役割が外れた生産者。
+// invalid_body: 内容が空か、長すぎる。not_found: 記録にない生産者。not_signed_in: ログインを終えた管理者のセッションではない。
+export type SendPageHideUnresolvedResult =
+  | { status: "sent"; notificationIds: string[] }
+  | {
+      status:
+        | "already_unhidden"
+        | "not_reported"
+        | "report_changed"
+        | "removed"
+        | "invalid_body"
+        | "not_found"
+        | "not_signed_in";
+    };
+
+// 管理者が、生産者のページの公開停止の1件について、修正が済んでいないことを、生産者に伝える(SCR-048。FR-356)。
+// 公開停止は、解除しない。オーナーとスタッフの両方が使える。hideRecordId と fixReportedAt は、内容を入れるページが
+// 示していた、公開停止の記録の id と、報告の日時である。内容の形は、公開停止の理由と同じである。
+export async function sendPageHideUnresolved(
+  deps: Pick<PageHideDeps, "db" | "getSignedInAccount">,
+  accessToken: string,
+  producerId: string,
+  hideRecordId: string,
+  fixReportedAt: string,
+  bodyInput: string,
+): Promise<SendPageHideUnresolvedResult> {
+  const account = await deps.getSignedInAccount(accessToken);
+  if (account?.accountKind !== "admin") {
+    return { status: "not_signed_in" };
+  }
+  if (!UUID_PATTERN.test(producerId)) {
+    return { status: "not_found" };
+  }
+  const body = normalizePageHideReason(bodyInput);
+  if (body === null) {
+    return { status: "invalid_body" };
+  }
+  // 報告の日時は、フォームから受け取る。日時として読めない値は、データベースが誤りを返すため、先に除く。
+  if (Number.isNaN(Date.parse(fixReportedAt))) {
+    return { status: "report_changed" };
+  }
+  const { data, error } = await deps.db.rpc(
+    "producer_admin_send_page_hide_unresolved",
+    {
+      p_session_id: account.sessionId,
+      p_auth_user_id: account.authUserId,
+      p_producer_id: producerId,
+      p_hide_record_id: UUID_PATTERN.test(hideRecordId)
+        ? hideRecordId
+        : MISSING_RECORD_ID,
+      p_fix_reported_at: fixReportedAt,
+      p_body: body,
+    },
+  );
+  if (error) {
+    throw error;
+  }
+  switch (data.status) {
+    case "sent":
+      return { status: "sent", notificationIds: data.notification_ids ?? [] };
+    case "rejected":
+      return { status: "not_signed_in" };
+    case "already_unhidden":
+    case "not_reported":
+    case "report_changed":
+    case "removed":
+    case "invalid_body":
+    case "not_found":
+      return { status: data.status };
+    default:
+      throw new Error(
+        `修正が済んでいないことを伝えた結果が分かりません: ${data.status}`,
+      );
+  }
 }
 
 const UUID_PATTERN =

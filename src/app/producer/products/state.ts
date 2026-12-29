@@ -120,6 +120,8 @@ export function productPublishedPath(productId: string): string {
 export const PRODUCT_RESULTS = {
   draft_saved: "下書きに保存しました。お客さんには、まだ見えません。",
   saved: "変更を保存しました。",
+  fix_reported:
+    "変更を保存し、森町マルシェに修正を報告しました。確認をお待ちください。",
   copied:
     "商品をコピーして、新しい下書きを作りました。内容を確かめて、公開してください。",
 } as const;

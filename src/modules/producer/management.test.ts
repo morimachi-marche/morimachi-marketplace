@@ -4,8 +4,10 @@ import type { SignedInAccount } from "../account";
 
 import {
   changeFeeRate,
+  countPageFixReportedProducers,
   countPaymentsStoppedProducers,
   getProducerDetail,
+  isPageFixReported,
   isPaymentsStopped,
   listProducers,
   type ManagementDeps,
@@ -106,6 +108,8 @@ describe("listProducers", () => {
               role_granted_at: "2026-12-04T00:00:00+00:00",
               removed_at: "2026-12-08T00:00:00+00:00",
               stripe_payments_stopped_at: null,
+              page_hidden: false,
+              page_fix_reported_at: null,
             },
             {
               producer_id: OTHER_PRODUCER_ID,
@@ -113,6 +117,8 @@ describe("listProducers", () => {
               role_granted_at: "2026-12-03T00:00:00+00:00",
               removed_at: null,
               stripe_payments_stopped_at: "2026-12-27T00:00:00+00:00",
+              page_hidden: true,
+              page_fix_reported_at: "2026-12-29T03:00:00+00:00",
             },
           ],
           error: null,
@@ -127,6 +133,8 @@ describe("listProducers", () => {
         roleGrantedAt: "2026-12-04T00:00:00+00:00",
         removedAt: "2026-12-08T00:00:00+00:00",
         paymentsStoppedAt: null,
+        pageHidden: false,
+        pageFixReportedAt: null,
       },
       {
         id: OTHER_PRODUCER_ID,
@@ -134,6 +142,8 @@ describe("listProducers", () => {
         roleGrantedAt: "2026-12-03T00:00:00+00:00",
         removedAt: null,
         paymentsStoppedAt: "2026-12-27T00:00:00+00:00",
+        pageHidden: true,
+        pageFixReportedAt: "2026-12-29T03:00:00+00:00",
       },
     ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
@@ -444,5 +454,43 @@ describe("changeFeeRate", () => {
     await expect(
       changeFeeRate(unknown.deps, ACCESS_TOKEN, PRODUCER_ID, "12.5"),
     ).rejects.toThrow("率を変えた結果が分かりません: other");
+  });
+});
+
+describe("isPageFixReported と countPageFixReportedProducers(FR-136)", () => {
+  it("まだ答えていない報告の日時がある生産者だけを、報告があったと数える", () => {
+    expect(
+      isPageFixReported({ pageFixReportedAt: "2026-12-29T03:00:00+00:00" }),
+    ).toBe(true);
+    expect(isPageFixReported({ pageFixReportedAt: null })).toBe(false);
+  });
+
+  it("その人のログインの状態で、ページの修正の報告があった生産者の数を読む", async () => {
+    const {
+      deps: d,
+      createUserClient,
+      userDb,
+    } = deps({
+      user: { producer_count_page_fix_reported: { data: 3, error: null } },
+    });
+
+    await expect(countPageFixReportedProducers(d, ACCESS_TOKEN)).resolves.toBe(
+      3,
+    );
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(userDb.rpc).toHaveBeenCalledWith("producer_count_page_fix_reported");
+  });
+
+  it("データベースが誤りを返したときは、投げる", async () => {
+    const failure = new Error("失敗");
+    const { deps: d } = deps({
+      user: {
+        producer_count_page_fix_reported: { data: null, error: failure },
+      },
+    });
+
+    await expect(countPageFixReportedProducers(d, ACCESS_TOKEN)).rejects.toBe(
+      failure,
+    );
   });
 });

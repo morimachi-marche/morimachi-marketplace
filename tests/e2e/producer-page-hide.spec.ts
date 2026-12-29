@@ -225,6 +225,79 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
     visitor.getByRole("heading", { level: 1, name: "準備中の森びと" }),
   ).toBeVisible();
 
+  // この画面は、保存と報告のボタンが分かれている。保存しただけでは、報告にならない。
+  // 修正を報告すると、案内の、その理由の下に、報告したことが出る(FR-355)。
+  await expect(notice).not.toContainText("修正を報告しました(");
+  await notice.getByRole("button", { name: "修正を報告する" }).click();
+  await expect(producerPage).toHaveURL(/\?result=page_fix_reported$/);
+  await expect(notice).toContainText(
+    "森町マルシェに修正を報告しました。確認をお待ちください。",
+  );
+  await expect(notice).toContainText("修正を報告しました(");
+
+  // 「森びと管理」の一覧に、「ページを公開停止中」の札と、修正の報告があることが出る。
+  await page.goto("/admin/producers");
+  const producerItem = visibleMain(page)
+    .getByRole("listitem")
+    .filter({ hasText: producer.email });
+  await expect(producerItem).toContainText("ページを公開停止中");
+  await expect(producerItem).toContainText("修正の報告があります");
+
+  // 管理者は、まだ解除できないときに、修正が済んでいないことを伝える(FR-356)。
+  await page.goto(detailPath);
+  const openHide = visibleMain(page)
+    .getByRole("list", { name: "解除していない公開停止" })
+    .getByRole("listitem");
+  await expect(openHide).toContainText("修正の報告があります");
+  await page
+    .getByRole("link", {
+      name: "修正が済んでいないことを伝える手続きに進む",
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `${detailPath}/page-visibility/unresolved\\?hide=[0-9a-f-]{36}$`,
+    ),
+  );
+  const unresolvedBody = "紹介文の写真が、まだ前のままです。";
+  await page.getByLabel("まだ済んでいない点").fill(unresolvedBody);
+  await page
+    .getByRole("button", {
+      name: "修正が済んでいないことを伝える",
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(/\?result=page_unresolved_sent$/);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "修正が済んでいないことを、森びとに伝えました。" }),
+  ).toBeVisible();
+  await expect(openHide).toContainText(unresolvedBody);
+  await expect(openHide).not.toContainText("修正の報告があります");
+  const unresolvedNotifications = await db
+    .from("sent_notifications")
+    .select("id")
+    .eq("kind", "producer_page_hide_unresolved")
+    .eq("recipient_producer_id", producer.producerId);
+  expect(unresolvedNotifications.error).toBeNull();
+  expect(unresolvedNotifications.data).toHaveLength(1);
+  await page.goto("/admin/producers");
+  await expect(producerItem).toContainText("ページを公開停止中");
+  await expect(producerItem).not.toContainText("修正の報告があります");
+
+  // 森びとの「お知らせ」に、公開停止のページが1行で出る。行を押すと、森びとの情報の画面で、伝えられた内容が出る。
+  await producerPage.goto("/producer");
+  await visibleMain(producerPage)
+    .getByRole("list", { name: "公開停止の商品とページ" })
+    .getByRole("link", { name: /森びとのページ/ })
+    .click();
+  await expect(producerPage).toHaveURL(/\/producer\/profile$/);
+  await expect(notice).toContainText("修正は、まだ済んでいません");
+  await expect(notice).toContainText(unresolvedBody);
+  await expect(notice).not.toContainText("修正を報告しました(");
+
   // 管理者が、理由を入れて解除すると、公開に戻り、公開停止の間に生産者が変えた内容が出る(FR-304、FR-305)。
   await page.goto(detailPath);
   await page.getByRole("link", { name: unhideLink, exact: true }).click();

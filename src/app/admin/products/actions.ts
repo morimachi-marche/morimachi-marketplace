@@ -8,11 +8,13 @@ import {
   checkProduct,
   closeProductNote,
   hideProduct,
+  sendProductHideUnresolved,
   sendProductNote,
   unhideProduct,
 } from "@/modules/product";
 
 import { adminAccessToken } from "../access-token";
+import type { UnresolvedNoteFormState } from "../unresolved-note-form";
 import {
   ADMIN_PRODUCTS_PATH,
   adminProductPath,
@@ -87,6 +89,48 @@ export async function submitProductUnhide(
       redirect(`${adminProductPath(productId)}?result=${result.status}`);
     case "invalid_reason":
       return { status: "invalid_reason", reason };
+    case "not_found":
+      redirect(ADMIN_PRODUCTS_PATH);
+    case "not_signed_in":
+      redirect(ADMIN_LOGIN_PATH);
+  }
+}
+
+// 商品の公開停止の1件について、修正が済んでいないことを、森びとに伝える(Issue #478。FR-354)。公開停止は、解除しない。
+// 伝えるのは、内容を入れるページが示していた1件の、示していた報告についてだけである。その公開停止が、すでに解除されていたとき、
+// 報告がなくなっていたとき(すでに伝えた)、森びとが、もう一度報告していたときは、何も伝えず、詳細のページで今の状態を
+// 確かめてもらう。伝えたときは、応答のあとに、森びとへ通知を送る(IF-113、IF-105)。
+export async function submitProductHideUnresolved(
+  _previous: UnresolvedNoteFormState,
+  formData: FormData,
+): Promise<UnresolvedNoteFormState> {
+  const productId = text(formData.get("productId"));
+  const hideRecordId = text(formData.get("hideRecordId"));
+  const fixReportedAt = text(formData.get("fixReportedAt"));
+  const body = text(formData.get("body"));
+  const accessToken = await adminAccessToken();
+
+  const result = await sendProductHideUnresolved(
+    accessToken,
+    productId,
+    hideRecordId,
+    fixReportedAt,
+    body,
+  );
+  switch (result.status) {
+    case "sent":
+      sendAfterResponse(result.notificationIds);
+      redirect(`${adminProductPath(productId)}?result=unresolved_sent`);
+    case "already_unhidden":
+      redirect(`${adminProductPath(productId)}?result=already_unhidden`);
+    case "not_reported":
+    case "report_changed":
+    case "removed":
+      redirect(
+        `${adminProductPath(productId)}?result=unresolved_${result.status}`,
+      );
+    case "invalid_body":
+      return { status: "invalid_body" };
     case "not_found":
       redirect(ADMIN_PRODUCTS_PATH);
     case "not_signed_in":

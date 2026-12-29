@@ -30,6 +30,10 @@ export type ProducerSummary = {
   roleGrantedAt: string;
   removedAt: string | null;
   paymentsStoppedAt: string | null;
+  // 管理者が、生産者のページを公開停止にしているか(Issue #478)。
+  pageHidden: boolean;
+  // 生産者が、ページの修正を報告し、管理者がまだ答えていないときの、最後に報告した日時。ないときは null。
+  pageFixReportedAt: string | null;
 };
 
 // 生産者の一覧(SCR-047。FR-196)。役割が外れた生産者を含め、役割が付いた順(新しい順)に返す。
@@ -50,6 +54,8 @@ export async function listProducers(
     roleGrantedAt: row.role_granted_at,
     removedAt: nullable(row.removed_at),
     paymentsStoppedAt: nullable(row.stripe_payments_stopped_at),
+    pageHidden: row.page_hidden,
+    pageFixReportedAt: nullable(row.page_fix_reported_at),
   }));
 }
 
@@ -76,6 +82,30 @@ export async function countPaymentsStoppedProducers(
     throw error;
   }
   return data;
+}
+
+// 管理者のダッシュボード(SCR-046)に示す、ページの修正の報告があった生産者の数(FR-136。Issue #478)。
+// 解除されていない公開停止に、管理者がまだ答えていない報告が、1件以上ある生産者を数える(isPageFixReported と同じ条件)。
+// 役割が外れた生産者は数えない。ログインを終えた管理者でないときは、0 になる。
+export async function countPageFixReportedProducers(
+  deps: Pick<ManagementDeps, "createUserClient">,
+  accessToken: string,
+): Promise<number> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("producer_count_page_fix_reported");
+  if (error) {
+    throw error;
+  }
+  return data;
+}
+
+// ページの修正の報告があった生産者か(FR-136)。データベースの関数 producer_count_page_fix_reported と同じ条件である
+// (pageFixReportedAt は、役割が外れた生産者では、空で返る)。
+export function isPageFixReported(producer: {
+  pageFixReportedAt: string | null;
+}): boolean {
+  return producer.pageFixReportedAt !== null;
 }
 
 // 生産者の詳細(SCR-048)に示す、登録の情報(FR-196)と、率を変えた記録(FR-279)。

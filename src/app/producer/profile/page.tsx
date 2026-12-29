@@ -160,7 +160,12 @@ async function ProducerProfile({
     <>
       <BackLink href={PRODUCER_SETTINGS_PATH}>基本設定に戻る</BackLink>
       <h1 className="mt-2 font-heading text-title">森びとの情報</h1>
-      {pageState === "hidden" ? <PageHiddenNotice hides={hides} /> : null}
+      {pageState === "hidden" ? (
+        <PageHiddenNotice
+          hides={hides}
+          reportResult={savedMessage("page_fix_reported")}
+        />
+      ) : null}
       <div className="mt-8 flex flex-col gap-10">
         <FormSection
           id="legal-notice"

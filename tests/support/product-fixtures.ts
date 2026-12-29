@@ -196,6 +196,38 @@ export async function clearProductChecks(adminId: string): Promise<void> {
   }
 }
 
+// 公開停止の修正の報告(商品と、森びとのページ)を、すべて、答えたもの(空)にする(Issue #478)。
+// 管理者のダッシュボードの件数(サイトに1つ)を、0件から確かめるためである。
+// すべての記録を変えるため、ほかの E2E テストが終わってから動くテスト(*.serial.spec.ts)だけが使う(TST-023)。
+export async function clearHideFixReports(): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`update public.product_hide_records set fix_reported_at = null where fix_reported_at is not null`;
+    await sql`update public.producer_page_hide_records set fix_reported_at = null where fix_reported_at is not null`;
+  } finally {
+    await sql.end();
+  }
+}
+
+// 商品の、解除されていない公開停止に、修正の報告の日時を入れる(Issue #478)。報告は、森びとのログインの状態が要るため、
+// 件数と一覧だけを確かめるテストでは、データベースに直接接続して入れる。
+export async function reportProductHideFix(
+  productId: string,
+  reportedAt: Date,
+): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.product_hide_records r
+      set fix_reported_at = ${reportedAt}
+      where r.product_id = ${productId} and r.action = 'hidden'
+        and not exists (select 1 from public.product_hide_records u where u.hidden_record_id = r.id)
+    `;
+  } finally {
+    await sql.end();
+  }
+}
+
 // 管理者が伝えた、気づいた点の記録と、その通知を作る(Issue #466)。伝える操作は、管理者のログインの状態が要るため、
 // 記録だけが要るテスト(通知の文面)では、データベースに直接接続して作る。返す値は、通知の id。
 export async function addProductAdminNote(

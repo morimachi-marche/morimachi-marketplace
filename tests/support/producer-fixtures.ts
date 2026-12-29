@@ -378,3 +378,22 @@ export async function addProducerPageHideNotice(
     await sql.end();
   }
 }
+
+// 森びとのページの、解除されていない公開停止に、修正の報告の日時を入れる(Issue #478)。報告は、森びとのログインの状態が
+// 要るため、件数と一覧だけを確かめるテストでは、データベースに直接接続して入れる。
+export async function reportPageHideFix(
+  producerId: string,
+  reportedAt: Date,
+): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.producer_page_hide_records r
+      set fix_reported_at = ${reportedAt}
+      where r.producer_id = ${producerId} and r.action = 'hidden'
+        and not exists (select 1 from public.producer_page_hide_records u where u.hidden_record_id = r.id)
+    `;
+  } finally {
+    await sql.end();
+  }
+}

@@ -8,6 +8,7 @@ import {
   PAGE_PUBLISH_FIELDS,
   type PageInput,
   publishProducerPage,
+  reportProducerPageHideFix,
   saveProducerLegalNotice,
   saveProducerPage,
   saveProducerShippingOrigin,
@@ -135,6 +136,24 @@ export async function unpublishPageAction(): Promise<void> {
     case "not_public":
     case "hidden":
       redirect(PROFILE_PATH);
+    case "not_producer":
+      redirect(PROFILE_PATH);
+  }
+}
+
+// 公開停止のページの修正を、森町マルシェに報告する(Issue #478。FR-355)。だれのページかは、データベースが、ログインの状態から決める。
+// 報告は、画面が示していた公開停止にだけ記録する。終えたら、この画面を開き直し、報告のボタンのすぐ上に、結果を示す。
+// 示していた公開停止が、すべて解除されていたとき(画面は、もうボタンを出さない)は、今の状態を示すだけにする。
+export async function reportPageFixAction(formData: FormData): Promise<void> {
+  const shownHideIds = formData
+    .getAll("shownHideId")
+    .filter((value): value is string => typeof value === "string");
+  const accessToken = await accessTokenOrReopen();
+  const result = await reportProducerPageHideFix(accessToken, shownHideIds);
+  switch (result) {
+    case "reported":
+      redirect(pageStatusPath("page_fix_reported"));
+    case "not_hidden":
     case "not_producer":
       redirect(PROFILE_PATH);
   }

@@ -10,6 +10,7 @@ import {
   pageHidePath,
   pagePreviewPath,
   pageUnhidePath,
+  pageUnresolvedPath,
 } from "../state";
 
 // 森びとのページの公開停止(FR-300、FR-304)と、その記録(FR-307、SCR-007)。
@@ -63,6 +64,9 @@ export function PageVisibilitySection({
                 : "すべて解除すると、ページは、公開停止にする前の状態に戻ります。"
             }
             unhidePath={(recordId) => pageUnhidePath(producerId, recordId)}
+            unresolvedPath={(recordId) =>
+              pageUnresolvedPath(producerId, recordId)
+            }
           />
           {removed ? null : (
             <p className="mt-6">

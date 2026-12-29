@@ -7,6 +7,7 @@ import {
   missingForPublish,
   type ProductInput,
   publishProduct,
+  reportProductHideFix,
   saveProduct,
   validateProductInput,
 } from "@/modules/product";
@@ -29,6 +30,7 @@ import {
 //   draft: 下書きに保存する(FR-311)。
 //   publish: 下書きに保存してから、公開する(FR-312、FR-314)。公開できなかったときも、入れた値は下書きに残る。
 //   update: 公開中の商品と、非公開の商品の変更を保存する。出品の条件を満たす値でだけ保存できる(FR-312)。
+//           公開停止の商品では、保存したあとに、修正を森町マルシェに報告する(FR-353)。
 export async function saveProductAction(
   _previous: ProductFormState,
   formData: FormData,
@@ -81,6 +83,29 @@ export async function saveProductAction(
 
   const savedTarget = { productId: saved.productId, version: saved.version };
   if (intent === "update") {
+    // 公開停止の商品の保存は、「保存して、修正を報告する」である(Issue #478。FR-353)。保存したあとに、画面が示していた
+    // 公開停止について、修正を森町マルシェに報告する。保存できなかったときは、報告しない。
+    // 示していた公開停止が、保存の間にすべて解除されていたときは、報告はなく、保存した結果だけを示す。
+    const shownHideIds = formData
+      .getAll("shownHideId")
+      .filter((value): value is string => typeof value === "string");
+    if (shownHideIds.length > 0) {
+      const reported = await reportProductHideFix(
+        member.accessToken,
+        saved.productId,
+        shownHideIds,
+      );
+      switch (reported) {
+        case "reported":
+          redirect(`${productEditPath(saved.productId)}?result=fix_reported`);
+        case "not_hidden":
+          break;
+        case "not_found":
+          notFound();
+        case "not_producer":
+          redirect(currentPath);
+      }
+    }
     redirect(`${productEditPath(saved.productId)}?result=saved`);
   }
   if (intent !== "publish") {

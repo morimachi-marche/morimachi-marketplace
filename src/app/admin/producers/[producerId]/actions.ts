@@ -10,10 +10,12 @@ import {
 import {
   changeProducerFeeRate,
   hideProducerPage,
+  sendProducerPageHideUnresolved,
   unhideProducerPage,
 } from "@/modules/producer";
 
 import { adminAccessToken } from "../../access-token";
+import type { UnresolvedNoteFormState } from "../../unresolved-note-form";
 import {
   type FeeRateFormState,
   type PageHideFormState,
@@ -163,4 +165,47 @@ const UUID_PATTERN =
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
+}
+
+// 森びとのページの公開停止の1件について、修正が済んでいないことを、森びとに伝える(Issue #478。FR-356)。公開停止は、解除しない。
+// 作りは、商品の公開停止の操作(admin/products/actions.ts の submitProductHideUnresolved)と同じである。
+// 伝えたときは、応答のあとに、森びとへ通知を送る(IF-113、IF-105)。
+export async function submitPageHideUnresolved(
+  _previous: UnresolvedNoteFormState,
+  formData: FormData,
+): Promise<UnresolvedNoteFormState> {
+  const producerId = text(formData.get("producerId"));
+  const hideRecordId = text(formData.get("hideRecordId"));
+  const fixReportedAt = text(formData.get("fixReportedAt"));
+  const body = text(formData.get("body"));
+  const accessToken = await adminAccessToken();
+
+  const result = await sendProducerPageHideUnresolved(
+    accessToken,
+    producerId,
+    hideRecordId,
+    fixReportedAt,
+    body,
+  );
+  switch (result.status) {
+    case "sent":
+      sendAfterResponse(result.notificationIds);
+      redirect(`${producerDetailPath(producerId)}?result=page_unresolved_sent`);
+    case "already_unhidden":
+      redirect(
+        `${producerDetailPath(producerId)}?result=page_already_unhidden`,
+      );
+    case "not_reported":
+    case "report_changed":
+    case "removed":
+      redirect(
+        `${producerDetailPath(producerId)}?result=page_unresolved_${result.status}`,
+      );
+    case "invalid_body":
+      return { status: "invalid_body" };
+    case "not_found":
+      redirect(PRODUCERS_PATH);
+    case "not_signed_in":
+      redirect(ADMIN_LOGIN_PATH);
+  }
 }
