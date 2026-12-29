@@ -115,7 +115,10 @@ create function pg_temp.hide(p integer, reason text) returns public.producer_pag
 $$;
 create function pg_temp.unhide(p integer, reason text) returns public.producer_page_hide_result language sql as $$
   select public.producer_admin_unhide_page('10000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1',
-    pg_temp.producer(p), reason)
+    pg_temp.producer(p),
+    (select r.id from public.producer_page_hide_records r where r.producer_id = pg_temp.producer(p) and r.action = 'hidden'
+      and not exists (select 1 from public.producer_page_hide_records u where u.hidden_record_id = r.id)),
+    reason)
 $$;
 
 select is(pg_temp.page_values(1), 12, '用意: P1 のページの情報は、すべての項目に値がある');

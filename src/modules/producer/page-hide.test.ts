@@ -4,6 +4,7 @@ import type { SignedInAccount } from "@/modules/account";
 
 import {
   getOwnPageHideReason,
+  getPageHide,
   hidePage,
   listPageHideRecords,
   normalizePageHideReason,
@@ -20,6 +21,7 @@ import {
 
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 const NOTIFICATION_ID = "60000000-0000-4000-8000-000000000001";
+const HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000001";
 const ACCESS_TOKEN = "access-token";
 
 const admin: SignedInAccount = {
@@ -102,9 +104,19 @@ describe("normalizePageHideReason", () => {
   });
 });
 
+// 解除の画面が示していた公開停止の記録の id を添えて、解除する(2つの操作を、同じ形で確かめるため)。
+function unhideShown(
+  d: PageHideDeps,
+  accessToken: string,
+  id: string,
+  reason: string,
+) {
+  return unhidePage(d, accessToken, id, HIDE_RECORD_ID, reason);
+}
+
 describe.each([
   ["hidePage", hidePage, "producer_admin_hide_page", "hidden"],
-  ["unhidePage", unhidePage, "producer_admin_unhide_page", "unhidden"],
+  ["unhidePage", unhideShown, "producer_admin_unhide_page", "unhidden"],
 ] as const)("%s", (_name, operation, functionName, done) => {
   it("ログインを終えた画面でないときは、データベースを呼ばずに断る", async () => {
     const { deps: d, rpc } = deps({ account: null });
@@ -164,6 +176,8 @@ describe.each([
       p_auth_user_id: admin.authUserId,
       p_producer_id: PRODUCER_ID,
       p_reason: "1行目\n2行目",
+      // 解除するときだけ、画面が示していた公開停止の記録の id を渡す(Issue #490)。
+      ...(done === "unhidden" ? { p_hide_record_id: HIDE_RECORD_ID } : {}),
     });
   });
 
@@ -261,7 +275,7 @@ describe("公開停止にしたページの画像の置き換え(FR-301)", () =>
       db: result("unhidden", [NOTIFICATION_ID]),
     });
 
-    await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由");
+    await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, HIDE_RECORD_ID, "理由");
 
     expect(replaceHiddenPhotos).not.toHaveBeenCalled();
   });
@@ -295,7 +309,9 @@ describe("unhidePage の、解除するときだけの結果", () => {
   it("not_hidden は、そのまま返す", async () => {
     const { deps: d } = deps({ db: result("not_hidden") });
 
-    expect(await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, "理由")).toEqual({
+    expect(
+      await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, HIDE_RECORD_ID, "理由"),
+    ).toEqual({
       status: "not_hidden",
     });
   });
@@ -306,9 +322,85 @@ describe("unhidePage の、解除するときだけの結果", () => {
         deps({ db: result("removed") }).deps,
         ACCESS_TOKEN,
         PRODUCER_ID,
+        HIDE_RECORD_ID,
         "理由",
       ),
     ).rejects.toThrow("結果が分かりません");
+  });
+});
+
+describe("解除するのは、画面が示していた公開停止だけである(Issue #490。FR-304)", () => {
+  it("画面が示していた公開停止が、今の公開停止でないとき(hide_changed)は、そのまま返す", async () => {
+    const { deps: d } = deps({ db: result("hide_changed") });
+    expect(
+      await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, HIDE_RECORD_ID, "理由"),
+    ).toEqual({ status: "hide_changed" });
+  });
+
+  it.each(["", "not-a-uuid"])(
+    "記録の id がないときと、形が違うとき(%j)は、どの記録でもない id を渡し、データベースの関数に確かめさせる",
+    async (hideRecordId) => {
+      const { deps: d, rpc } = deps({ db: result("hide_changed") });
+      expect(
+        await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, hideRecordId, "理由"),
+      ).toEqual({ status: "hide_changed" });
+      expect(rpc).toHaveBeenCalledWith(
+        "producer_admin_unhide_page",
+        expect.objectContaining({
+          p_hide_record_id: "00000000-0000-0000-0000-000000000000",
+        }),
+      );
+    },
+  );
+});
+
+describe("getPageHide", () => {
+  it("その人のアクセストークンで、今の公開停止を読む関数を呼び、記録の id、理由、日時を返す", async () => {
+    const {
+      deps: d,
+      userRpc,
+      createUserClient,
+    } = deps({
+      user: {
+        data: [
+          {
+            id: HIDE_RECORD_ID,
+            reason: "表示に誤りがある",
+            changed_at: "2026-12-29T00:15:00Z",
+          },
+        ],
+        error: null,
+      },
+    });
+    expect(await getPageHide(d, ACCESS_TOKEN, PRODUCER_ID)).toEqual({
+      recordId: HIDE_RECORD_ID,
+      reason: "表示に誤りがある",
+      hiddenAt: "2026-12-29T00:15:00Z",
+    });
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(userRpc).toHaveBeenCalledWith("producer_admin_get_page_hide", {
+      p_producer_id: PRODUCER_ID,
+    });
+  });
+
+  it("公開停止でないとき(行がない)は、null を返す", async () => {
+    const { deps: d } = deps({ user: { data: [], error: null } });
+    expect(await getPageHide(d, ACCESS_TOKEN, PRODUCER_ID)).toBeNull();
+  });
+
+  it("形の違う id は、データベースを呼ばずに null を返す", async () => {
+    const { deps: d, createUserClient } = deps();
+    expect(await getPageHide(d, ACCESS_TOKEN, "not-a-uuid")).toBeNull();
+    expect(createUserClient).not.toHaveBeenCalled();
+  });
+
+  it("呼び出しの誤りは、投げる", async () => {
+    const { deps: d } = deps({
+      user: { data: null, error: new Error("接続できない") },
+    });
+    await expect(getPageHide(d, ACCESS_TOKEN, PRODUCER_ID)).rejects.toThrow(
+      "接続できない",
+    );
   });
 });
 

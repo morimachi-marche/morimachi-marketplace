@@ -55,22 +55,31 @@ export async function submitProductHide(
 }
 
 // 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、公開停止にする操作と同じである。
+// 解除のページを開いたあとに、解除され、もう一度公開停止になっていたときは、解除せず、詳細のページで今の理由を確かめてもらう。
 // 役割が外れた森びとの商品の公開停止を解除したときは、通知はない(FR-224)。
 export async function submitProductUnhide(
   _previous: ProductHideFormState,
   formData: FormData,
 ): Promise<ProductHideFormState> {
   const productId = text(formData.get("productId"));
+  // 解除のページが示していた公開停止の記録の id。管理者が見た公開停止だけを解除するために渡す(FR-203)。
+  const hideRecordId = text(formData.get("hideRecordId"));
   const reason = text(formData.get("reason"));
   const accessToken = await adminAccessToken();
 
-  const result = await unhideProduct(accessToken, productId, reason);
+  const result = await unhideProduct(
+    accessToken,
+    productId,
+    hideRecordId,
+    reason,
+  );
   switch (result.status) {
     case "unhidden":
       sendAfterResponse(result.notificationIds);
       redirect(`${adminProductPath(productId)}?result=unhidden`);
     case "not_hidden":
-      redirect(`${adminProductPath(productId)}?result=not_hidden`);
+    case "hide_changed":
+      redirect(`${adminProductPath(productId)}?result=${result.status}`);
     case "invalid_reason":
       return { status: "invalid_reason", reason };
     case "not_found":

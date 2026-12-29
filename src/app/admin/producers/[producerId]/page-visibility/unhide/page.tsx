@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { BackLink } from "@/components/text-link";
-import { PAGE_HIDE_REASON_MAX_LENGTH } from "@/modules/producer";
+import {
+  getProducerPageHide,
+  PAGE_HIDE_REASON_MAX_LENGTH,
+} from "@/modules/producer";
+
+import { adminAccessToken } from "../../../../access-token";
+import { ShownHide } from "../../../../shown-hide";
 
 import { PRODUCER_DETAIL_RESULTS, producerDetailPath } from "../../../state";
 import { ReasonForm } from "../reason-form";
@@ -20,6 +26,7 @@ export const metadata: Metadata = {
 
 // 森びとのページの公開停止を解除する前の、理由を入れるページ(SCR-048 の操作。FR-304)。
 // 解除すると、森びとが公開していたページは、お客さんに見えるようになるため、何が起きるかを示し、理由を入れてから解除する。
+// どの公開停止を解除するのか(日時と理由)を示し、その記録の id を、フォームで送る(Issue #490)。
 // 開いただけでは、何も変えない。解除するのは、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。オーナーとスタッフの両方が使える。
 export default function PageUnhidePage({
@@ -50,7 +57,11 @@ async function Confirmation({
     return <TargetNotFound />;
   }
   const { producer, page } = target;
-  if (!page.hiddenAt) {
+  // 今の公開停止(理由、日時、記録の id)。公開停止でないページでは、null である。
+  const hide = page.hiddenAt
+    ? await getProducerPageHide(await adminAccessToken(), producer.id)
+    : null;
+  if (!hide) {
     return (
       <TargetUnavailable producerId={producer.id}>
         {PRODUCER_DETAIL_RESULTS.page_not_hidden}
@@ -64,6 +75,7 @@ async function Confirmation({
   return (
     <>
       <TargetSummary target={target} />
+      <ShownHide hide={hide} />
       <p className="mt-6">解除すると、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
         {removed ? (
@@ -93,6 +105,7 @@ async function Confirmation({
       <ReasonForm
         mode="unhide"
         producerId={producer.id}
+        hideRecordId={hide.recordId}
         maxLength={PAGE_HIDE_REASON_MAX_LENGTH}
       />
       <p className="mt-6">

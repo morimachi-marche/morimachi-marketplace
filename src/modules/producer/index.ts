@@ -123,6 +123,7 @@ export {
 } from "./page-articles";
 export type {
   HidePageResult,
+  PageHide,
   PageHideAction,
   PageHideRecord,
   UnhidePageResult,
@@ -309,17 +310,28 @@ export function hideProducerPage(
 }
 
 // 管理者が、理由を入れて、生産者のページの公開停止を解除する(SCR-048。FR-304〜FR-307)。
+// hideRecordId は、解除の画面が示していた公開停止の記録の id(getProducerPageHide の recordId)である。
 export function unhideProducerPage(
   accessToken: string,
   producerId: string,
+  hideRecordId: string,
   reason: string,
 ): Promise<pageHide.UnhidePageResult> {
   return pageHide.unhidePage(
     createPageHideDeps(),
     accessToken,
     producerId,
+    hideRecordId,
     reason,
   );
+}
+
+// 管理者が、生産者のページの、今の公開停止(理由、日時、記録の id)を読む(SCR-048 の、解除のページ)。公開停止でないときは null を返す。
+export function getProducerPageHide(
+  accessToken: string,
+  producerId: string,
+): Promise<pageHide.PageHide | null> {
+  return pageHide.getPageHide({ createUserClient }, accessToken, producerId);
 }
 
 // 生産者のページの公開停止の記録(SCR-048、SCR-007。FR-307)。管理者だけが読める。

@@ -61,6 +61,7 @@ import {
 } from "./actions";
 
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
+const HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000001";
 
 function form(producerId: string): FormData {
   const formData = new FormData();
@@ -155,6 +156,8 @@ describe("submitSecondFactorRemoval", () => {
 function reasonForm(producerId: string, reason: string): FormData {
   const formData = form(producerId);
   formData.set("reason", reason);
+  // 解除のページのフォームが送る、画面が示していた公開停止の記録の id。公開停止にする操作は、読まない。
+  formData.set("hideRecordId", HIDE_RECORD_ID);
   return formData;
 }
 
@@ -196,7 +199,12 @@ describe.each([
     await expect(action(idle, reasonForm(PRODUCER_ID, "理由"))).rejects.toThrow(
       `redirect:/admin/producers/${PRODUCER_ID}?result=${doneResult}`,
     );
-    expect(operation).toHaveBeenCalledWith("access", PRODUCER_ID, "理由");
+    // 解除するときだけ、フォームが送った、画面が示していた公開停止の記録の id を渡す(Issue #490)。
+    expect(operation).toHaveBeenCalledWith(
+      ...(done === "unhidden"
+        ? ["access", PRODUCER_ID, HIDE_RECORD_ID, "理由"]
+        : ["access", PRODUCER_ID, "理由"]),
+    );
     expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
     expect(mocks.sendNotification).toHaveBeenCalledWith("notification-1");
   });
@@ -258,6 +266,34 @@ describe("submitPageUnhide の、解除するときだけの結果", () => {
       `redirect:/admin/producers/${PRODUCER_ID}?result=page_not_hidden`,
     );
     expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("hide_changed のときは、通知を送らず、生産者の詳細に、解除していないことを示す(Issue #490)", async () => {
+    mocks.unhideProducerPage.mockResolvedValue({ status: "hide_changed" });
+
+    await expect(
+      submitPageUnhide(idle, reasonForm(PRODUCER_ID, "理由")),
+    ).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_hide_changed`,
+    );
+    expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("フォームに記録の id がないときは、空の値を渡す(解除するかは、モジュールとデータベースの関数が確かめる)", async () => {
+    mocks.unhideProducerPage.mockResolvedValue({ status: "hide_changed" });
+    const form = new FormData();
+    form.set("producerId", PRODUCER_ID);
+    form.set("reason", "理由");
+
+    await expect(submitPageUnhide(idle, form)).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_hide_changed`,
+    );
+    expect(mocks.unhideProducerPage).toHaveBeenCalledWith(
+      "access",
+      PRODUCER_ID,
+      "",
+      "理由",
+    );
   });
 
   it("役割が外れた生産者のページを解除したときは、通知がないため、送らない(FR-306)", async () => {

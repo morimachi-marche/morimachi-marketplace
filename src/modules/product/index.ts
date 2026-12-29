@@ -299,6 +299,7 @@ export type {
   AdminProductsQuery,
   AdminProductSummary,
   HideProductResult,
+  ProductHide,
   ProductHideAction,
   ProductHideNoticeRecipient,
   ProductHideRecord,
@@ -338,16 +339,31 @@ export function hideProduct(
 }
 
 // 管理者が、理由を入れて、商品の公開停止を解除する(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
+// hideRecordId は、解除の画面が示していた公開停止の記録の id(getProductHide の recordId)である。
 export function unhideProduct(
   accessToken: string,
   productId: string,
+  hideRecordId: string,
   reason: string,
 ): Promise<productHide.UnhideProductResult> {
   return productHide.unhideProduct(
     createProductHideDeps(),
     accessToken,
     productId,
+    hideRecordId,
     reason,
+  );
+}
+
+// 管理者が、商品の、今の公開停止(理由、日時、記録の id)を読む(SCR-049 の、解除のページ)。公開停止でないときは null を返す。
+export function getProductHide(
+  accessToken: string,
+  productId: string,
+): Promise<productHide.ProductHide | null> {
+  return productHide.getProductHide(
+    { createUserClient },
+    accessToken,
+    productId,
   );
 }
 

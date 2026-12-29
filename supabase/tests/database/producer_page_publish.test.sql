@@ -92,7 +92,10 @@ create function pg_temp.hide(p integer) returns text language sql as $$
 $$;
 create function pg_temp.unhide(p integer) returns text language sql as $$
   select (public.producer_admin_unhide_page('10000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1',
-    pg_temp.producer(p), '理由')).status
+    pg_temp.producer(p),
+    (select r.id from public.producer_page_hide_records r where r.producer_id = pg_temp.producer(p) and r.action = 'hidden'
+      and not exists (select 1 from public.producer_page_hide_records u where u.hidden_record_id = r.id)),
+    '理由')).status
 $$;
 grant execute on function pg_temp.producer(integer), pg_temp.photo(integer, integer), pg_temp.sign_in(text), pg_temp.published(integer)
   to anon, authenticated;
@@ -269,8 +272,9 @@ select results_eq(
   '解除したときに、生産者がページを公開していたかを記録する(通知を送り直しても同じ文面にするため。FR-306)'
 );
 select throws_ok(
-  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields)
-    values (pg_temp.producer(1), 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', '{}')$$,
+  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, hidden_record_id)
+    select pg_temp.producer(1), 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', '{}'::text[],
+      (select id from public.producer_page_hide_records where action = 'hidden' limit 1)$$,
   '23514', null, '解除した記録は、公開していたかがないと作れない'
 );
 select throws_ok(
