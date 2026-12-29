@@ -140,6 +140,10 @@ describe("producerPageHiddenMail", () => {
       "公開停止の基準は、利用規約(販売者向け)をご確認ください。\n\nhttps://example.com/producer-terms",
     );
     expect(mail.text).toContain("公開停止の間も編集できます");
+    // 修正したあとに、報告しないと、管理者に伝わらない(Issue #478)。
+    expect(mail.text).toContain(
+      "内容を修正して保存したあと、ページの上の「修正を報告する」を押してください。",
+    );
     expect(mail.text).toContain(profileUrl);
     expect(mail.text).not.toContain("追加");
   });
@@ -161,7 +165,9 @@ describe("producerPageHiddenMail", () => {
     expect(mail.text).toContain(
       "理由:\n紹介文に、ほかの店の説明が入っています。",
     );
-    expect(mail.text).toContain("すべての理由について、内容を修正すると");
+    expect(mail.text).toContain(
+      "すべての理由について、内容を修正して保存したあと、ページの上の「修正を報告する」を押してください。",
+    );
     // もう一度、公開停止が始まったと受け取られないようにする。
     expect(mail.text).not.toContain("ページを公開停止にしました。");
     expect(mail.text).toContain(profileUrl);
@@ -355,6 +361,10 @@ describe("productHiddenMail", () => {
       "公開停止の基準は、利用規約(販売者向け)をご確認ください。\n\nhttps://example.com/producer-terms",
     );
     expect(mail.text).toContain("公開停止の間も編集できます");
+    // 修正したあとに、報告しないと、管理者に伝わらない(Issue #478)。
+    expect(mail.text).toContain(
+      "内容を修正して、いちばん下の「保存して、修正を報告する」を押してください。",
+    );
     expect(mail.text).toContain(productUrl);
     expect(mail.text).not.toContain("追加");
   });
@@ -377,7 +387,9 @@ describe("productHiddenMail", () => {
     expect(mail.text).toContain(
       "理由:\n3枚目の写真に、別の商品が写っています。",
     );
-    expect(mail.text).toContain("すべての理由について、内容を修正すると");
+    expect(mail.text).toContain(
+      "すべての理由について、内容を修正して、いちばん下の「保存して、修正を報告する」を押してください。",
+    );
     // もう一度、公開停止が始まったと受け取られないようにする。
     expect(mail.text).not.toContain("を公開停止にしました。");
     expect(mail.text).toContain(productUrl);

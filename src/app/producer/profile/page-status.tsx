@@ -8,8 +8,12 @@ import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
 import type { PagePublishField, ProducerPageState } from "@/modules/producer";
 
-import { HideReasons, type ShownHideReason } from "../products/hidden-notice";
-import { PageFixReport } from "./page-fix-report";
+import {
+  HideReasons,
+  isFixReported,
+  type ShownHideReason,
+} from "../products/hidden-notice";
+import { PageFixReport, PageFixReported } from "./page-fix-report";
 import { PublishPageButton, UnpublishPage } from "./page-publish-controls";
 import { missingFieldLinks, PAGE_PREVIEW_PATH, PAGE_STATUS_ID } from "./state";
 
@@ -161,7 +165,8 @@ export function PageStatus({
 
 // 管理者がページを公開停止にしていることと、その理由(FR-302)。森びとの情報の画面のいちばん上に示す。
 // 解除されていない公開停止の理由を、すべて示す(Issue #492)。理由は、管理者が入れた文のまま示す。記録を読めなかったとき(空)は、理由を出さない。
-// 案内の中に、修正を報告するボタンを置く(Issue #478)。reportResult は、報告したあとの、結果の文。
+// 案内の中に、修正を報告するボタンを置く(Issue #478)。すべての理由について報告が済んでいる間は、報告を求める文とボタンを出さず、
+// 報告した直後だけ、ボタンのあった場所に、結果の文(reportResult)を示す。
 export function PageHiddenNotice({
   hides,
   reportResult,
@@ -185,16 +190,21 @@ export function PageHiddenNotice({
         <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
         をご確認ください。
       </p>
-      <p className="mt-3">
-        {hides.length > 1 ? "すべての理由について、" : ""}
-        内容を修正して保存したあと、下の「修正を報告する」を押してください。森町マルシェが確認して、公開停止を解除します。
-      </p>
-      {hides.length > 0 ? (
-        <PageFixReport
-          hideRecordIds={hides.map((hide) => hide.recordId)}
-          result={reportResult}
-        />
-      ) : null}
+      {isFixReported(hides) ? (
+        reportResult ? (
+          <PageFixReported result={reportResult} />
+        ) : null
+      ) : (
+        <>
+          <p className="mt-3">
+            {hides.length > 1 ? "すべての理由について、" : ""}
+            内容を修正して保存したあと、下の「修正を報告する」を押してください。森町マルシェが確認して、公開停止を解除します。
+          </p>
+          {hides.length > 0 ? (
+            <PageFixReport hideRecordIds={hides.map((hide) => hide.recordId)} />
+          ) : null}
+        </>
+      )}
     </Notice>
   );
 }

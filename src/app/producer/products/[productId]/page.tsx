@@ -66,10 +66,6 @@ async function EditProduct({
     throw new Error("森びとの行がありません");
   }
   const { result } = await searchParams;
-  const message =
-    typeof result === "string" && Object.hasOwn(PRODUCT_RESULTS, result)
-      ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
-      : null;
   const copied = result === "copied";
   // 管理者が公開停止にした商品では、公開停止であることと、解除されていない公開停止の理由を、すべて示す(FR-180)。
   const hides =
@@ -81,6 +77,15 @@ async function EditProduct({
             [product.productId],
           )
         ).get(product.productId) ?? []);
+  // 修正を報告した結果の文は、答えを待っている報告があるときだけ示す。管理者が答えたあとや、解除したあとに、
+  // 同じアドレスを開き直したときに、「確認をお待ちください。」と出さないためである。
+  const message =
+    typeof result === "string" &&
+    Object.hasOwn(PRODUCT_RESULTS, result) &&
+    (result !== "fix_reported" ||
+      hides.some((hide) => hide.fixReportedAt !== null))
+      ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
+      : null;
   const hiddenNotice =
     product.hiddenAt === null ? null : (
       <HiddenProductNotice hides={hides} className="mt-6" />
