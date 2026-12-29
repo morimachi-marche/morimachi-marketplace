@@ -248,7 +248,7 @@ isOneToOne: false
     },{
       foreignKeyName: "producer_page_hide_records_hidden_record_id_fkey"
       columns: ["hidden_record_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "producer_page_hide_records"
       referencedColumns: ["id"]
     },{
@@ -448,7 +448,7 @@ isOneToOne: false
     },{
       foreignKeyName: "product_hide_records_hidden_record_id_fkey"
       columns: ["hidden_record_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "product_hide_records"
       referencedColumns: ["id"]
     },{
