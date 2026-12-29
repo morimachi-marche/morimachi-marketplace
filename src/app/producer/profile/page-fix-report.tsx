@@ -12,32 +12,31 @@ import { reportPageFixAction } from "./actions";
 // そのため、商品の編集の画面(保存のボタンが1つ)と違い、保存と報告を分ける。すべて直して保存したあとに、1回押す。
 // hideRecordIds は、この画面に示している、解除されていない公開停止の記録の id。報告は、示していた公開停止にだけ記録する
 // (画面を開いたあとに追加された公開停止を、見ていないのに「修正した」と記録しないため)。
-// result は、報告したあとに開き直したときの、結果の文。ボタンのすぐ上に示す。
-export function PageFixReport({
-  hideRecordIds,
-  result,
-}: {
-  hideRecordIds: string[];
-  result: string | null;
-}) {
+export function PageFixReport({ hideRecordIds }: { hideRecordIds: string[] }) {
   return (
-    <form action={reportPageFixAction} className="mt-4 space-y-3">
+    <form action={reportPageFixAction} className="mt-4">
       {hideRecordIds.map((id) => (
         <input key={id} type="hidden" name="shownHideId" value={id} />
       ))}
-      <SubmitResult pending={false}>
-        {/* 案内の帯の中に置くため、帯を重ねず、白い枠で示す */}
-        {result ? (
-          <p
-            role="status"
-            className="rounded-input border border-border bg-white p-3 font-bold"
-          >
-            {result}
-          </p>
-        ) : null}
-      </SubmitResult>
       <ReportButton />
     </form>
+  );
+}
+
+// 報告した直後の、結果の文。報告のボタンのあった場所に示す(報告が済んだあとは、ボタンを出さない)。
+// 案内の帯の中に置くため、帯を重ねず、白い枠で示す。
+export function PageFixReported({ result }: { result: string }) {
+  return (
+    <div className="mt-4">
+      <SubmitResult pending={false}>
+        <p
+          role="status"
+          className="rounded-input border border-border bg-white p-3 font-bold"
+        >
+          {result}
+        </p>
+      </SubmitResult>
+    </div>
   );
 }
 

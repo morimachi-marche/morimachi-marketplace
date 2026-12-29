@@ -228,12 +228,18 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   // この画面は、保存と報告のボタンが分かれている。保存しただけでは、報告にならない。
   // 修正を報告すると、案内の、その理由の下に、報告したことが出る(FR-355)。
   await expect(notice).not.toContainText("修正を報告しました(");
-  await notice.getByRole("button", { name: "修正を報告する" }).click();
+  const reportButton = notice.getByRole("button", { name: "修正を報告する" });
+  const reportGuide = "下の「修正を報告する」を押してください。";
+  await expect(notice).toContainText(reportGuide);
+  await reportButton.click();
   await expect(producerPage).toHaveURL(/\?result=page_fix_reported$/);
   await expect(notice).toContainText(
     "森町マルシェに修正を報告しました。確認をお待ちください。",
   );
   await expect(notice).toContainText("修正を報告しました(");
+  // 報告が済んだあとは、まだ報告していないように見えないよう、報告のボタンと、報告を求める文を出さない。
+  await expect(reportButton).toHaveCount(0);
+  await expect(notice).not.toContainText(reportGuide);
 
   // 「森びと管理」の一覧に、「ページを公開停止中」の札と、修正の報告があることが出る。
   await page.goto("/admin/producers");
@@ -297,6 +303,13 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   await expect(notice).toContainText("修正は、まだ済んでいません");
   await expect(notice).toContainText(unresolvedBody);
   await expect(notice).not.toContainText("修正を報告しました(");
+  // 伝えられたあとは、ボタンと文が、もう一度出る。もう一度報告すると、また消える。
+  await expect(notice).toContainText(reportGuide);
+  await reportButton.click();
+  await expect(producerPage).toHaveURL(/\?result=page_fix_reported$/);
+  await expect(notice).toContainText("修正を報告しました(");
+  await expect(reportButton).toHaveCount(0);
+  await expect(notice).not.toContainText(reportGuide);
 
   // 管理者が、理由を入れて解除すると、公開に戻り、公開停止の間に生産者が変えた内容が出る(FR-304、FR-305)。
   await page.goto(detailPath);
