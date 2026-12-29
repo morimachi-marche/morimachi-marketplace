@@ -6,10 +6,13 @@
 # working directory name when running `supabase init`.
 project_id = "emu-farm-ec"
 
+# このファイルのポートは、Supabase の初期値(54320〜54329)ではなく、24320〜24329 にしている。
+# 初期値は、Linux が外向きの接続に自動で割り当てるポートの範囲(32768〜60999)の中にあり、
+# その接続が同じポートを先に使っていると、起動が「address already in use」で失敗するためである(Issue #494)。
 [api]
 enabled = true
 # Port to use for the API URL.
-port = 54321
+port = 24321
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. `public` and `graphql_public` schemas are included by default.
 schemas = ["public", "graphql_public"]
@@ -36,9 +39,9 @@ enabled = false
 
 [db]
 # Port to use for the local database URL.
-port = 54322
+port = 24322
 # Port used by db diff command to initialize the shadow database.
-shadow_port = 54320
+shadow_port = 24320
 # Maximum amount of time to wait for health check when starting the local database.
 health_timeout = "2m"
 # The database major version to use. This has to be the same as your remote database's. Run `SHOW
@@ -50,7 +53,7 @@ orioledb_version = ""
 [db.pooler]
 enabled = false
 # Port to use for the local connection pooler.
-port = 54329
+port = 24329
 # Specifies when a server connection can be reused by other clients.
 # Configure one of the supported pooler modes: `transaction`, `session`.
 pool_mode = "transaction"
@@ -100,7 +103,7 @@ enabled = true
 [studio]
 enabled = true
 # Port to use for Supabase Studio.
-port = 54323
+port = 24323
 # External URL of the API server that frontend connects to.
 api_url = "http://127.0.0.1"
 # OpenAI API Key to use for Supabase AI in the Supabase Studio.
@@ -111,10 +114,10 @@ openai_api_key = "env(OPENAI_API_KEY)"
 [local_smtp]
 enabled = true
 # Port to use for the email testing server web interface.
-port = 54324
+port = 24324
 # Uncomment to expose additional ports for testing user applications that send emails.
-# smtp_port = 54325
-# pop3_port = 54326
+# smtp_port = 24325
+# pop3_port = 24326
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
@@ -414,7 +417,7 @@ deno_version = 2
 
 [analytics]
 enabled = true
-port = 54327
+port = 24327
 # Configure one of the supported backends: `postgres`, `bigquery`.
 backend = "postgres"
 

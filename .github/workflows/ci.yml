@@ -70,8 +70,8 @@ jobs:
           SUPABASE_URL: ${{ steps.supabase.outputs.api_url }}
           SUPABASE_PUBLISHABLE_KEY: ${{ steps.supabase.outputs.publishable_key }}
           SUPABASE_SECRET_KEY: ${{ steps.supabase.outputs.secret_key }}
-          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-          TEST_MAILBOX_URL: http://127.0.0.1:54324
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
+          TEST_MAILBOX_URL: http://127.0.0.1:24324
       # coverage のジョブが、結合テストの結果とまとめる。
       - uses: actions/upload-artifact@v7
         with:
@@ -115,7 +115,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ steps.supabase.outputs.publishable_key }}
           SUPABASE_SECRET_KEY: ${{ steps.supabase.outputs.secret_key }}
           # Supabase Auth のセッションの数を、データベースに直接接続して検証するため(tests/support/supabase.ts)。
-          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_TEST_CONNECTED_ACCOUNT_ID: ${{ vars.STRIPE_TEST_CONNECTED_ACCOUNT_ID }}
       # coverage のジョブが、単体テストの結果とまとめる。
@@ -194,7 +194,7 @@ jobs:
         env:
           APP_ENV: development
           # テストが、生産者などのデータを、データベースに直接作成するために使う(TST-023。tests/support/producer-fixtures.ts)。
-          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
           SUPABASE_URL: ${{ steps.supabase.outputs.api_url }}
           SUPABASE_PUBLISHABLE_KEY: ${{ steps.supabase.outputs.publishable_key }}
           SUPABASE_SECRET_KEY: ${{ steps.supabase.outputs.secret_key }}

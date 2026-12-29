@@ -223,7 +223,7 @@ npm ci
 - データベースの関数の中で、テーブルのすべての行を削除する、または書き換えるときは、`where true` を付ける。Supabase は、Data API から呼ばれた接続で、`where` のない `delete` と `update` を拒否する(エラーコード 21000「DELETE requires a WHERE clause」)。定義した者の権限(`security definer`)で動く関数の中でも、拒否される。pgTAP のテストは、Data API を通らないため、このエラーを検出できない。Data API から関数を呼ぶテスト(ローカルの Supabase に接続する単体テスト、結合テスト、E2E テスト)で検証する。
 - RLS ポリシーやほかの関数の中で使うために1つの値で返す関数を、サイトから呼ぶときは、呼ぶ処理を1つの関数にまとめ、その戻り値の型に null を書き、null のときのテストを書く(例: `src/modules/account/login.ts` の `currentMemberId`、`src/modules/account/account-kind.ts` の `activeAccountKind`)。
 - `SUPABASE_` で始まる環境変数と、`.env.local` などのファイルの値は、`supabase/config.toml` の設定より優先される(Supabase の公式ページ「Migrating to Supabase CLI v3」)。`.env.local` には、`.env.example` にある項目のほかに、`SUPABASE_` で始まる項目を追加しない。
-- ローカルの Supabase は、決まったポート(54321 など。`supabase/config.toml` にある)を使う。ほかのプロジェクトのローカルの Supabase が動いていると、起動できない。そのプロジェクトのフォルダで止めてから、起動する。
+- ローカルの Supabase は、決まったポート(24321 など。`supabase/config.toml` にある)を使う。ほかのプロジェクトのローカルの Supabase が動いていると、起動できない。そのプロジェクトのフォルダで止めてから、起動する。
 - ローカルの Supabase は、同じネットワークのほかの機器からもアクセスでき、API キーは、どの開発者の環境でも同じ値である。外のネットワーク(店の Wi-Fi など)では、動かしたままにしない。本番のデータは、置かない(基本設計書の OPS-013)。
 
 ### 検証環境と本番環境
