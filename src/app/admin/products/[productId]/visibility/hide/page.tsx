@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { PRODUCT_HIDE_REASON_MAX_LENGTH } from "@/modules/product";
 
-import { ADMIN_PRODUCT_RESULTS, PRODUCT_HIDE_MESSAGES } from "../../../state";
+import { PRODUCT_HIDE_MESSAGES } from "../../../state";
 import {
   readAdminProductTarget,
   TargetNotFound,
@@ -46,7 +46,7 @@ async function Confirmation({
   if (detail.hiddenAt) {
     return (
       <TargetUnavailable productId={detail.productId}>
-        {ADMIN_PRODUCT_RESULTS.already_hidden}
+        {PRODUCT_HIDE_MESSAGES.already_hidden}
       </TargetUnavailable>
     );
   }

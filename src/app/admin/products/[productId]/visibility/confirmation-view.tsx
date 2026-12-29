@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Notice } from "@/components/notice";
 import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
 
 import type { AdminProductDetail } from "../../admin-product-detail-view";
@@ -7,7 +8,7 @@ import { adminProductPath, adminProductPreviewPath } from "../../state";
 import { ShownHide } from "../../../shown-hide";
 import { ReasonForm } from "./reason-form";
 
-// 理由を入れるページ(公開停止にする、解除する)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
+// 理由を入れるページ(公開停止にする、公開停止を追加する、解除する)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
 // (作業環境で、ログインなしに画面を確かめるため)。
 
 // 相手の商品と、その森びと。
@@ -68,14 +69,59 @@ export function HideConfirmation({
   );
 }
 
-// 商品の公開停止を解除する前に示す、起きることと、理由のフォーム(FR-183、FR-221)。
+// 公開停止の商品に、別の理由の公開停止を追加する前に示す、起きることと、理由のフォーム(FR-177。Issue #492)。
+// openCount は、今、解除していない公開停止の件数である。
+export function AddHideConfirmation({
+  detail,
+  openCount,
+  maxLength,
+}: {
+  detail: AdminProductDetail;
+  openCount: number;
+  maxLength: number;
+}) {
+  return (
+    <>
+      <TargetSummary detail={detail} />
+      <Notice kind="info" role="note" className="mt-4">
+        この商品は、すでに公開停止になっています(解除していないものが
+        {openCount.toLocaleString("ja-JP")}
+        件)。別の問題が見つかったときに、公開停止を追加します。
+      </Notice>
+      <p className="mt-6">追加すると、次のことが起きます。</p>
+      <ul className="mt-2 list-disc space-y-1 pl-6">
+        <li>
+          商品は、公開停止のままです。追加した公開停止も解除するまで、お客さんには表示されません。
+        </li>
+        <li>この森びとに、下に入れた理由が、メールで届きます。</li>
+        <li>追加した日時、操作した管理者、理由が記録されます。</li>
+      </ul>
+      <ReasonForm
+        mode="add"
+        productId={detail.productId}
+        maxLength={maxLength}
+      />
+      <p className="mt-6">
+        <BackLink href={adminProductPath(detail.productId)}>
+          追加せずに、商品の詳細に戻る
+        </BackLink>
+      </p>
+    </>
+  );
+}
+
+// 商品の公開停止を1件、解除する前に示す、起きることと、理由のフォーム(FR-183、FR-221)。
+// hide は、解除する1件である。remaining は、ほかに残る、解除していない公開停止の件数で、1以上のときは、
+// 解除しても、商品は表示に戻らない。
 export function UnhideConfirmation({
   detail,
   hide,
+  remaining,
   maxLength,
 }: {
   detail: AdminProductDetail;
   hide: { recordId: string; reason: string; hiddenAt: string };
+  remaining: number;
   maxLength: number;
 }) {
   const removed = detail.producerRemoved;
@@ -84,10 +130,29 @@ export function UnhideConfirmation({
   return (
     <>
       <TargetSummary detail={detail} />
-      <ShownHide hide={hide} />
+      <h2 className="mt-6 font-bold">解除する公開停止</h2>
+      <div className="mt-2 rounded-card border border-border p-3">
+        <ShownHide hide={hide} />
+      </div>
+      {remaining > 0 ? (
+        <Notice kind="info" role="note" className="mt-4">
+          この商品には、ほかに、解除していない公開停止が
+          {remaining.toLocaleString("ja-JP")}
+          件あります。この1件を解除しても、商品は、お客さんに表示されないままです。
+        </Notice>
+      ) : null}
       <p className="mt-6">解除すると、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
-        {removed ? (
+        {remaining > 0 ? (
+          <>
+            <li>上の公開停止だけを解除します。ほかの公開停止は、残ります。</li>
+            {removed ? (
+              <li>この森びとには、メールは届きません。</li>
+            ) : (
+              <li>この森びとに、下に入れた理由が、メールで届きます。</li>
+            )}
+          </>
+        ) : removed ? (
           <>
             <li>
               この森びとは、役割が外れているため、解除しても、商品は表示されないままです。
@@ -115,7 +180,7 @@ export function UnhideConfirmation({
           >
             商品の内容
           </Link>
-          が修正されていることを確かめてください。
+          で、上の理由の点が修正されていることを確かめてください。
         </p>
       ) : null}
       <ReasonForm

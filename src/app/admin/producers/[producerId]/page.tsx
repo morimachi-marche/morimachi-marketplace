@@ -12,6 +12,7 @@ import {
   getProducerPage,
   getProducerProfile,
   listProducerPageHideRecords,
+  listProducerPageOpenHides,
   missingForPublicPage,
   type ProducerDetail,
   type ProducerPage,
@@ -81,12 +82,14 @@ async function Detail({
       </p>
     );
   }
-  const [removals, profile, page, pageHideRecords] = await Promise.all([
-    listProducerSecondFactorRemovals(accessToken, producer.id),
-    getProducerProfile(accessToken, producer.id),
-    getProducerPage(accessToken, producer.id),
-    listProducerPageHideRecords(accessToken, producer.id),
-  ]);
+  const [removals, profile, page, pageHideRecords, pageOpenHides] =
+    await Promise.all([
+      listProducerSecondFactorRemovals(accessToken, producer.id),
+      getProducerProfile(accessToken, producer.id),
+      getProducerPage(accessToken, producer.id),
+      listProducerPageHideRecords(accessToken, producer.id),
+      listProducerPageOpenHides(accessToken, producer.id),
+    ]);
   const { result } = await searchParams;
   const message =
     typeof result === "string" && Object.hasOwn(PRODUCER_DETAIL_RESULTS, result)
@@ -125,7 +128,7 @@ async function Detail({
       <PageVisibilitySection
         producerId={producer.id}
         removed={producer.removedAt !== null}
-        hiddenAt={page?.hiddenAt ?? null}
+        hides={page?.hiddenAt ? pageOpenHides : []}
         records={pageHideRecords}
       />
       <FeeRateSection producer={producer} />

@@ -229,14 +229,14 @@ isOneToOne: false
                   ]
                 },"producer_page_hide_records": {
                   Row: {
-                    "action": string,"changed_at": string,"changed_by_admin_id": string,"hidden_record_id": string | null,"id": string,"missing_fields": (string)[] | null,"notification_id": string | null,"page_published": boolean | null,"producer_id": string,"reason": string
+                    "action": string,"changed_at": string,"changed_by_admin_id": string,"hidden_record_id": string | null,"id": string,"missing_fields": (string)[] | null,"notification_id": string | null,"open_hides_after": number,"page_published": boolean | null,"producer_id": string,"reason": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"hidden_record_id"?: string | null,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"page_published"?: boolean | null,"producer_id": string,"reason": string
+                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"hidden_record_id"?: string | null,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"open_hides_after": number,"page_published"?: boolean | null,"producer_id": string,"reason": string
                   }
                   Update: {
-                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"hidden_record_id"?: string | null,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"page_published"?: boolean | null,"producer_id"?: string,"reason"?: string
+                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"hidden_record_id"?: string | null,"id"?: string,"missing_fields"?: (string)[] | null,"notification_id"?: string | null,"open_hides_after"?: number,"page_published"?: boolean | null,"producer_id"?: string,"reason"?: string
                   }
                   Relationships: [
                     {
@@ -429,14 +429,14 @@ isOneToOne: false
                   ]
                 },"product_hide_records": {
                   Row: {
-                    "action": string,"changed_at": string,"changed_by_admin_id": string,"hidden_record_id": string | null,"id": string,"notification_id": string | null,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped": boolean | null,"restored_status": string | null
+                    "action": string,"changed_at": string,"changed_by_admin_id": string,"hidden_record_id": string | null,"id": string,"notification_id": string | null,"open_hides_after": number,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped": boolean | null,"restored_status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"hidden_record_id"?: string | null,"id"?: string,"notification_id"?: string | null,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped"?: boolean | null,"restored_status"?: string | null
+                    "action": string,"changed_at"?: string,"changed_by_admin_id": string,"hidden_record_id"?: string | null,"id"?: string,"notification_id"?: string | null,"open_hides_after": number,"producer_id": string,"product_id": string,"product_name": string,"reason": string,"restored_sales_stopped"?: boolean | null,"restored_status"?: string | null
                   }
                   Update: {
-                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"hidden_record_id"?: string | null,"id"?: string,"notification_id"?: string | null,"producer_id"?: string,"product_id"?: string,"product_name"?: string,"reason"?: string,"restored_sales_stopped"?: boolean | null,"restored_status"?: string | null
+                    "action"?: string,"changed_at"?: string,"changed_by_admin_id"?: string,"hidden_record_id"?: string | null,"id"?: string,"notification_id"?: string | null,"open_hides_after"?: number,"producer_id"?: string,"product_id"?: string,"product_name"?: string,"reason"?: string,"restored_sales_stopped"?: boolean | null,"restored_status"?: string | null
                   }
                   Relationships: [
                     {
@@ -957,11 +957,6 @@ isOneToOne: true
 "producer_accepts_orders":
 { Args: { "p_producer_id": string }; Returns: boolean
                            },
-"producer_admin_get_page_hide":
-{ Args: { "p_producer_id": string }; Returns: {
-              "changed_at": string,"id": string,"reason": string
-            }[]
-                           },
 "producer_admin_hide_page":
 { Args: { "p_auth_user_id": string,"p_producer_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["producer_page_hide_result"]
                           SetofOptions: {
@@ -970,6 +965,11 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"producer_admin_list_open_page_hides":
+{ Args: { "p_producer_id": string }; Returns: {
+              "changed_at": string,"id": string,"reason": string
+            }[]
+                           },
 "producer_admin_unhide_page":
 { Args: { "p_auth_user_id": string,"p_hide_record_id": string,"p_producer_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["producer_page_hide_result"]
                           SetofOptions: {
@@ -1047,7 +1047,7 @@ isOneToOne: true
                            },
 "producer_list_page_hide_records":
 { Args: { "p_producer_id": string }; Returns: {
-              "action": string,"changed_at": string,"changed_by_email": string,"reason": string
+              "action": string,"changed_at": string,"changed_by_email": string,"hidden_record_id": string,"id": string,"reason": string
             }[]
                            },
 "producer_list_producers":
@@ -1144,11 +1144,6 @@ isOneToOne: true
               "notes_edited": number,"unchecked": number
             }[]
                            },
-"product_admin_get_hide":
-{ Args: { "p_product_id": string }; Returns: {
-              "changed_at": string,"id": string,"reason": string
-            }[]
-                           },
 "product_admin_hide":
 { Args: { "p_auth_user_id": string,"p_product_id": string,"p_reason": string,"p_session_id": string }; Returns: Database["public"]['CompositeTypes']["product_hide_result"]
                           SetofOptions: {
@@ -1159,7 +1154,7 @@ isOneToOne: true
       } },
 "product_admin_list":
 { Args: { "p_keyword": string,"p_limit": number,"p_offset": number,"p_only_hidden": boolean,"p_producer_id": string }; Returns: {
-              "edited_at": string,"hidden_at": string,"hidden_reason": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"status": string,"stock": number,"total_count": number
+              "edited_at": string,"hidden_at": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"status": string,"stock": number,"total_count": number
             }[]
                            },
 "product_admin_list_check_records":
@@ -1169,7 +1164,12 @@ isOneToOne: true
                            },
 "product_admin_list_hide_records":
 { Args: { "p_product_id": string }; Returns: {
-              "action": string,"changed_at": string,"changed_by_email": string,"reason": string
+              "action": string,"changed_at": string,"changed_by_email": string,"hidden_record_id": string,"id": string,"reason": string
+            }[]
+                           },
+"product_admin_list_open_hides":
+{ Args: { "p_product_ids": (string)[] }; Returns: {
+              "changed_at": string,"id": string,"product_id": string,"reason": string
             }[]
                            },
 "product_admin_list_open_notes":

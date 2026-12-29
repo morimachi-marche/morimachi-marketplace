@@ -8,12 +8,14 @@ import { BackLink, TEXT_LINK_CLASS, TextLink } from "@/components/text-link";
 import type { ProductHideRecord } from "@/modules/product";
 
 import { producerDetailPath } from "../producers/state";
+import { HideRecordList, type OpenHide, OpenHideList } from "../shown-hide";
 import {
   adminProductBadge,
   formatAdminDateTime,
 } from "./admin-product-list-view";
 import {
   ADMIN_PRODUCTS_PATH,
+  adminProductAddHidePath,
   adminProductHidePath,
   adminProductPreviewPath,
   adminProductUnhidePath,
@@ -38,13 +40,16 @@ export type AdminProductDetail = {
 
 // 商品の詳細(SCR-049)の中身。商品の確認(Issue #466。checkSection に、ページが渡す)と、
 // 商品の公開停止(FR-177、FR-183)と、その記録(FR-184、SCR-007)。
-// 公開停止にする操作と、解除する操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
-// 森びとが非公開にした商品と、役割が外れた森びとの商品では、公開停止にする入口を示さない(お客さんに見えていないため)。
-// 公開停止のまま森びとが非公開にした商品と、公開停止のまま役割が外れた森びとの商品では、解除する入口を示す。
+// 公開停止は、問題1件ごとの記録で、1つの商品が、同時に複数持てる(Issue #492)。解除していない公開停止を、1件ずつ、
+// 日時と理由とともに示し、1件ごとに、解除の手続きへの入口を置く。公開停止の商品には、別の理由の公開停止を追加できる。
+// 公開停止にする操作、追加する操作、解除する操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
+// 森びとが非公開にした商品と、役割が外れた森びとの商品では、公開停止にする入口と、追加する入口を示さない(お客さんに見えていないため)。
+// 公開停止のまま森びとが非公開にした商品と、公開停止のまま役割が外れた森びとの商品でも、解除する入口は示す。
 // 商品の内容は、お客さんと同じ表示で確かめられる(公開停止の間は、お客さんの商品ページを開けないため)。
 // ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
 export function AdminProductDetailView({
   product,
+  hides,
   records,
   message,
   checkSection,
@@ -52,11 +57,16 @@ export function AdminProductDetailView({
   // 「商品の確認」の節(AdminProductCheckSection)。
   checkSection: ReactNode;
   product: AdminProductDetail;
+  // 解除していない公開停止(公開停止にした順)。公開停止でない商品では、空である。
+  hides: OpenHide[];
+  // 公開停止の記録(新しい順)。
   records: ProductHideRecord[];
   // 操作のあとに示す文。
   message: string | null;
 }) {
   const badge = adminProductBadge(product);
+  // 公開停止にできる商品か(公開した商品で、森びとの役割が外れていない)。追加するときも、同じ条件である。
+  const canHide = !product.producerRemoved && product.status === "published";
   return (
     <>
       <h1 className="font-heading text-title">商品の詳細</h1>
@@ -127,26 +137,38 @@ export function AdminProductDetailView({
         </p>
         <p className="mt-4">
           今の状態:{" "}
-          {product.hiddenAt
-            ? `公開停止(${formatAdminDateTime(product.hiddenAt)}から)`
+          {hides.length > 0
+            ? `公開停止(解除していないものが${hides.length.toLocaleString("ja-JP")}件)`
             : "公開停止にしていない"}
         </p>
-        {product.hiddenAt && product.editedAt ? (
+        {hides.length > 0 && product.editedAt ? (
           <Notice kind="info" role="note" className="mt-4">
             森びとが、公開停止のあとに商品を編集しました(
             {formatAdminDateTime(product.editedAt)}
             )。内容を確かめてから、公開停止を解除してください。
           </Notice>
         ) : null}
-        {product.hiddenAt ? (
-          <p className="mt-4">
-            <Link
-              href={adminProductUnhidePath(product.productId)}
-              className={TEXT_LINK_CLASS}
-            >
-              公開停止を解除する
-            </Link>
-          </p>
+        {hides.length > 0 ? (
+          <>
+            <OpenHideList
+              hides={hides}
+              afterAll="すべて解除すると、商品が、お客さんに表示されます。"
+              unhidePath={(recordId) =>
+                adminProductUnhidePath(product.productId, recordId)
+              }
+            />
+            {canHide ? (
+              <p className="mt-6">
+                別の問題が見つかったとき:{" "}
+                <Link
+                  href={adminProductAddHidePath(product.productId)}
+                  className={TEXT_LINK_CLASS}
+                >
+                  公開停止を追加する手続きに進む
+                </Link>
+              </p>
+            ) : null}
+          </>
         ) : product.producerRemoved ? (
           <p className="mt-4 text-note text-text-muted">
             {PRODUCT_HIDE_MESSAGES.removed}
@@ -161,40 +183,12 @@ export function AdminProductDetailView({
               href={adminProductHidePath(product.productId)}
               className={TEXT_LINK_CLASS}
             >
-              商品を公開停止にする
+              公開停止にする手続きに進む
             </Link>
           </p>
         )}
 
-        <h3 className="mt-8 font-heading text-price">
-          公開停止にした記録と、解除した記録
-        </h3>
-        {records.length === 0 ? (
-          <p className="mt-2">公開停止にした記録はありません。</p>
-        ) : (
-          <ul className="mt-2 space-y-3">
-            {records.map((record) => (
-              <li
-                key={`${record.changedAt}-${record.action}`}
-                className="rounded-card border border-border p-3"
-              >
-                <p className="font-bold">
-                  {record.action === "hidden"
-                    ? "公開停止にした"
-                    : "公開停止を解除した"}
-                </p>
-                <p className="mt-1 break-all whitespace-pre-wrap">
-                  理由: {record.reason}
-                </p>
-                <p className="mt-1 text-card">
-                  {formatAdminDateTime(record.changedAt)}
-                  <br />
-                  操作した管理者: {record.changedByEmail ?? "外した管理者"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <HideRecordList records={records} />
       </section>
     </>
   );

@@ -299,6 +299,7 @@ export type {
   AdminProductsQuery,
   AdminProductSummary,
   HideProductResult,
+  OwnProductHide,
   ProductHide,
   ProductHideAction,
   ProductHideNoticeRecipient,
@@ -324,7 +325,8 @@ function createProductHideDeps(): productHide.ProductHideDeps {
   };
 }
 
-// 管理者が、理由を入れて、商品を公開停止にする(SCR-049。FR-177、FR-178、FR-180、FR-184)。理由は、画面に入れられた文字のまま渡す。
+// 管理者が、理由を入れて、商品を公開停止にする。公開停止の商品には、別の理由の公開停止を追加する
+// (SCR-049。FR-177、FR-178、FR-180、FR-184)。理由は、画面に入れられた文字のまま渡す。
 export function hideProduct(
   accessToken: string,
   productId: string,
@@ -338,8 +340,8 @@ export function hideProduct(
   );
 }
 
-// 管理者が、理由を入れて、商品の公開停止を解除する(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
-// hideRecordId は、解除の画面が示していた公開停止の記録の id(getProductHide の recordId)である。
+// 管理者が、理由を入れて、商品の公開停止を1件、解除する(SCR-049。FR-183、FR-184、FR-203、FR-221、FR-224)。
+// hideRecordId は、解除のページが示していた公開停止の記録の id(listProductOpenHides の recordId)である。
 export function unhideProduct(
   accessToken: string,
   productId: string,
@@ -355,15 +357,15 @@ export function unhideProduct(
   );
 }
 
-// 管理者が、商品の、今の公開停止(理由、日時、記録の id)を読む(SCR-049 の、解除のページ)。公開停止でないときは null を返す。
-export function getProductHide(
+// 管理者が、商品の、解除されていない公開停止(理由、日時、記録の id)を読む(SCR-049)。商品の id ごとに、公開停止にした順に返す。
+export function listProductOpenHides(
   accessToken: string,
-  productId: string,
-): Promise<productHide.ProductHide | null> {
-  return productHide.getProductHide(
+  productIds: string[],
+): Promise<Map<string, productHide.ProductHide[]>> {
+  return productHide.listProductOpenHides(
     { createUserClient },
     accessToken,
-    productId,
+    productIds,
   );
 }
 
@@ -379,12 +381,12 @@ export function listProductHideRecords(
   );
 }
 
-// 森びとが、自分の公開停止の商品の理由を読む(SCR-037、SCR-038)。商品の id ごとの理由を返す。
-export function listOwnProductHideReasons(
+// 森びとが、自分の公開停止の商品の、解除されていない公開停止(理由と日時)を読む(SCR-037、SCR-038)。商品の id ごとに返す。
+export function listOwnProductOpenHides(
   owner: products.ProductOwner,
   productIds: string[],
-): Promise<Map<string, string>> {
-  return productHide.listOwnProductHideReasons(
+): Promise<Map<string, productHide.OwnProductHide[]>> {
+  return productHide.listOwnProductOpenHides(
     { createUserClient },
     owner,
     productIds,

@@ -4,11 +4,7 @@ import { Suspense } from "react";
 import { BackLink } from "@/components/text-link";
 import { PAGE_HIDE_REASON_MAX_LENGTH } from "@/modules/producer";
 
-import {
-  PAGE_HIDE_MESSAGES,
-  PRODUCER_DETAIL_RESULTS,
-  producerDetailPath,
-} from "../../../state";
+import { PAGE_HIDE_MESSAGES, producerDetailPath } from "../../../state";
 import { ReasonForm } from "../reason-form";
 import {
   readPageVisibilityTarget,
@@ -64,7 +60,7 @@ async function Confirmation({
   if (page.hiddenAt) {
     return (
       <TargetUnavailable producerId={producer.id}>
-        {PRODUCER_DETAIL_RESULTS.page_already_hidden}
+        {PAGE_HIDE_MESSAGES.already_hidden}
       </TargetUnavailable>
     );
   }

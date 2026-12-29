@@ -224,6 +224,77 @@ describe("sendNotification", () => {
     expect(delivered[0].mail.text).toContain(`${testSiteUrl}/producer-terms`);
   });
 
+  it("公開停止を追加した通知と、ほかの公開停止が残っている解除の通知は、記録に残した件数で、文面を変える(IF-082、IF-111。Issue #492)", async () => {
+    const producer = await createProducer(db);
+    const productId = await createProduct(producer.producerId, {
+      name: "りんご",
+      status: "published",
+    });
+    const product = {
+      productId,
+      producerId: producer.producerId,
+      name: "りんご",
+    };
+    const added = await addProductHideNotice(db, product, {
+      action: "hidden",
+      reason: "写真に別の商品が写っています。",
+      openHidesAfter: 2,
+    });
+    const remaining = await addProductHideNotice(db, product, {
+      action: "unhidden",
+      reason: "表示の修正を確認しました。",
+      restoredStatus: "published",
+      restoredSalesStopped: false,
+      openHidesAfter: 1,
+    });
+    const pageAdded = await addProducerPageHideNotice(db, producer.producerId, {
+      action: "hidden",
+      reason: "紹介文を直してください。",
+      openHidesAfter: 2,
+    });
+    const pageRemaining = await addProducerPageHideNotice(
+      db,
+      producer.producerId,
+      {
+        action: "unhidden",
+        reason: "カバー画像の修正を確認しました。",
+        missingFields: [],
+        pagePublished: true,
+        openHidesAfter: 1,
+      },
+    );
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    for (const id of [added, remaining, pageAdded, pageRemaining]) {
+      expect(await sendNotification(deps, id)).toBe("sent");
+    }
+
+    expect(delivered[0].mail.subject).toBe(
+      "【森町マルシェ】商品「りんご」の公開停止の理由を追加しました",
+    );
+    expect(delivered[0].mail.text).toContain(
+      "解除されていない公開停止は、2件です。",
+    );
+    expect(delivered[1].mail.subject).toBe(
+      "【森町マルシェ】商品「りんご」の公開停止を1件、解除しました",
+    );
+    expect(delivered[1].mail.text).toContain("まだ1件あります");
+    expect(delivered[1].mail.text).not.toContain(
+      "商品は、お客さんに表示されています。",
+    );
+    expect(delivered[2].mail.subject).toBe(
+      "【森町マルシェ】あなたのページの公開停止の理由を追加しました",
+    );
+    expect(delivered[3].mail.subject).toBe(
+      "【森町マルシェ】あなたのページの公開停止を1件、解除しました",
+    );
+    expect(delivered[3].mail.text).not.toContain("公開に戻りました");
+  });
+
   it("気づいた点を伝える通知には、記録に残した商品の名前と内容と、商品の更新の画面へのリンクを入れる", async () => {
     const producer = await createProducer(db);
     const productId = await createProduct(producer.producerId, {

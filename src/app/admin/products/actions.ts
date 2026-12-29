@@ -24,8 +24,10 @@ import {
 // 状態を変える操作は、GET では受けず、送り元を確かめる Server Actions で受ける(AUTH-002)。
 // 2段階目を終えた管理者かは、求めのたびに確かめ(AUTH-030)、モジュールとデータベースの関数の両方でも確かめる(AUTH-039、SYS-018)。
 
-// 商品を公開停止にする(FR-177、FR-178、FR-180、FR-184)。理由を入れるページのフォームから受ける。
-// オーナーとスタッフの両方が使える。公開停止にしたときは、応答のあとに、森びとへ通知を送る(IF-082、IF-105)。
+// 商品を公開停止にする。公開停止の商品には、別の理由の公開停止を追加する(FR-177、FR-178、FR-180、FR-184)。
+// 理由を入れるページ(公開停止にする、公開停止を追加する)のフォームから受ける。どちらになるかは、データベースの関数が、
+// そのときの商品の状態で決める。
+// オーナーとスタッフの両方が使える。公開停止にしたときと、追加したときは、応答のあとに、森びとへ通知を送る(IF-082、IF-105)。
 // 結果は、商品の詳細のページに示す。
 export async function submitProductHide(
   _previous: ProductHideFormState,
@@ -38,9 +40,10 @@ export async function submitProductHide(
   const result = await hideProduct(accessToken, productId, reason);
   switch (result.status) {
     case "hidden":
+    case "hide_added":
       sendAfterResponse(result.notificationIds);
-      redirect(`${adminProductPath(productId)}?result=hidden`);
-    case "already_hidden":
+      redirect(`${adminProductPath(productId)}?result=${result.status}`);
+    case "duplicate_reason":
     case "not_published":
     case "removed":
       redirect(`${adminProductPath(productId)}?result=${result.status}`);
@@ -54,8 +57,9 @@ export async function submitProductHide(
   }
 }
 
-// 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、公開停止にする操作と同じである。
-// 解除のページを開いたあとに、解除され、もう一度公開停止になっていたときは、解除せず、詳細のページで今の理由を確かめてもらう。
+// 商品の公開停止を1件、解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。作りは、公開停止にする操作と同じである。
+// 解除するのは、解除のページが示していた1件だけである。その公開停止が、すでに解除されていたときは、何も変えず、
+// 詳細のページで今の状態を確かめてもらう。
 // 役割が外れた森びとの商品の公開停止を解除したときは、通知はない(FR-224)。
 export async function submitProductUnhide(
   _previous: ProductHideFormState,
@@ -75,10 +79,11 @@ export async function submitProductUnhide(
   );
   switch (result.status) {
     case "unhidden":
+    case "unhidden_one":
       sendAfterResponse(result.notificationIds);
-      redirect(`${adminProductPath(productId)}?result=unhidden`);
+      redirect(`${adminProductPath(productId)}?result=${result.status}`);
     case "not_hidden":
-    case "hide_changed":
+    case "already_unhidden":
       redirect(`${adminProductPath(productId)}?result=${result.status}`);
     case "invalid_reason":
       return { status: "invalid_reason", reason };

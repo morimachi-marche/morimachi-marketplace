@@ -7,6 +7,7 @@ import {
   ADMIN_PRODUCTS_PAGE_SIZE,
   getAdminProduct,
   listAdminProducts,
+  listProductOpenHides,
   listNotedProducts,
   listUncheckedProducts,
   productPhotoUrl,
@@ -123,6 +124,11 @@ async function Products({
         }),
     producerId ? getProducerProfile(accessToken, producerId) : null,
   ]);
+  // 公開停止にしている商品の、解除していない公開停止(1件ごとの日時と理由)。
+  const hides = await listProductOpenHides(
+    accessToken,
+    hidden.products.map((product) => product.productId),
+  );
   const pageCount = Math.max(
     1,
     Math.ceil(listed.total / ADMIN_PRODUCTS_PAGE_SIZE),
@@ -137,6 +143,7 @@ async function Products({
       noted={noted}
       message={adminProductCheckMessage(result)}
       hidden={hidden.products}
+      hides={Object.fromEntries(hides)}
       products={listed.products}
       total={listed.total}
       page={page}

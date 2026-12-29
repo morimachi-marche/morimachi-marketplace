@@ -8,7 +8,7 @@ import {
   listOwnProducts,
   OWN_PRODUCTS_PAGE_SIZE,
   SALES_STOP_NOTE_MAX_LENGTH,
-  listOwnProductHideReasons,
+  listOwnProductOpenHides,
   listOwnProductNotes,
 } from "@/modules/product";
 
@@ -88,7 +88,7 @@ async function ProductList({
     hiddenIds.length === 0
       ? {}
       : Object.fromEntries(
-          await listOwnProductHideReasons(
+          await listOwnProductOpenHides(
             { accessToken, producerId: producer.producerId },
             hiddenIds,
           ),
