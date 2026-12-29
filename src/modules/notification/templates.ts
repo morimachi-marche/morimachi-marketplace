@@ -258,17 +258,25 @@ const pageMissingFieldLabels: Record<PageMissingField, string> = {
 
 // 生産者のページを公開停止にした通知(IF-111。FR-302)。理由は、管理者が入れた文のまま入れる。
 // 公開停止にする基準は、生産者向けの利用規約にあるため、そのページへのリンクを入れる(FR-300)。
+// openHidesAfter は、この公開停止を入れた、解除されていない公開停止の件数である。2以上のときは、公開停止のページに、
+// 別の理由の公開停止を追加した通知にする(公開停止が、もう一度始まったと受け取られないようにするため)。
 export function producerPageHiddenMail(
   to: string,
   reason: string,
+  openHidesAfter: number,
   profileUrl: string,
   termsUrl: string,
 ): Mail {
+  const added = openHidesAfter > 1;
   return {
     to,
-    subject: `【${siteName}】あなたのページを公開停止にしました`,
+    subject: added
+      ? `【${siteName}】あなたのページの公開停止の理由を追加しました`
+      : `【${siteName}】あなたのページを公開停止にしました`,
     text: [
-      `${siteName}が、あなたの森びとのページを公開停止にしました。今は、お客さんには「準備中」と表示されます。`,
+      added
+        ? `${siteName}が、公開停止になっているあなたの森びとのページに、別の理由の公開停止を追加しました。解除されていない公開停止は、${openHidesAfter}件です。すべて解除されるまで、お客さんには「準備中」と表示されます。`
+        : `${siteName}が、あなたの森びとのページを公開停止にしました。今は、お客さんには「準備中」と表示されます。`,
       "商品と注文は、変わりません。",
       "",
       "理由:",
@@ -278,11 +286,15 @@ export function producerPageHiddenMail(
       "",
       termsUrl,
       "",
-      "ページの内容は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
+      added
+        ? "ページの内容は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。理由は、このページで、すべて確かめられます。ログインしていないときは、ログインを求められます。"
+        : "ページの内容は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
       "",
       profileUrl,
       "",
-      `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
+      added
+        ? `すべての理由について、内容を修正すると、${siteName}が確認して、公開停止を解除します。`
+        : `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
@@ -290,13 +302,33 @@ export function producerPageHiddenMail(
 // 生産者のページの公開停止を解除した通知(IF-111。FR-306)。ページは、公開停止にする前の状態に戻る(FR-305)。
 // 生産者が公開していなかったページは、解除しても準備中のままのため、まだ準備中であることと、公開の仕方(足りない項目があれば、
 // その項目)を入れる。公開に戻ったと受け取られないようにするためである。
+// openHidesAfter は、解除したあとに残っている、解除されていない公開停止の件数である。1以上のときは、ページは、
+// まだ公開停止のままのため、そのことと、残りの件数を入れる。
 export function producerPageUnhiddenMail(
   to: string,
   reason: string,
   pagePublished: boolean,
   missingFields: PageMissingField[],
+  openHidesAfter: number,
   profileUrl: string,
 ): Mail {
+  if (openHidesAfter > 0) {
+    return {
+      to,
+      subject: `【${siteName}】あなたのページの公開停止を1件、解除しました`,
+      text: [
+        `${siteName}が、あなたの森びとのページの公開停止を1件、解除しました。`,
+        `ただし、解除されていない公開停止が、まだ${openHidesAfter}件あります。あなたのページは、公開停止のままで、お客さんには「準備中」と表示されています。`,
+        "",
+        "解除した理由:",
+        reason,
+        "",
+        "残っている公開停止の理由は、次のページで確かめられます。ログインしていないときは、ログインを求められます。",
+        "",
+        profileUrl,
+      ].join("\n"),
+    };
+  }
   const state = pagePublished
     ? ["あなたのページは、公開に戻りました。お客さんに見えています。"]
     : [
@@ -354,18 +386,26 @@ export function productAdminNoteMail(
 // 商品を公開停止にした通知(IF-082。FR-180)。理由は、管理者が入れた文のまま入れる。
 // 公開停止にする基準は、生産者向けの利用規約にあるため、そのページへのリンクを入れる(FR-177)。
 // 商品の名前は、公開停止にしたときの名前である(送り直しでも同じ文面にするため。IF-105)。
+// openHidesAfter は、この公開停止を入れた、解除されていない公開停止の件数である。2以上のときは、公開停止の商品に、
+// 別の理由の公開停止を追加した通知にする(公開停止が、もう一度始まったと受け取られないようにするため)。
 export function productHiddenMail(
   to: string,
   productName: string,
   reason: string,
+  openHidesAfter: number,
   productUrl: string,
   termsUrl: string,
 ): Mail {
+  const added = openHidesAfter > 1;
   return {
     to,
-    subject: `【${siteName}】商品「${productName}」を公開停止にしました`,
+    subject: added
+      ? `【${siteName}】商品「${productName}」の公開停止の理由を追加しました`
+      : `【${siteName}】商品「${productName}」を公開停止にしました`,
     text: [
-      `${siteName}が、あなたの商品「${productName}」を公開停止にしました。今は、お客さんには表示されず、新しい注文は受け付けません。`,
+      added
+        ? `${siteName}が、公開停止になっているあなたの商品「${productName}」に、別の理由の公開停止を追加しました。解除されていない公開停止は、${openHidesAfter}件です。すべて解除されるまで、お客さんには表示されず、新しい注文は受け付けません。`
+        : `${siteName}が、あなたの商品「${productName}」を公開停止にしました。今は、お客さんには表示されず、新しい注文は受け付けません。`,
       "すでに受けた注文は、変わりません。発送などの対応は、これまでどおり行ってください。",
       "",
       "理由:",
@@ -375,24 +415,47 @@ export function productHiddenMail(
       "",
       termsUrl,
       "",
-      "商品は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
+      added
+        ? "商品は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。理由は、このページで、すべて確かめられます。ログインしていないときは、ログインを求められます。"
+        : "商品は、公開停止の間も編集できます。次のページを開いて、内容を修正してください。ログインしていないときは、ログインを求められます。",
       "",
       productUrl,
       "",
-      `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
+      added
+        ? `すべての理由について、内容を修正すると、${siteName}が確認して、公開停止を解除します。`
+        : `内容を修正すると、${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
 
 // 商品の公開停止を解除した通知(IF-082。FR-224)。森びとが非公開にしている商品と、販売を止めた商品は、解除しても、
 // お客さんが買える状態には戻らない(FR-183)。そのことと、戻し方を入れる。販売に戻ったと受け取られないようにするためである。
+// state.openHidesAfter は、解除したあとに残っている、解除されていない公開停止の件数である。1以上のときは、商品は、
+// まだ公開停止のままのため、そのことと、残りの件数を入れる。
 export function productUnhiddenMail(
   to: string,
   productName: string,
   reason: string,
-  state: { archived: boolean; salesStopped: boolean },
+  state: { archived: boolean; salesStopped: boolean; openHidesAfter: number },
   productUrl: string,
 ): Mail {
+  if (state.openHidesAfter > 0) {
+    return {
+      to,
+      subject: `【${siteName}】商品「${productName}」の公開停止を1件、解除しました`,
+      text: [
+        `${siteName}が、あなたの商品「${productName}」の公開停止を1件、解除しました。`,
+        `ただし、解除されていない公開停止が、まだ${state.openHidesAfter}件あります。商品は、公開停止のままで、お客さんには表示されていません。`,
+        "",
+        "解除した理由:",
+        reason,
+        "",
+        "残っている公開停止の理由は、次のページで確かめられます。ログインしていないときは、ログインを求められます。",
+        "",
+        productUrl,
+      ].join("\n"),
+    };
+  }
   const stateText = state.archived
     ? "ただし、この商品は非公開のため、お客さんには表示されていません。販売するときは、商品の一覧の「非公開」のタブで「公開する」を押してください。"
     : state.salesStopped

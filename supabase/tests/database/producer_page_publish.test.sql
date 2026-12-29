@@ -272,15 +272,15 @@ select results_eq(
   '解除したときに、生産者がページを公開していたかを記録する(通知を送り直しても同じ文面にするため。FR-306)'
 );
 select throws_ok(
-  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, hidden_record_id)
+  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, missing_fields, hidden_record_id, open_hides_after)
     select pg_temp.producer(1), 'unhidden', '理由', '00000000-0000-0000-0000-0000000000a2', '{}'::text[],
-      (select id from public.producer_page_hide_records where action = 'hidden' limit 1)$$,
+      (select id from public.producer_page_hide_records where action = 'hidden' limit 1), 0$$,
   '23514', null, '解除した記録は、公開していたかがないと作れない'
 );
 select throws_ok(
-  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, page_published, notification_id)
+  $$insert into public.producer_page_hide_records (producer_id, action, reason, changed_by_admin_id, page_published, notification_id, open_hides_after)
     values (pg_temp.producer(1), 'hidden', '理由', '00000000-0000-0000-0000-0000000000a2', true,
-      (select notification_id from public.producer_page_hide_records where action = 'hidden' limit 1))$$,
+      (select notification_id from public.producer_page_hide_records where action = 'hidden' limit 1), 1)$$,
   '23514', null, '公開停止にした記録には、公開していたかを入れられない'
 );
 set local role authenticated;

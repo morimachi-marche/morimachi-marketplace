@@ -199,7 +199,7 @@ describe.each([
     await expect(action(idle, reasonForm(PRODUCER_ID, "理由"))).rejects.toThrow(
       `redirect:/admin/producers/${PRODUCER_ID}?result=${doneResult}`,
     );
-    // 解除するときだけ、フォームが送った、画面が示していた公開停止の記録の id を渡す(Issue #490)。
+    // 解除するときだけ、フォームが送った、解除する公開停止の記録の id を渡す(Issue #490、Issue #492)。
     expect(operation).toHaveBeenCalledWith(
       ...(done === "unhidden"
         ? ["access", PRODUCER_ID, HIDE_RECORD_ID, "理由"]
@@ -238,8 +238,23 @@ describe.each([
 });
 
 describe("submitPageHide の、公開停止にするときだけの結果", () => {
+  it("公開停止のページに、公開停止を追加したとき(hide_added)は、本人への通知を送って、生産者の詳細に、追加したことを示す(Issue #492)", async () => {
+    mocks.hideProducerPage.mockResolvedValue({
+      status: "hide_added",
+      notificationIds: ["notification-2"],
+    });
+
+    await expect(
+      submitPageHide(idle, reasonForm(PRODUCER_ID, "別の理由")),
+    ).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_hide_added`,
+    );
+    expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.sendNotification).toHaveBeenCalledWith("notification-2");
+  });
+
   it.each([
-    ["already_hidden", "page_already_hidden"],
+    ["duplicate_reason", "page_duplicate_reason"],
     ["removed", "page_hide_removed"],
   ] as const)(
     "%s のときは、通知を送らず、生産者の詳細に、変えていないことを示す",
@@ -268,25 +283,40 @@ describe("submitPageUnhide の、解除するときだけの結果", () => {
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
 
-  it("hide_changed のときは、通知を送らず、生産者の詳細に、解除していないことを示す(Issue #490)", async () => {
-    mocks.unhideProducerPage.mockResolvedValue({ status: "hide_changed" });
+  it("1件を解除し、ほかの公開停止が残っているとき(unhidden_one)は、本人への通知を送って、生産者の詳細に、残っていることを示す(Issue #492)", async () => {
+    mocks.unhideProducerPage.mockResolvedValue({
+      status: "unhidden_one",
+      notificationIds: ["notification-3"],
+    });
 
     await expect(
       submitPageUnhide(idle, reasonForm(PRODUCER_ID, "理由")),
     ).rejects.toThrow(
-      `redirect:/admin/producers/${PRODUCER_ID}?result=page_hide_changed`,
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_unhidden_one`,
+    );
+    expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.sendNotification).toHaveBeenCalledWith("notification-3");
+  });
+
+  it("already_unhidden のときは、通知を送らず、生産者の詳細に、すでに解除されていることを示す", async () => {
+    mocks.unhideProducerPage.mockResolvedValue({ status: "already_unhidden" });
+
+    await expect(
+      submitPageUnhide(idle, reasonForm(PRODUCER_ID, "理由")),
+    ).rejects.toThrow(
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_already_unhidden`,
     );
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
 
   it("フォームに記録の id がないときは、空の値を渡す(解除するかは、モジュールとデータベースの関数が確かめる)", async () => {
-    mocks.unhideProducerPage.mockResolvedValue({ status: "hide_changed" });
+    mocks.unhideProducerPage.mockResolvedValue({ status: "already_unhidden" });
     const form = new FormData();
     form.set("producerId", PRODUCER_ID);
     form.set("reason", "理由");
 
     await expect(submitPageUnhide(idle, form)).rejects.toThrow(
-      `redirect:/admin/producers/${PRODUCER_ID}?result=page_hide_changed`,
+      `redirect:/admin/producers/${PRODUCER_ID}?result=page_already_unhidden`,
     );
     expect(mocks.unhideProducerPage).toHaveBeenCalledWith(
       "access",

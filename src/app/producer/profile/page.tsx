@@ -17,7 +17,7 @@ import {
   getProducerProfile,
   INTRODUCTION_MAX_LENGTH,
   listOwnPageArticles,
-  getOwnProducerPageHideReason,
+  listOwnProducerPageOpenHides,
   missingForPublicPage,
   producerPageState,
   OFFERINGS_MAX_LENGTH,
@@ -92,10 +92,10 @@ async function ProducerProfile({
     // 行は、生産者の役割が付くときに作るため、役割が外れていない生産者では起きない。
     throw new Error("生産者の公開の情報の行がありません");
   }
-  // 管理者が公開停止にしているときだけ、理由を読む(FR-302)。
+  // 管理者が公開停止にしているときだけ、解除されていない公開停止の理由を読む(FR-302)。
   const pageState = producerPageState(page);
-  const hideReason =
-    pageState === "hidden" ? await getOwnProducerPageHideReason(owner) : null;
+  const hides =
+    pageState === "hidden" ? await listOwnProducerPageOpenHides(owner) : [];
   const { result } = await searchParams;
   // 保存の結果は、保存したフォームのボタンのすぐ上に示す。
   const savedMessage = (saved: ProfileResult) =>
@@ -160,7 +160,7 @@ async function ProducerProfile({
     <>
       <BackLink href={PRODUCER_SETTINGS_PATH}>基本設定に戻る</BackLink>
       <h1 className="mt-2 font-heading text-title">森びとの情報</h1>
-      {pageState === "hidden" ? <PageHiddenNotice reason={hideReason} /> : null}
+      {pageState === "hidden" ? <PageHiddenNotice hides={hides} /> : null}
       <div className="mt-8 flex flex-col gap-10">
         <FormSection
           id="legal-notice"

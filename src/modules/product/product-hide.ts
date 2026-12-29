@@ -36,19 +36,23 @@ export function normalizeProductHideReason(input: string): string | null {
     : null;
 }
 
-// 公開停止にした結果、解除した結果。
-// hidden、unhidden: 変えた。notificationIds の通知(IF-082)を、応答のあとに送る。役割が外れた生産者の商品の公開停止を解除したときは、空である(FR-224)。
-// already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
-// hide_changed: 解除の画面が示していた公開停止は、すでに解除され、今の公開停止は別のもののため、解除しなかった(Issue #490)。
+// 公開停止にした結果、解除した結果。公開停止は、問題1件ごとの記録で、1つの商品が、同時に複数持てる(Issue #492)。
+// hidden: 公開停止にした。hide_added: 公開停止の商品に、別の理由の公開停止を追加した。
+// unhidden: 1件を解除し、解除されていない公開停止がなくなった(商品は、表示に戻る)。
+// unhidden_one: 1件を解除したが、ほかの公開停止が残っている(商品は、表示に戻らない)。
+// この4つでは、notificationIds の通知(IF-082)を、応答のあとに送る。役割が外れた生産者の商品の公開停止を解除したときは、空である(FR-224)。
+// duplicate_reason: 同じ理由の、解除されていない公開停止があるため、何も変えなかった(続けて2回送られたとき)。
+// not_hidden: 公開停止でないため、何も変えなかった。
+// already_unhidden: その公開停止は、すでに解除されているため、何も変えなかった。
 // invalid_reason: 理由が空か、長すぎる。
 // not_found: 記録にない商品。not_published: 公開した商品でない(下書きと、森びとが非公開にした商品は、お客さんに見えないため、公開停止にしない)。
 // removed: 役割が外れた生産者の商品は開けないため、公開停止にしなかった。
 // not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
 export type HideProductResult =
-  | { status: "hidden"; notificationIds: string[] }
+  | { status: "hidden" | "hide_added"; notificationIds: string[] }
   | {
       status:
-        | "already_hidden"
+        | "duplicate_reason"
         | "invalid_reason"
         | "not_found"
         | "not_published"
@@ -57,17 +61,17 @@ export type HideProductResult =
     };
 
 export type UnhideProductResult =
-  | { status: "unhidden"; notificationIds: string[] }
+  | { status: "unhidden" | "unhidden_one"; notificationIds: string[] }
   | {
       status:
         | "not_hidden"
-        | "hide_changed"
+        | "already_unhidden"
         | "invalid_reason"
         | "not_found"
         | "not_signed_in";
     };
 
-// 解除するときは、解除の画面が示していた「公開停止にした」記録(ENT-012)の id を渡す。
+// 解除するときは、解除する「公開停止にした」記録(ENT-012)の id を渡す。
 type Operation =
   | { name: "product_admin_hide" }
   | { name: "product_admin_unhide"; hideRecordId: string };
@@ -122,8 +126,10 @@ async function callOperation(
   };
 }
 
-// 商品を公開停止にする(FR-177、FR-178、FR-180、FR-184)。オーナーとスタッフの両方が使える。
-// 公開停止にしたあと、続けて、写真を前の URL で読めなくする(FR-178)。この処理が失敗しても、公開停止にした結果は変えない。
+// 商品を公開停止にする。公開停止の商品には、別の理由の公開停止を追加する(FR-177、FR-178、FR-180、FR-184)。
+// オーナーとスタッフの両方が使える。
+// 公開停止にしたあと、続けて、写真を前の URL で読めなくする(FR-178)。追加のときは、公開されていたことがある写真は、
+// すでに置き換えてあるため、行わない。この処理が失敗しても、公開停止にした結果は変えない。
 // 商品は、すでに一覧と商品ページに出ておらず、残った写真は、5分ごとの処理が置き換える(OPS-051)。
 export async function hideProduct(
   deps: Pick<
@@ -155,7 +161,9 @@ export async function hideProduct(
         );
       }
       return { status: "hidden", notificationIds: called.notificationIds };
-    case "already_hidden":
+    case "hide_added":
+      return { status: "hide_added", notificationIds: called.notificationIds };
+    case "duplicate_reason":
     case "invalid_reason":
     case "not_found":
     case "not_published":
@@ -168,10 +176,10 @@ export async function hideProduct(
   }
 }
 
-// 商品の公開停止を解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。オーナーとスタッフの両方が使える。
-// hideRecordId は、解除の画面が示していた「公開停止にした」記録の id である(getProductHide で読んだ値を、フォームで受け取る)。
-// 管理者が画面を開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(hide_changed)。
-// 管理者が見ていない公開停止を、解除させないためである(FR-203)。
+// 商品の公開停止を1件、解除する(FR-183、FR-184、FR-203、FR-221、FR-224)。オーナーとスタッフの両方が使える。
+// hideRecordId は、解除のページが示していた「公開停止にした」記録の id である(listProductOpenHides で読んだ値を、フォームで受け取る)。
+// 解除するのは、その1件だけで、ほかの公開停止は残る。管理者が確認した問題と、解除される問題を、同じにするためである(FR-203)。
+// その公開停止が、すでに解除されているときは、何も変えない(already_unhidden)。
 export async function unhideProduct(
   deps: Pick<ProductHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
@@ -180,7 +188,7 @@ export async function unhideProduct(
   reasonInput: string,
 ): Promise<UnhideProductResult> {
   // 記録の id は、フォームから受け取る。形の違う値は、データベースが誤りを返すため、ない記録の id に置き換える
-  // (データベースの関数が、ログインの状態、理由、商品を確かめたあとに、hide_changed を返す)。
+  // (データベースの関数が、ログインの状態、理由、商品を確かめたあとに、already_unhidden を返す)。
   const called = await callOperation(
     deps,
     {
@@ -198,9 +206,13 @@ export async function unhideProduct(
   }
   switch (called.result) {
     case "unhidden":
-      return { status: "unhidden", notificationIds: called.notificationIds };
+    case "unhidden_one":
+      return {
+        status: called.result,
+        notificationIds: called.notificationIds,
+      };
     case "not_hidden":
-    case "hide_changed":
+    case "already_unhidden":
     case "invalid_reason":
     case "not_found":
       return { status: called.result };
@@ -221,7 +233,10 @@ function toAction(value: string): ProductHideAction {
 }
 
 // 公開停止の記録(ENT-012)の1件。changedByEmail は、操作した管理者のアカウントが消えているときは null である。
+// hiddenRecordId は、解除の記録が指す、解除した「公開停止にした」記録の id である(「公開停止にした」記録では null)。
 export type ProductHideRecord = {
+  recordId: string;
+  hiddenRecordId: string | null;
   changedAt: string;
   action: ProductHideAction;
   reason: string;
@@ -245,6 +260,8 @@ export async function listProductHideRecords(
     throw error;
   }
   return data.map((row) => ({
+    recordId: row.id,
+    hiddenRecordId: (row.hidden_record_id as string | null) ?? null,
     changedAt: row.changed_at,
     action: toAction(row.action),
     reason: row.reason,
@@ -253,66 +270,81 @@ export async function listProductHideRecords(
   }));
 }
 
-// 商品の、今の公開停止(まだ解除されていない「公開停止にした」記録。ENT-012)。recordId は、解除するときに渡す。
+// 解除されていない公開停止の1件(まだ解除されていない「公開停止にした」記録。ENT-012)。recordId は、解除するときに渡す。
 export type ProductHide = {
   recordId: string;
   reason: string;
   hiddenAt: string;
 };
 
-// 管理者が、商品の、今の公開停止を読む(SCR-049 の、解除のページ)。公開停止でない商品では、null を返す。
-// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときも、null になる。
-export async function getProductHide(
+// 管理者が、商品の、解除されていない公開停止を読む(SCR-049 の、商品の詳細、解除のページ、「商品管理」のページ)。
+// 商品の id ごとに、公開停止にした順に返す。公開停止でない商品は、返す値に入らない。
+// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときは、空になる。
+export async function listProductOpenHides(
   deps: Pick<ProductHideDeps, "createUserClient">,
   accessToken: string,
-  productId: string,
-): Promise<ProductHide | null> {
-  if (!UUID_PATTERN.test(productId)) {
-    return null;
+  productIds: string[],
+): Promise<Map<string, ProductHide[]>> {
+  const ids = productIds.filter((id) => UUID_PATTERN.test(id));
+  const hides = new Map<string, ProductHide[]>();
+  if (ids.length === 0) {
+    return hides;
   }
   const { data, error } = await deps
     .createUserClient(accessToken)
-    .rpc("product_admin_get_hide", { p_product_id: productId });
-  if (error) {
-    throw error;
-  }
-  const row = data[0];
-  return row
-    ? { recordId: row.id, reason: row.reason, hiddenAt: row.changed_at }
-    : null;
-}
-
-// 生産者が、自分の公開停止の商品の理由を読む(SCR-037、SCR-038)。その人のセッションで読み、生産者の id でも絞る。
-// 商品ごとに、いちばん新しい「公開停止にした」記録の理由を返す。記録がない商品は、返す値に入らない。
-// 商品が公開停止かどうかは、商品(Product、ProductSummary の hiddenAt)で確かめ、公開停止の商品の id だけを渡す。
-export async function listOwnProductHideReasons(
-  deps: Pick<ProductHideDeps, "createUserClient">,
-  owner: { accessToken: string; producerId: string },
-  productIds: string[],
-): Promise<Map<string, string>> {
-  const ids = productIds.filter((id) => UUID_PATTERN.test(id));
-  const reasons = new Map<string, string>();
-  if (ids.length === 0) {
-    return reasons;
-  }
-  const { data, error } = await deps
-    .createUserClient(owner.accessToken)
-    .from("product_hide_records")
-    .select("product_id, reason")
-    .eq("producer_id", owner.producerId)
-    .eq("action", "hidden")
-    .in("product_id", ids)
-    .order("changed_at", { ascending: false });
+    .rpc("product_admin_list_open_hides", { p_product_ids: ids });
   if (error) {
     throw error;
   }
   for (const row of data) {
-    // 新しい順に並んでいるため、商品ごとに、最初の1件だけを使う。
-    if (!reasons.has(row.product_id)) {
-      reasons.set(row.product_id, row.reason);
-    }
+    const list = hides.get(row.product_id) ?? [];
+    list.push({
+      recordId: row.id,
+      reason: row.reason,
+      hiddenAt: row.changed_at,
+    });
+    hides.set(row.product_id, list);
   }
-  return reasons;
+  return hides;
+}
+
+// 生産者に示す、解除されていない公開停止の1件(SCR-037、SCR-038)。
+export type OwnProductHide = { reason: string; hiddenAt: string };
+
+// 生産者が、自分の公開停止の商品の、解除されていない公開停止を読む(SCR-037、SCR-038。FR-180)。
+// その人のセッションで読み、生産者の id でも絞る。商品の id ごとに、公開停止にした順に返す。記録がない商品は、返す値に入らない。
+// 商品が公開停止かどうかは、商品(Product、ProductSummary の hiddenAt)で確かめ、公開停止の商品の id だけを渡す。
+export async function listOwnProductOpenHides(
+  deps: Pick<ProductHideDeps, "createUserClient">,
+  owner: { accessToken: string; producerId: string },
+  productIds: string[],
+): Promise<Map<string, OwnProductHide[]>> {
+  const ids = productIds.filter((id) => UUID_PATTERN.test(id));
+  const hides = new Map<string, OwnProductHide[]>();
+  if (ids.length === 0) {
+    return hides;
+  }
+  const { data, error } = await deps
+    .createUserClient(owner.accessToken)
+    .from("product_hide_records")
+    .select("id, product_id, action, reason, changed_at, hidden_record_id")
+    .eq("producer_id", owner.producerId)
+    .in("product_id", ids)
+    .order("changed_at", { ascending: true });
+  if (error) {
+    throw error;
+  }
+  // 解除の記録から指されていない「公開停止にした」記録が、解除されていない公開停止である。
+  const unhidden = new Set(data.map((row) => row.hidden_record_id));
+  for (const row of data) {
+    if (row.action !== "hidden" || unhidden.has(row.id)) {
+      continue;
+    }
+    const list = hides.get(row.product_id) ?? [];
+    list.push({ reason: row.reason, hiddenAt: row.changed_at });
+    hides.set(row.product_id, list);
+  }
+  return hides;
 }
 
 // 管理者の「商品」のページ(SCR-049)の1ページの件数。
@@ -330,9 +362,9 @@ export type AdminProductSummary = {
   status: "published" | "archived";
   salesStopped: boolean;
   stock: number;
-  // 管理者が公開停止にした日時と、その理由。公開停止にしていないときは null。
+  // 管理者が公開停止にした日時(解除されていない公開停止のうち、最初の1件の日時)。公開停止にしていないときは null。
+  // 1件ごとの日時と理由は、listProductOpenHides で読む。
   hiddenAt: string | null;
-  hiddenReason: string | null;
   // 公開停止にしたあとに、生産者が商品を変えた日時。変えていないときは null。
   editedAt: string | null;
 };
@@ -403,7 +435,6 @@ export async function listAdminProducts(
       salesStopped: row.sales_stopped,
       stock: row.stock,
       hiddenAt: (row.hidden_at as string | null) ?? null,
-      hiddenReason: (row.hidden_reason as string | null) ?? null,
       editedAt: (row.edited_at as string | null) ?? null,
     })),
     total: data[0]?.total_count ?? 0,
@@ -422,6 +453,9 @@ export type ProductHideNoticeRecipient = {
   // 解除したときに、森びとが商品を非公開にしていたか、販売を止めていたか。公開停止にした通知では、どちらも false。
   archived: boolean;
   salesStopped: boolean;
+  // この操作のあとの、解除されていない公開停止の件数。公開停止にした通知では、2以上なら、追加である。
+  // 解除した通知では、1以上なら、商品は、まだ表示に戻っていない。
+  openHidesAfter: number;
 };
 
 export async function getProductHideNoticeRecipient(
@@ -437,7 +471,7 @@ export async function getProductHideNoticeRecipient(
   const { data: record, error } = await deps.db
     .from("product_hide_records")
     .select(
-      "action, reason, product_id, product_name, producer_id, restored_status, restored_sales_stopped",
+      "action, reason, product_id, product_name, producer_id, restored_status, restored_sales_stopped, open_hides_after",
     )
     .eq("notification_id", notificationId)
     .maybeSingle();
@@ -459,6 +493,7 @@ export async function getProductHideNoticeRecipient(
     reason: record.reason,
     archived: record.restored_status === "archived",
     salesStopped: record.restored_sales_stopped ?? false,
+    openHidesAfter: record.open_hides_after,
   };
 }
 

@@ -68,9 +68,13 @@ export function secondFactorRemovalPath(producerId: string): string {
   return `${producerDetailPath(producerId)}/second-factors/remove`;
 }
 
-// 森びとのページを公開停止にする前と、公開停止を解除する前の、理由を入れるページ(FR-300、FR-304)。
+// 森びとのページを公開停止にする前、公開停止のページに公開停止を追加する前、公開停止を解除する前の、理由を入れるページ(FR-300、FR-304)。
 export function pageHidePath(producerId: string): string {
   return `${producerDetailPath(producerId)}/page-visibility/hide`;
+}
+
+export function pageAddHidePath(producerId: string): string {
+  return `${producerDetailPath(producerId)}/page-visibility/add`;
 }
 
 // 森びとのページの内容を、お客さんと同じ表示で確かめるページ。
@@ -78,8 +82,12 @@ export function pagePreviewPath(producerId: string): string {
   return `${producerDetailPath(producerId)}/page-preview`;
 }
 
-export function pageUnhidePath(producerId: string): string {
-  return `${producerDetailPath(producerId)}/page-visibility/unhide`;
+// hideRecordId は、解除する公開停止(「公開停止にした」記録)の id である。解除は、1件ずつ行う。
+export function pageUnhidePath(
+  producerId: string,
+  hideRecordId: string,
+): string {
+  return `${producerDetailPath(producerId)}/page-visibility/unhide?hide=${encodeURIComponent(hideRecordId)}`;
 }
 
 // 理由のフォームの状態。変えたときと、相手の状態が違ったときは、詳細のページへ移るため、状態は返さない。
@@ -95,15 +103,21 @@ export const PAGE_HIDE_MESSAGES = {
   reason_too_long: "長すぎます。短くしてください。",
   removed:
     "役割が外れた森びとのページは、お客さんが開けないため、公開停止にできません。",
+  // 公開停止にするページを、すでに公開停止のページで開いたとき。
+  already_hidden:
+    "この森びとのページは、すでに公開停止です。別の問題があるときは、森びとの詳細から、公開停止を追加してください。",
 } as const;
 
 // 詳細のページに戻ったときに示す結果(?result=)。
 //   second_factors_removed: 手段の登録をすべて消した(FR-234)。
 //   no_second_factors: 確認済みの手段がないため、何も消さなかった。
 //   second_factors_not_producer: 役割のある生産者でないため、消さなかった。
-//   page_hidden: 森びとのページを公開停止にした(FR-300)。page_already_hidden: すでに公開停止だったため、何も変えなかった。
-//   page_unhidden: 公開停止を解除した(FR-304)。page_not_hidden: 公開停止でなかったため、何も変えなかった。
-//   page_hide_changed: 解除のページを開いたあとに、解除され、もう一度公開停止になっていたため、解除しなかった(Issue #490)。
+//   page_hidden: 森びとのページを公開停止にした(FR-300)。page_hide_added: 公開停止のページに、別の理由の公開停止を追加した。
+//   page_duplicate_reason: 同じ理由の、解除していない公開停止があるため、何も変えなかった。
+//   page_unhidden: 公開停止を解除し、解除していない公開停止がなくなった(FR-304)。
+//   page_unhidden_one: 公開停止を1件、解除したが、ほかの公開停止が残っている。
+//   page_not_hidden: 公開停止でなかったため、何も変えなかった。
+//   page_already_unhidden: その公開停止は、すでに解除されていたため、何も変えなかった。
 //   page_hide_removed: 役割が外れた森びとのため、公開停止にしなかった。
 export const PRODUCER_DETAIL_RESULTS = {
   fee_rate_changed: "アプリケーション手数料の率を変えました。",
@@ -115,14 +129,18 @@ export const PRODUCER_DETAIL_RESULTS = {
     "役割のある森びとではないため、2段階認証の手段の登録は消していません。",
   page_hidden:
     "森びとのページを公開停止にしました。本人には、理由をメールで知らせます。",
-  page_already_hidden:
-    "この森びとのページは、すでに公開停止のため、何も変えていません。",
+  page_hide_added:
+    "公開停止を追加しました。本人には、理由をメールで知らせます。",
+  page_duplicate_reason:
+    "同じ理由の公開停止が、すでにあるため、何も変えていません。",
   page_unhidden:
     "森びとのページの公開停止を解除しました。本人には、理由をメールで知らせます。",
+  page_unhidden_one:
+    "公開停止を1件、解除しました。ほかの公開停止が残っているため、ページは、お客さんには「準備中」と表示されたままです。本人には、理由をメールで知らせます。",
   page_not_hidden:
     "この森びとのページは、公開停止ではないため、何も変えていません。",
-  page_hide_changed:
-    "この森びとのページは、解除の画面を開いたあとに、もう一度公開停止になったため、解除していません。今の理由を確かめてください。",
+  page_already_unhidden:
+    "この公開停止は、すでに解除されているため、何も変えていません。今の状態を、ご確認ください。",
   page_hide_removed: PAGE_HIDE_MESSAGES.removed,
 } as const;
 

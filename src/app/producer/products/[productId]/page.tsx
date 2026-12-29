@@ -6,7 +6,7 @@ import { Notice } from "@/components/notice";
 import { requireProducer } from "@/lib/current-producer";
 import {
   getOwnProduct,
-  listOwnProductHideReasons,
+  listOwnProductOpenHides,
   listOwnProductNotes,
 } from "@/modules/product";
 import { getOwnApplicationFeePercent } from "@/modules/producer";
@@ -71,19 +71,19 @@ async function EditProduct({
       ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
       : null;
   const copied = result === "copied";
-  // 管理者が公開停止にした商品では、公開停止であることと理由を示す(FR-180)。
-  const hideReason =
+  // 管理者が公開停止にした商品では、公開停止であることと、解除されていない公開停止の理由を、すべて示す(FR-180)。
+  const hides =
     product.hiddenAt === null
-      ? null
+      ? []
       : ((
-          await listOwnProductHideReasons(
+          await listOwnProductOpenHides(
             { accessToken, producerId: producer.producerId },
             [product.productId],
           )
-        ).get(product.productId) ?? null);
+        ).get(product.productId) ?? []);
   const hiddenNotice =
     product.hiddenAt === null ? null : (
-      <HiddenProductNotice reason={hideReason} className="mt-6" />
+      <HiddenProductNotice hides={hides} className="mt-6" />
     );
   // 森町マルシェから、気づいた点が届いている商品では、その内容を示す(Issue #466)。公開停止の商品では、公開停止の案内だけを示す。
   const adminNote =

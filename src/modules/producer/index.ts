@@ -123,6 +123,7 @@ export {
 } from "./page-articles";
 export type {
   HidePageResult,
+  OwnPageHide,
   PageHide,
   PageHideAction,
   PageHideRecord,
@@ -309,8 +310,8 @@ export function hideProducerPage(
   );
 }
 
-// 管理者が、理由を入れて、生産者のページの公開停止を解除する(SCR-048。FR-304〜FR-307)。
-// hideRecordId は、解除の画面が示していた公開停止の記録の id(getProducerPageHide の recordId)である。
+// 管理者が、理由を入れて、生産者のページの公開停止を1件、解除する(SCR-048。FR-304〜FR-307)。
+// hideRecordId は、解除のページが示していた公開停止の記録の id(listProducerPageOpenHides の recordId)である。
 export function unhideProducerPage(
   accessToken: string,
   producerId: string,
@@ -326,12 +327,16 @@ export function unhideProducerPage(
   );
 }
 
-// 管理者が、生産者のページの、今の公開停止(理由、日時、記録の id)を読む(SCR-048 の、解除のページ)。公開停止でないときは null を返す。
-export function getProducerPageHide(
+// 管理者が、生産者のページの、解除されていない公開停止(理由、日時、記録の id)を、公開停止にした順に読む(SCR-048)。
+export function listProducerPageOpenHides(
   accessToken: string,
   producerId: string,
-): Promise<pageHide.PageHide | null> {
-  return pageHide.getPageHide({ createUserClient }, accessToken, producerId);
+): Promise<pageHide.PageHide[]> {
+  return pageHide.listPageOpenHides(
+    { createUserClient },
+    accessToken,
+    producerId,
+  );
 }
 
 // 生産者のページの公開停止の記録(SCR-048、SCR-007。FR-307)。管理者だけが読める。
@@ -346,12 +351,12 @@ export function listProducerPageHideRecords(
   );
 }
 
-// 生産者が、自分のページの公開停止の理由を読む(SCR-039)。記録がないときは null を返す。
-export function getOwnProducerPageHideReason(owner: {
+// 生産者が、自分のページの、解除されていない公開停止(理由と日時)を読む(SCR-039)。記録がないときは、空の一覧を返す。
+export function listOwnProducerPageOpenHides(owner: {
   accessToken: string;
   producerId: string;
-}): Promise<string | null> {
-  return pageHide.getOwnPageHideReason({ createUserClient }, owner);
+}): Promise<pageHide.OwnPageHide[]> {
+  return pageHide.listOwnPageOpenHides({ createUserClient }, owner);
 }
 
 function createConsentDeps(): consent.ConsentDeps {

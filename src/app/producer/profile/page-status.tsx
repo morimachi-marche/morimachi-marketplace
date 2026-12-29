@@ -8,6 +8,7 @@ import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
 import type { PagePublishField, ProducerPageState } from "@/modules/producer";
 
+import { HideReasons, type ShownHideReason } from "../products/hidden-notice";
 import { PublishPageButton, UnpublishPage } from "./page-publish-controls";
 import { missingFieldLinks, PAGE_PREVIEW_PATH, PAGE_STATUS_ID } from "./state";
 
@@ -158,8 +159,8 @@ export function PageStatus({
 }
 
 // 管理者がページを公開停止にしていることと、その理由(FR-302)。森びとの情報の画面のいちばん上に示す。
-// 理由は、管理者が入れた文のまま示す。記録を読めなかったとき(null)は、理由の行を出さない。
-export function PageHiddenNotice({ reason }: { reason: string | null }) {
+// 解除されていない公開停止の理由を、すべて示す(Issue #492)。理由は、管理者が入れた文のまま示す。記録を読めなかったとき(空)は、理由を出さない。
+export function PageHiddenNotice({ hides }: { hides: ShownHideReason[] }) {
   return (
     <Notice
       kind="info"
@@ -170,19 +171,16 @@ export function PageHiddenNotice({ reason }: { reason: string | null }) {
       <p>
         今は、お客さんには「準備中」と表示されています。商品と注文は、変わりません。
       </p>
-      {reason !== null ? (
-        <>
-          <p className="mt-3 font-bold">理由</p>
-          <p className="break-words whitespace-pre-wrap">{reason}</p>
-        </>
-      ) : null}
+      {hides.length > 0 ? <HideReasons hides={hides} /> : null}
       <p className="mt-3">
         公開停止の基準は、
         <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
         をご確認ください。
       </p>
       <p className="mt-3">
-        内容を修正すると、森町マルシェが確認して、公開停止を解除します。
+        {hides.length > 1
+          ? "すべての理由について、内容を修正すると、森町マルシェが確認して、公開停止を解除します。"
+          : "内容を修正すると、森町マルシェが確認して、公開停止を解除します。"}
       </p>
     </Notice>
   );

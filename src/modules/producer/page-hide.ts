@@ -40,18 +40,22 @@ export function normalizePageHideReason(input: string): string | null {
     : null;
 }
 
-// 公開停止にした結果、解除した結果。
-// hidden、unhidden: 変えた。notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの公開停止を解除したときは、空である(FR-306)。
-// already_hidden: すでに公開停止のため、何も変えなかった。not_hidden: 公開停止でないため、何も変えなかった。
-// hide_changed: 解除の画面が示していた公開停止は、すでに解除され、今の公開停止は別のもののため、解除しなかった(Issue #490)。
+// 公開停止にした結果、解除した結果。公開停止は、問題1件ごとの記録で、1つのページが、同時に複数持てる(Issue #492)。
+// hidden: 公開停止にした。hide_added: 公開停止のページに、別の理由の公開停止を追加した。
+// unhidden: 1件を解除し、解除されていない公開停止がなくなった(ページは、公開停止にする前の状態に戻る)。
+// unhidden_one: 1件を解除したが、ほかの公開停止が残っている(ページは、準備中の表示のままである)。
+// この4つでは、notificationIds の通知(IF-111)を、応答のあとに送る。役割が外れた生産者のページの公開停止を解除したときは、空である(FR-306)。
+// duplicate_reason: 同じ理由の、解除されていない公開停止があるため、何も変えなかった(続けて2回送られたとき)。
+// not_hidden: 公開停止でないため、何も変えなかった。
+// already_unhidden: その公開停止は、すでに解除されているため、何も変えなかった。
 // invalid_reason: 理由が空か、長すぎる。
 // not_found: 記録にない生産者。removed: 役割が外れた生産者のページは開けないため、公開停止にしなかった。
 // not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
 export type HidePageResult =
-  | { status: "hidden"; notificationIds: string[] }
+  | { status: "hidden" | "hide_added"; notificationIds: string[] }
   | {
       status:
-        | "already_hidden"
+        | "duplicate_reason"
         | "invalid_reason"
         | "not_found"
         | "removed"
@@ -59,17 +63,17 @@ export type HidePageResult =
     };
 
 export type UnhidePageResult =
-  | { status: "unhidden"; notificationIds: string[] }
+  | { status: "unhidden" | "unhidden_one"; notificationIds: string[] }
   | {
       status:
         | "not_hidden"
-        | "hide_changed"
+        | "already_unhidden"
         | "invalid_reason"
         | "not_found"
         | "not_signed_in";
     };
 
-// 解除するときは、解除の画面が示していた「公開停止にした」記録(ENT-037)の id を渡す。
+// 解除するときは、解除する「公開停止にした」記録(ENT-037)の id を渡す。
 type Operation =
   | { name: "producer_admin_hide_page" }
   | { name: "producer_admin_unhide_page"; hideRecordId: string };
@@ -124,8 +128,10 @@ async function callOperation(
   };
 }
 
-// 生産者のページを公開停止にする(FR-300〜FR-302、FR-307)。オーナーとスタッフの両方が使える。
-// 公開停止にしたあと、続けて、画像を前の URL で読めなくする(FR-301)。この処理が失敗しても、公開停止にした結果は変えない。
+// 生産者のページを公開停止にする。公開停止のページには、別の理由の公開停止を追加する(FR-300〜FR-302、FR-307)。
+// オーナーとスタッフの両方が使える。
+// 公開停止にしたあと、続けて、画像を前の URL で読めなくする(FR-301)。追加のときは、公開されていたことがある画像は、
+// すでに置き換えてあるため、行わない。この処理が失敗しても、公開停止にした結果は変えない。
 // ページは、すでに準備中の表示になっており、残った画像は、5分ごとの処理が置き換える(OPS-051)。
 export async function hidePage(
   deps: Pick<PageHideDeps, "db" | "getSignedInAccount" | "replaceHiddenPhotos">,
@@ -154,7 +160,9 @@ export async function hidePage(
         );
       }
       return { status: "hidden", notificationIds: called.notificationIds };
-    case "already_hidden":
+    case "hide_added":
+      return { status: "hide_added", notificationIds: called.notificationIds };
+    case "duplicate_reason":
     case "invalid_reason":
     case "not_found":
     case "removed":
@@ -166,10 +174,10 @@ export async function hidePage(
   }
 }
 
-// 生産者のページの公開停止を解除する(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
-// hideRecordId は、解除の画面が示していた「公開停止にした」記録の id である(getPageHide で読んだ値を、フォームで受け取る)。
-// 管理者が画面を開いている間に、ほかの管理者が解除して、別の理由でもう一度公開停止にしたときは、解除しない(hide_changed)。
-// 管理者が見ていない公開停止を、解除させないためである(FR-304)。
+// 生産者のページの公開停止を1件、解除する(FR-304〜FR-307)。オーナーとスタッフの両方が使える。
+// hideRecordId は、解除のページが示していた「公開停止にした」記録の id である(listPageOpenHides で読んだ値を、フォームで受け取る)。
+// 解除するのは、その1件だけで、ほかの公開停止は残る。管理者が確認した問題と、解除される問題を、同じにするためである(FR-304)。
+// その公開停止が、すでに解除されているときは、何も変えない(already_unhidden)。
 export async function unhidePage(
   deps: Pick<PageHideDeps, "db" | "getSignedInAccount">,
   accessToken: string,
@@ -178,7 +186,7 @@ export async function unhidePage(
   reasonInput: string,
 ): Promise<UnhidePageResult> {
   // 記録の id は、フォームから受け取る。形の違う値は、データベースが誤りを返すため、ない記録の id に置き換える
-  // (データベースの関数が、ログインの状態、理由、生産者を確かめたあとに、hide_changed を返す)。
+  // (データベースの関数が、ログインの状態、理由、生産者を確かめたあとに、already_unhidden を返す)。
   const called = await callOperation(
     deps,
     {
@@ -196,9 +204,13 @@ export async function unhidePage(
   }
   switch (called.result) {
     case "unhidden":
-      return { status: "unhidden", notificationIds: called.notificationIds };
+    case "unhidden_one":
+      return {
+        status: called.result,
+        notificationIds: called.notificationIds,
+      };
     case "not_hidden":
-    case "hide_changed":
+    case "already_unhidden":
     case "invalid_reason":
     case "not_found":
       return { status: called.result };
@@ -209,33 +221,35 @@ export async function unhidePage(
   }
 }
 
-// 生産者のページの、今の公開停止(まだ解除されていない「公開停止にした」記録。ENT-037)。recordId は、解除するときに渡す。
+// 解除されていない公開停止の1件(まだ解除されていない「公開停止にした」記録。ENT-037)。recordId は、解除するときに渡す。
 export type PageHide = {
   recordId: string;
   reason: string;
   hiddenAt: string;
 };
 
-// 管理者が、生産者のページの、今の公開停止を読む(SCR-048 の、解除のページ)。公開停止でないページでは、null を返す。
-// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときも、null になる。
-export async function getPageHide(
+// 管理者が、生産者のページの、解除されていない公開停止を、公開停止にした順に読む(SCR-048 の、生産者の詳細と、解除のページ)。
+// 公開停止でないページでは、空の一覧を返す。
+// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときも、空になる。
+export async function listPageOpenHides(
   deps: Pick<PageHideDeps, "createUserClient">,
   accessToken: string,
   producerId: string,
-): Promise<PageHide | null> {
+): Promise<PageHide[]> {
   if (!UUID_PATTERN.test(producerId)) {
-    return null;
+    return [];
   }
   const { data, error } = await deps
     .createUserClient(accessToken)
-    .rpc("producer_admin_get_page_hide", { p_producer_id: producerId });
+    .rpc("producer_admin_list_open_page_hides", { p_producer_id: producerId });
   if (error) {
     throw error;
   }
-  const row = data[0];
-  return row
-    ? { recordId: row.id, reason: row.reason, hiddenAt: row.changed_at }
-    : null;
+  return data.map((row) => ({
+    recordId: row.id,
+    reason: row.reason,
+    hiddenAt: row.changed_at,
+  }));
 }
 
 export type PageHideAction = "hidden" | "unhidden";
@@ -248,7 +262,10 @@ function toAction(value: string): PageHideAction {
 }
 
 // 公開停止の記録(ENT-037)の1件。changedByEmail は、操作した管理者のアカウントが消えているときは null である。
+// hiddenRecordId は、解除の記録が指す、解除した「公開停止にした」記録の id である(「公開停止にした」記録では null)。
 export type PageHideRecord = {
+  recordId: string;
+  hiddenRecordId: string | null;
   changedAt: string;
   action: PageHideAction;
   reason: string;
@@ -272,6 +289,8 @@ export async function listPageHideRecords(
     throw error;
   }
   return data.map((row) => ({
+    recordId: row.id,
+    hiddenRecordId: (row.hidden_record_id as string | null) ?? null,
     changedAt: row.changed_at,
     action: toAction(row.action),
     reason: row.reason,
@@ -280,26 +299,30 @@ export async function listPageHideRecords(
   }));
 }
 
-// 生産者が、自分のページが公開停止のときに、その理由を読む(SCR-039)。その人のセッションで読み、生産者の id でも絞る。
-// いちばん新しい「公開停止にした」記録の理由を返す。記録がないときは、null を返す。
+// 生産者に示す、解除されていない公開停止の1件(SCR-039)。
+export type OwnPageHide = { reason: string; hiddenAt: string };
+
+// 生産者が、自分のページの、解除されていない公開停止を、公開停止にした順に読む(SCR-039。FR-302)。
+// その人のセッションで読み、生産者の id でも絞る。記録がないときは、空の一覧を返す。
 // ページが公開停止かどうかは、ページの情報(ProducerPage の hiddenAt)で確かめてから呼ぶ。
-export async function getOwnPageHideReason(
+export async function listOwnPageOpenHides(
   deps: Pick<PageHideDeps, "createUserClient">,
   owner: { accessToken: string; producerId: string },
-): Promise<string | null> {
+): Promise<OwnPageHide[]> {
   const { data, error } = await deps
     .createUserClient(owner.accessToken)
     .from("producer_page_hide_records")
-    .select("reason")
+    .select("id, action, reason, changed_at, hidden_record_id")
     .eq("producer_id", owner.producerId)
-    .eq("action", "hidden")
-    .order("changed_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("changed_at", { ascending: true });
   if (error) {
     throw error;
   }
-  return data?.reason ?? null;
+  // 解除の記録から指されていない「公開停止にした」記録が、解除されていない公開停止である。
+  const unhidden = new Set(data.map((row) => row.hidden_record_id));
+  return data
+    .filter((row) => row.action === "hidden" && !unhidden.has(row.id))
+    .map((row) => ({ reason: row.reason, hiddenAt: row.changed_at }));
 }
 
 const UUID_PATTERN =

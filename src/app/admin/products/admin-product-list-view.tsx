@@ -69,6 +69,7 @@ export function AdminProductListView({
   noted,
   message,
   hidden,
+  hides,
   products,
   total,
   page,
@@ -86,6 +87,11 @@ export function AdminProductListView({
   message: string | null;
   // 管理者が公開停止にしている商品(公開停止にした日時の新しい順)。
   hidden: AdminProductSummary[];
+  // 公開停止にしている商品の、解除していない公開停止(商品の id ごと。公開停止にした順)。
+  hides: Record<
+    string,
+    { recordId: string; reason: string; hiddenAt: string }[]
+  >;
   // さがした結果の、このページの商品と、全体の件数。
   products: AdminProductSummary[];
   total: number;
@@ -149,24 +155,7 @@ export function AdminProductListView({
                       {formatAdminDateTime(product.editedAt)})
                     </Notice>
                   ) : null}
-                  <dl className="mt-3 space-y-2">
-                    <div>
-                      <dt className="text-note text-text-muted">
-                        公開停止にした日時
-                      </dt>
-                      <dd>
-                        {product.hiddenAt
-                          ? formatAdminDateTime(product.hiddenAt)
-                          : ""}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-note text-text-muted">理由</dt>
-                      <dd className="break-all whitespace-pre-wrap">
-                        {product.hiddenReason ?? ""}
-                      </dd>
-                    </div>
-                  </dl>
+                  <OpenHides hides={hides[product.productId] ?? []} />
                 </li>
               ))}
             </ul>
@@ -419,6 +408,31 @@ function MoreCount({ total, shown }: { total: number; shown: number }) {
       件あります。確認を終えると、続きが表示されます。
     </p>
   ) : null;
+}
+
+// 公開停止にしている商品の、解除していない公開停止(FR-348)。1件ごとに、公開停止にした日時と理由を示す。
+function OpenHides({
+  hides,
+}: {
+  hides: { recordId: string; reason: string; hiddenAt: string }[];
+}) {
+  return (
+    <>
+      <p className="mt-3 font-bold">
+        解除していない公開停止({hides.length.toLocaleString("ja-JP")}件)
+      </p>
+      <ul className="mt-2 space-y-2">
+        {hides.map((hide) => (
+          <li key={hide.recordId} className="border-t border-border pt-2">
+            <p className="text-note text-text-muted">
+              {formatAdminDateTime(hide.hiddenAt)}
+            </p>
+            <p className="break-words whitespace-pre-wrap">{hide.reason}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 // 商品の1件。行の全体を押すと、商品の詳細(確認する、気づいた点を伝える、公開停止にする、解除する操作の入口)へ移る。

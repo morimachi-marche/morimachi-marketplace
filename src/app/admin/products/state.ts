@@ -30,13 +30,21 @@ export function adminProductPreviewPath(productId: string): string {
   return `${adminProductPath(productId)}/preview`;
 }
 
-// 商品を公開停止にする前と、公開停止を解除する前の、理由を入れるページ(FR-177、FR-221)。
+// 商品を公開停止にする前、公開停止の商品に公開停止を追加する前、公開停止を解除する前の、理由を入れるページ(FR-177、FR-221)。
 export function adminProductHidePath(productId: string): string {
   return `${adminProductPath(productId)}/visibility/hide`;
 }
 
-export function adminProductUnhidePath(productId: string): string {
-  return `${adminProductPath(productId)}/visibility/unhide`;
+export function adminProductAddHidePath(productId: string): string {
+  return `${adminProductPath(productId)}/visibility/add`;
+}
+
+// hideRecordId は、解除する公開停止(「公開停止にした」記録)の id である。解除は、1件ずつ行う。
+export function adminProductUnhidePath(
+  productId: string,
+  hideRecordId: string,
+): string {
+  return `${adminProductPath(productId)}/visibility/unhide?hide=${encodeURIComponent(hideRecordId)}`;
 }
 
 // ダッシュボード(SCR-046)の件数から開いたときの、「商品管理」のページ(?filter=)。件数に入っている商品だけを並べる
@@ -82,6 +90,9 @@ export const PRODUCT_HIDE_MESSAGES = {
   reason_required: "理由を入力してください。",
   reason_too_long: "長すぎます。短くしてください。",
   not_found: "この商品は見つかりません。",
+  // 公開停止にするページを、すでに公開停止の商品で開いたとき。
+  already_hidden:
+    "この商品は、すでに公開停止です。別の問題があるときは、商品の詳細から、公開停止を追加してください。",
   archived:
     "森びとが非公開にしている商品は、お客さんに表示されていないため、公開停止にできません。",
   removed:
@@ -89,18 +100,25 @@ export const PRODUCT_HIDE_MESSAGES = {
 } as const;
 
 // 詳細のページに戻ったときに示す結果(?result=)。
-//   hidden: 商品を公開停止にした(FR-177)。already_hidden: すでに公開停止だったため、何も変えなかった。
-//   unhidden: 公開停止を解除した(FR-183)。not_hidden: 公開停止でなかったため、何も変えなかった。
-//   hide_changed: 解除のページを開いたあとに、解除され、もう一度公開停止になっていたため、解除しなかった(Issue #490)。
+//   hidden: 商品を公開停止にした(FR-177)。hide_added: 公開停止の商品に、別の理由の公開停止を追加した。
+//   duplicate_reason: 同じ理由の、解除していない公開停止があるため、何も変えなかった。
+//   unhidden: 公開停止を解除し、解除していない公開停止がなくなった(FR-183)。
+//   unhidden_one: 公開停止を1件、解除したが、ほかの公開停止が残っている。
+//   not_hidden: 公開停止でなかったため、何も変えなかった。
+//   already_unhidden: その公開停止は、すでに解除されていたため、何も変えなかった。
 //   not_published、removed: 公開停止にできない商品のため、何も変えなかった。
 export const ADMIN_PRODUCT_RESULTS = {
   hidden: "商品を公開停止にしました。森びとには、理由をメールで知らせます。",
-  already_hidden: "この商品は、すでに公開停止のため、何も変えていません。",
+  hide_added: "公開停止を追加しました。森びとには、理由をメールで知らせます。",
+  duplicate_reason:
+    "同じ理由の公開停止が、すでにあるため、何も変えていません。",
   unhidden:
     "商品の公開停止を解除しました。森びとには、理由をメールで知らせます。",
+  unhidden_one:
+    "公開停止を1件、解除しました。ほかの公開停止が残っているため、商品は、お客さんに表示されないままです。森びとには、理由をメールで知らせます。",
   not_hidden: "この商品は、公開停止ではないため、何も変えていません。",
-  hide_changed:
-    "この商品は、解除の画面を開いたあとに、もう一度公開停止になったため、解除していません。今の理由を確かめてください。",
+  already_unhidden:
+    "この公開停止は、すでに解除されているため、何も変えていません。今の状態を、ご確認ください。",
   not_published: PRODUCT_HIDE_MESSAGES.archived,
   removed: PRODUCT_HIDE_MESSAGES.removed,
 } as const;

@@ -19,7 +19,7 @@ import {
 import { PRODUCER_PAYOUT_PATH } from "../producer-paths";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { AdminNoteNotice } from "./admin-note-notice";
-import { HiddenProductNotice } from "./hidden-notice";
+import { HiddenProductNotice, type ShownHideReason } from "./hidden-notice";
 import {
   archiveProductAction,
   copyProductAction,
@@ -58,8 +58,8 @@ export function ProductListView({
   products: ProductSummary[];
   // 管理者が公開停止にしている商品(FR-177)。どのタブにも入れず、タブの上に、理由と一緒に示す(FR-180)。
   hiddenProducts: ProductSummary[];
-  // 管理者が公開停止にした商品の、理由(FR-180)。商品の id ごと。公開停止の商品がないときは、空である。
-  hideReasons: Record<string, string>;
+  // 管理者が公開停止にした商品の、解除されていない公開停止(理由と日時。FR-180)。商品の id ごと。公開停止の商品がないときは、空である。
+  hideReasons: Record<string, ShownHideReason[]>;
   // タブごとの商品の数。公開停止の商品は、数えない。
   counts: Record<OwnProductsView, number>;
   // 今のタブ(公開中、非公開、下書き。FR-325)。
@@ -128,7 +128,7 @@ export function ProductListView({
                 page={page}
                 view={view}
                 siteUrl={siteUrl}
-                hideReason={hideReasons[item.productId] ?? null}
+                hideReasons={hideReasons[item.productId] ?? []}
                 adminNote={adminNotes[item.productId] ?? null}
               />
             ))}
@@ -162,7 +162,7 @@ export function ProductListView({
                 page={page}
                 view={view}
                 siteUrl={siteUrl}
-                hideReason={hideReasons[item.productId] ?? null}
+                hideReasons={hideReasons[item.productId] ?? []}
                 adminNote={adminNotes[item.productId] ?? null}
               />
             ))}
@@ -250,7 +250,7 @@ export function ProductItem({
   page,
   view,
   siteUrl,
-  hideReason,
+  hideReasons,
   adminNote,
 }: {
   // 森町マルシェから届いている、気づいた点。届いていないときは null。
@@ -259,8 +259,8 @@ export function ProductItem({
   page: number;
   view: OwnProductsView;
   siteUrl: string;
-  // 管理者が公開停止にした理由。公開停止でない商品と、記録を読めなかったときは null。
-  hideReason: string | null;
+  // 管理者が公開停止にした理由(解除されていない公開停止の、すべて)。公開停止でない商品と、記録を読めなかったときは、空。
+  hideReasons: ShownHideReason[];
 }) {
   const badge = cardBadge(product);
   // 管理者が公開停止にしているか(FR-177)。公開停止の商品には、カードの操作(知らせるボタン、販売を止める、非公開にする、公開する、
@@ -321,7 +321,7 @@ export function ProductItem({
         <ChevronIcon />
       </Link>
       {hidden ? (
-        <HiddenProductNotice reason={hideReason} className="mt-3">
+        <HiddenProductNotice hides={hideReasons} className="mt-3">
           <p className="mt-2">
             <TextLink
               href={productEditPath(product.productId)}

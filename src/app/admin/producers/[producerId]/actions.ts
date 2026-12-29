@@ -79,9 +79,11 @@ export async function submitSecondFactorRemoval(
   }
 }
 
-// 森びとのページを公開停止にする(FR-300〜FR-302、FR-307)。理由を入れるページのフォームから受ける。
+// 森びとのページを公開停止にする。公開停止のページには、別の理由の公開停止を追加する(FR-300〜FR-302、FR-307)。
+// 理由を入れるページ(公開停止にする、公開停止を追加する)のフォームから受ける。どちらになるかは、データベースの関数が、
+// そのときのページの状態で決める。
 // オーナーとスタッフの両方が使える。管理者かは、モジュールとデータベースの関数の両方で確かめる(AUTH-039、SYS-018)。
-// 公開停止にしたときは、応答のあとに、本人へ通知を送る(IF-111、IF-105)。結果は、森びとの詳細のページに示す。
+// 公開停止にしたときと、追加したときは、応答のあとに、本人へ通知を送る(IF-111、IF-105)。結果は、森びとの詳細のページに示す。
 export async function submitPageHide(
   _previous: PageHideFormState,
   formData: FormData,
@@ -95,8 +97,13 @@ export async function submitPageHide(
     case "hidden":
       sendAfterResponse(result.notificationIds);
       redirect(`${producerDetailPath(producerId)}?result=page_hidden`);
-    case "already_hidden":
-      redirect(`${producerDetailPath(producerId)}?result=page_already_hidden`);
+    case "hide_added":
+      sendAfterResponse(result.notificationIds);
+      redirect(`${producerDetailPath(producerId)}?result=page_hide_added`);
+    case "duplicate_reason":
+      redirect(
+        `${producerDetailPath(producerId)}?result=page_duplicate_reason`,
+      );
     case "removed":
       redirect(`${producerDetailPath(producerId)}?result=page_hide_removed`);
     case "invalid_reason":
@@ -109,8 +116,9 @@ export async function submitPageHide(
   }
 }
 
-// 森びとのページの公開停止を解除する(FR-304〜FR-307)。作りは、公開停止にする操作と同じである。
-// 解除のページを開いたあとに、解除され、もう一度公開停止になっていたときは、解除せず、詳細のページで今の理由を確かめてもらう。
+// 森びとのページの公開停止を1件、解除する(FR-304〜FR-307)。作りは、公開停止にする操作と同じである。
+// 解除するのは、解除のページが示していた1件だけである。その公開停止が、すでに解除されていたときは、何も変えず、
+// 詳細のページで今の状態を確かめてもらう。
 // 役割が外れた森びとのページの公開停止を解除したときは、通知はない(FR-306)。
 export async function submitPageUnhide(
   _previous: PageHideFormState,
@@ -132,10 +140,15 @@ export async function submitPageUnhide(
     case "unhidden":
       sendAfterResponse(result.notificationIds);
       redirect(`${producerDetailPath(producerId)}?result=page_unhidden`);
+    case "unhidden_one":
+      sendAfterResponse(result.notificationIds);
+      redirect(`${producerDetailPath(producerId)}?result=page_unhidden_one`);
     case "not_hidden":
       redirect(`${producerDetailPath(producerId)}?result=page_not_hidden`);
-    case "hide_changed":
-      redirect(`${producerDetailPath(producerId)}?result=page_hide_changed`);
+    case "already_unhidden":
+      redirect(
+        `${producerDetailPath(producerId)}?result=page_already_unhidden`,
+      );
     case "invalid_reason":
       return { status: "invalid_reason", reason };
     case "not_found":

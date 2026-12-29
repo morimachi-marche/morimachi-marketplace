@@ -20,17 +20,26 @@ const TEXTS = {
     action: submitProductHide,
     hint: "森びとに、メールと、商品の画面で、そのまま伝わります。どこを、どう修正すればよいかが分かるように書いてください。",
     button: "商品を公開停止にする",
+    variant: "danger",
+  },
+  // 公開停止の商品に、別の理由の公開停止を追加する。送る先は、公開停止にするときと同じである。
+  add: {
+    action: submitProductHide,
+    hint: "森びとに、メールと、商品の画面で、そのまま伝わります。どこを、どう修正すればよいかが分かるように書いてください。",
+    button: "公開停止を追加する",
+    variant: "danger",
   },
   unhide: {
     action: submitProductUnhide,
     hint: "森びとに、メールで、そのまま伝わります。",
-    button: "公開停止を解除する",
+    button: "この公開停止を解除する",
+    variant: "primary",
   },
 } as const;
 
-// 商品を公開停止にする理由と、解除する理由のフォーム(SCR-049。FR-177、FR-221)。理由は必須で、上限は maxLength 文字。
+// 商品を公開停止にする理由、公開停止を追加する理由、解除する理由のフォーム(SCR-049。FR-177、FR-221)。理由は必須で、上限は maxLength 文字。
 // 誤りを返したときは、入れた理由を入力欄に残す。送信の間は押せなくし、続けて2回送られないようにする。
-// 2回送られても、2回目は何も変えず、記録と通知は増えない(データベースの関数)。
+// 2回送られても、2回目は何も変えず、記録と通知は増えない(データベースの関数。同じ理由の公開停止は追加せず、解除した公開停止は、もう一度は解除しない)。
 export function ReasonForm({
   mode,
   productId,
@@ -39,7 +48,7 @@ export function ReasonForm({
 }: {
   mode: keyof typeof TEXTS;
   productId: string;
-  // 解除のときに、このページが示している公開停止の記録の id。公開停止にするときは、渡さない。
+  // 解除のときに、このページが示している公開停止の記録の id。公開停止にするときと、追加するときは、渡さない。
   hideRecordId?: string;
   maxLength: number;
 }) {
@@ -104,7 +113,7 @@ export function ReasonForm({
         type="submit"
         disabled={pending}
         className={buttonClass({
-          variant: mode === "hide" ? "danger" : "primary",
+          variant: texts.variant,
           fullWidth: true,
         })}
       >

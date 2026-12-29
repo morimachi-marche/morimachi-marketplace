@@ -62,6 +62,7 @@ export type RecipientReader = {
     reason: string;
     pagePublished: boolean;
     missingFields: PageMissingField[];
+    openHidesAfter: number;
   } | null>;
   // 中身は、商品の公開停止の記録(ENT-012)に残した、商品の名前、理由、解除したときの商品の状態である(IF-105)。
   getProductHideNoticeRecipient(notificationId: string): Promise<{
@@ -72,6 +73,7 @@ export type RecipientReader = {
     reason: string;
     archived: boolean;
     salesStopped: boolean;
+    openHidesAfter: number;
   } | null>;
   // 中身は、気づいた点の記録に残した、商品の名前と内容である(IF-105)。
   getProductAdminNoteRecipient(notificationId: string): Promise<{
@@ -324,6 +326,7 @@ async function compose(
         ? producerPageHiddenMail(
             recipient.to,
             recipient.reason,
+            recipient.openHidesAfter,
             profileUrl,
             producerTermsUrl(deps.siteUrl),
           )
@@ -332,6 +335,7 @@ async function compose(
             recipient.reason,
             recipient.pagePublished,
             recipient.missingFields,
+            recipient.openHidesAfter,
             profileUrl,
           );
     }
@@ -355,6 +359,7 @@ async function compose(
             recipient.to,
             recipient.productName,
             recipient.reason,
+            recipient.openHidesAfter,
             productUrl,
             producerTermsUrl(deps.siteUrl),
           )

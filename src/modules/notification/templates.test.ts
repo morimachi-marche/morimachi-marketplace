@@ -120,6 +120,7 @@ describe("producerPageHiddenMail", () => {
     const mail = producerPageHiddenMail(
       "p@example.com",
       "カバー画像に、ほかの店の写真が使われています。\n差し替えてください。",
+      1,
       profileUrl,
       "https://example.com/producer-terms",
     );
@@ -138,6 +139,30 @@ describe("producerPageHiddenMail", () => {
     );
     expect(mail.text).toContain("公開停止の間も編集できます");
     expect(mail.text).toContain(profileUrl);
+    expect(mail.text).not.toContain("追加");
+  });
+
+  it("公開停止のページに、公開停止を追加したとき(解除されていない公開停止が2件以上)は、追加であることと、件数、すべての理由について修正することを書く(Issue #492)", () => {
+    const mail = producerPageHiddenMail(
+      "p@example.com",
+      "紹介文に、ほかの店の説明が入っています。",
+      2,
+      profileUrl,
+      "https://example.com/producer-terms",
+    );
+
+    expect(mail.subject).toBe(
+      "【森町マルシェ】あなたのページの公開停止の理由を追加しました",
+    );
+    expect(mail.text).toContain("別の理由の公開停止を追加しました");
+    expect(mail.text).toContain("解除されていない公開停止は、2件です。");
+    expect(mail.text).toContain(
+      "理由:\n紹介文に、ほかの店の説明が入っています。",
+    );
+    expect(mail.text).toContain("すべての理由について、内容を修正すると");
+    // もう一度、公開停止が始まったと受け取られないようにする。
+    expect(mail.text).not.toContain("ページを公開停止にしました。");
+    expect(mail.text).toContain(profileUrl);
   });
 });
 
@@ -150,6 +175,7 @@ describe("producerPageUnhiddenMail", () => {
       "修正を確認しました。",
       true,
       [],
+      0,
       profileUrl,
     );
 
@@ -168,6 +194,7 @@ describe("producerPageUnhiddenMail", () => {
       "修正を確認しました。",
       false,
       [],
+      0,
       profileUrl,
     );
 
@@ -191,6 +218,7 @@ describe("producerPageUnhiddenMail", () => {
         "profilePhotoPath",
         "introduction",
       ],
+      0,
       profileUrl,
     );
 
@@ -199,6 +227,29 @@ describe("producerPageUnhiddenMail", () => {
       "次の項目を入れて保存してから、下のページで「ページを公開する」を押すと、公開されます: 表示名、売っているもの、カバー画像、プロフィール画像、紹介文",
     );
     expect(mail.text).not.toContain("公開に戻りました");
+  });
+
+  it("解除したあとに、ほかの公開停止が残っているときは、1件を解除したことと、残りの件数、公開停止のままであることを書き、公開に戻ったとは書かない(Issue #492)", () => {
+    const mail = producerPageUnhiddenMail(
+      "p@example.com",
+      "修正を確認しました。",
+      true,
+      [],
+      2,
+      profileUrl,
+    );
+
+    expect(mail.subject).toBe(
+      "【森町マルシェ】あなたのページの公開停止を1件、解除しました",
+    );
+    expect(mail.text).toContain("公開停止を1件、解除しました。");
+    expect(mail.text).toContain(
+      "解除されていない公開停止が、まだ2件あります。あなたのページは、公開停止のままで",
+    );
+    expect(mail.text).toContain("解除した理由:\n修正を確認しました。");
+    expect(mail.text).not.toContain("公開に戻りました");
+    expect(mail.text).not.toContain("ページを公開する");
+    expect(mail.text).toContain(profileUrl);
   });
 });
 
@@ -235,6 +286,7 @@ describe("productHiddenMail", () => {
       "p@example.com",
       "おにぎりの詰め合わせ",
       "アレルギーの表示がありません。\n原材料を書いてください。",
+      1,
       productUrl,
       "https://example.com/producer-terms",
     );
@@ -254,19 +306,67 @@ describe("productHiddenMail", () => {
     );
     expect(mail.text).toContain("公開停止の間も編集できます");
     expect(mail.text).toContain(productUrl);
+    expect(mail.text).not.toContain("追加");
+  });
+
+  it("公開停止の商品に、公開停止を追加したとき(解除されていない公開停止が2件以上)は、追加であることと、件数、すべての理由について修正することを書く(Issue #492)", () => {
+    const mail = productHiddenMail(
+      "p@example.com",
+      "おにぎりの詰め合わせ",
+      "3枚目の写真に、別の商品が写っています。",
+      3,
+      productUrl,
+      "https://example.com/producer-terms",
+    );
+
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「おにぎりの詰め合わせ」の公開停止の理由を追加しました",
+    );
+    expect(mail.text).toContain("別の理由の公開停止を追加しました");
+    expect(mail.text).toContain("解除されていない公開停止は、3件です。");
+    expect(mail.text).toContain(
+      "理由:\n3枚目の写真に、別の商品が写っています。",
+    );
+    expect(mail.text).toContain("すべての理由について、内容を修正すると");
+    // もう一度、公開停止が始まったと受け取られないようにする。
+    expect(mail.text).not.toContain("を公開停止にしました。");
+    expect(mail.text).toContain(productUrl);
   });
 });
 
 describe("productUnhiddenMail", () => {
   const productUrl = "https://example.com/producer/products/p1";
-  const mailFor = (state: { archived: boolean; salesStopped: boolean }) =>
+  const mailFor = (state: {
+    archived: boolean;
+    salesStopped: boolean;
+    openHidesAfter?: number;
+  }) =>
     productUnhiddenMail(
       "p@example.com",
       "おにぎりの詰め合わせ",
       "修正を確認しました。",
-      state,
+      { openHidesAfter: 0, ...state },
       productUrl,
     );
+
+  it("解除したあとに、ほかの公開停止が残っているときは、1件を解除したことと、残りの件数、公開停止のままであることを書き、表示されているとは書かない(Issue #492)", () => {
+    const mail = mailFor({
+      archived: false,
+      salesStopped: false,
+      openHidesAfter: 1,
+    });
+
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「おにぎりの詰め合わせ」の公開停止を1件、解除しました",
+    );
+    expect(mail.text).toContain("公開停止を1件、解除しました。");
+    expect(mail.text).toContain(
+      "解除されていない公開停止が、まだ1件あります。商品は、公開停止のままで、お客さんには表示されていません。",
+    );
+    expect(mail.text).toContain("解除した理由:\n修正を確認しました。");
+    expect(mail.text).not.toContain("商品は、お客さんに表示されています。");
+    expect(mail.text).toContain(productUrl);
+  });
 
   it("販売中の商品は、お客さんに表示されていることと、理由を書く(FR-224)", () => {
     const mail = mailFor({ archived: false, salesStopped: false });

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   getProductCheckState,
   listProductHideRecords,
+  listProductOpenHides,
   PRODUCT_ADMIN_NOTE_MAX_LENGTH,
 } from "@/modules/product";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 // 商品の詳細(SCR-049)。管理者が、新しく公開した商品を確認済みにし、気づいた点を森びとに伝える(Issue #466)。
-// 商品を公開停止にし、公開停止を解除するページへ進め(FR-177、FR-183)、その記録を示す(FR-184、SCR-007)。
+// 商品を公開停止にするページ、公開停止を追加するページ、1件ずつ解除するページへ進め(FR-177、FR-183)、その記録を示す(FR-184、SCR-007)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。役割が外れた森びとの商品も開ける(公開停止のまま残った商品を解除するため)。
 export default function AdminProductPage({
   params,
@@ -51,7 +52,10 @@ async function Detail({
     );
   }
   const { detail } = target;
-  const [records, checkState] = await Promise.all([
+  const [openHides, records, checkState] = await Promise.all([
+    detail.hiddenAt
+      ? listProductOpenHides(target.accessToken, [detail.productId])
+      : null,
     listProductHideRecords(target.accessToken, detail.productId),
     getProductCheckState(target.accessToken, detail.productId),
   ]);
@@ -68,6 +72,7 @@ async function Detail({
   return (
     <AdminProductDetailView
       product={detail}
+      hides={openHides?.get(detail.productId) ?? []}
       records={records}
       message={message}
       checkSection={

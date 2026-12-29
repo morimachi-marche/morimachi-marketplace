@@ -4,12 +4,12 @@ import type { SignedInAccount } from "@/modules/account";
 
 import {
   ADMIN_PRODUCTS_PAGE_SIZE,
-  getProductHide,
   getProductHideNoticeRecipient,
   hideProduct,
   listAdminProducts,
-  listOwnProductHideReasons,
+  listOwnProductOpenHides,
   listProductHideRecords,
+  listProductOpenHides,
   normalizeProductHideReason,
   PRODUCT_HIDE_REASON_MAX_LENGTH,
   type ProductHideDeps,
@@ -26,6 +26,8 @@ const OTHER_PRODUCT_ID = "50000000-0000-4000-8000-000000000002";
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 const NOTIFICATION_ID = "60000000-0000-4000-8000-000000000001";
 const HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000001";
+const OTHER_HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000002";
+const UNHIDE_RECORD_ID = "70000000-0000-4000-8000-000000000003";
 const ACCESS_TOKEN = "access-token";
 
 const admin: SignedInAccount = {
@@ -117,7 +119,7 @@ describe("normalizeProductHideReason", () => {
   });
 });
 
-// 解除の画面が示していた公開停止の記録の id を添えて、解除する(2つの操作を、同じ形で確かめるため)。
+// 解除のページが示していた公開停止の記録の id を添えて、解除する(2つの操作を、同じ形で確かめるため)。
 function unhideShown(
   d: ProductHideDeps,
   accessToken: string,
@@ -185,7 +187,7 @@ describe.each([
       p_auth_user_id: admin.authUserId,
       p_product_id: PRODUCT_ID,
       p_reason: "表示に誤りがある",
-      // 解除するときだけ、画面が示していた公開停止の記録の id を渡す(Issue #490)。
+      // 解除するときだけ、解除する公開停止の記録の id を渡す(Issue #490、Issue #492)。
       ...(done === "unhidden" ? { p_hide_record_id: HIDE_RECORD_ID } : {}),
     });
   });
@@ -255,7 +257,23 @@ describe("公開停止にした商品の写真の置き換え(FR-178)", () => {
     logged.mockRestore();
   });
 
-  it.each(["already_hidden", "not_published", "removed", "not_found"] as const)(
+  it("公開停止の商品に、公開停止を追加したとき(hide_added)は、通知の id を返し、写真は置き換えない(公開されていたことがある写真は、最初の公開停止で置き換えてある)", async () => {
+    const { deps: d, replaceHiddenPhotos } = deps({
+      db: result("hide_added", [NOTIFICATION_ID]),
+    });
+    expect(await hideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "別の理由")).toEqual({
+      status: "hide_added",
+      notificationIds: [NOTIFICATION_ID],
+    });
+    expect(replaceHiddenPhotos).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "duplicate_reason",
+    "not_published",
+    "removed",
+    "not_found",
+  ] as const)(
     "公開停止にしなかったとき(%s)は、写真を置き換えない",
     async (status) => {
       const { deps: d, replaceHiddenPhotos } = deps({ db: result(status) });
@@ -276,12 +294,15 @@ describe("公開停止にした商品の写真の置き換え(FR-178)", () => {
 });
 
 describe("操作ごとの結果", () => {
-  it("hideProduct は、解除するときだけの結果(not_hidden)が返ったときは、投げる", async () => {
-    const { deps: d } = deps({ db: result("not_hidden") });
-    await expect(
-      hideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由"),
-    ).rejects.toThrow("not_hidden");
-  });
+  it.each(["not_hidden", "already_unhidden", "unhidden_one"] as const)(
+    "hideProduct は、解除するときだけの結果(%s)が返ったときは、投げる",
+    async (status) => {
+      const { deps: d } = deps({ db: result(status) });
+      await expect(
+        hideProduct(d, ACCESS_TOKEN, PRODUCT_ID, "理由"),
+      ).rejects.toThrow(status);
+    },
+  );
 
   it("unhideProduct は、not_hidden を、そのまま返す", async () => {
     const { deps: d } = deps({ db: result("not_hidden") });
@@ -292,7 +313,12 @@ describe("操作ごとの結果", () => {
     });
   });
 
-  it.each(["already_hidden", "not_published", "removed"] as const)(
+  it.each([
+    "hide_added",
+    "duplicate_reason",
+    "not_published",
+    "removed",
+  ] as const)(
     "unhideProduct は、公開停止にするときだけの結果(%s)が返ったときは、投げる",
     async (status) => {
       const { deps: d } = deps({ db: result(status) });
@@ -303,21 +329,28 @@ describe("操作ごとの結果", () => {
   );
 });
 
-describe("解除するのは、画面が示していた公開停止だけである(Issue #490。FR-203)", () => {
-  it("画面が示していた公開停止が、今の公開停止でないとき(hide_changed)は、そのまま返す", async () => {
-    const { deps: d } = deps({ db: result("hide_changed") });
+describe("解除するのは、解除のページが示していた1件だけである(Issue #490、Issue #492。FR-203)", () => {
+  it("1件を解除し、ほかの公開停止が残っているとき(unhidden_one)は、通知の id を返す", async () => {
+    const { deps: d } = deps({ db: result("unhidden_one", [NOTIFICATION_ID]) });
     expect(
       await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, HIDE_RECORD_ID, "理由"),
-    ).toEqual({ status: "hide_changed" });
+    ).toEqual({ status: "unhidden_one", notificationIds: [NOTIFICATION_ID] });
+  });
+
+  it("その公開停止が、すでに解除されているとき(already_unhidden)は、そのまま返す", async () => {
+    const { deps: d } = deps({ db: result("already_unhidden") });
+    expect(
+      await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, HIDE_RECORD_ID, "理由"),
+    ).toEqual({ status: "already_unhidden" });
   });
 
   it.each(["", "not-a-uuid"])(
     "記録の id がないときと、形が違うとき(%j)は、どの記録でもない id を渡し、データベースの関数に確かめさせる",
     async (hideRecordId) => {
-      const { deps: d, rpc } = deps({ db: result("hide_changed") });
+      const { deps: d, rpc } = deps({ db: result("already_unhidden") });
       expect(
         await unhideProduct(d, ACCESS_TOKEN, PRODUCT_ID, hideRecordId, "理由"),
-      ).toEqual({ status: "hide_changed" });
+      ).toEqual({ status: "already_unhidden" });
       expect(rpc).toHaveBeenCalledWith(
         "product_admin_unhide",
         expect.objectContaining({
@@ -328,8 +361,8 @@ describe("解除するのは、画面が示していた公開停止だけであ�
   );
 });
 
-describe("getProductHide", () => {
-  it("その人のアクセストークンで、今の公開停止を読む関数を呼び、記録の id、理由、日時を返す", async () => {
+describe("listProductOpenHides", () => {
+  it("その人のアクセストークンで、解除されていない公開停止を読む関数を呼び、商品ごとに、記録の id、理由、日時を、返ってきた順(公開停止にした順)で返す", async () => {
     const {
       deps: d,
       userRpc,
@@ -338,33 +371,79 @@ describe("getProductHide", () => {
       user: {
         data: [
           {
+            product_id: PRODUCT_ID,
             id: HIDE_RECORD_ID,
             reason: "表示に誤りがある",
+            changed_at: "2026-12-27T00:15:00Z",
+          },
+          {
+            product_id: PRODUCT_ID,
+            id: OTHER_HIDE_RECORD_ID,
+            reason: "写真に別の商品が写っている",
             changed_at: "2026-12-29T00:15:00Z",
+          },
+          {
+            product_id: OTHER_PRODUCT_ID,
+            id: UNHIDE_RECORD_ID,
+            reason: "別の商品の理由",
+            changed_at: "2026-12-28T00:15:00Z",
           },
         ],
         error: null,
       },
     });
-    expect(await getProductHide(d, ACCESS_TOKEN, PRODUCT_ID)).toEqual({
-      recordId: HIDE_RECORD_ID,
-      reason: "表示に誤りがある",
-      hiddenAt: "2026-12-29T00:15:00Z",
-    });
+    const hides = await listProductOpenHides(d, ACCESS_TOKEN, [
+      PRODUCT_ID,
+      "not-a-uuid",
+      OTHER_PRODUCT_ID,
+    ]);
+    expect([...hides]).toEqual([
+      [
+        PRODUCT_ID,
+        [
+          {
+            recordId: HIDE_RECORD_ID,
+            reason: "表示に誤りがある",
+            hiddenAt: "2026-12-27T00:15:00Z",
+          },
+          {
+            recordId: OTHER_HIDE_RECORD_ID,
+            reason: "写真に別の商品が写っている",
+            hiddenAt: "2026-12-29T00:15:00Z",
+          },
+        ],
+      ],
+      [
+        OTHER_PRODUCT_ID,
+        [
+          {
+            recordId: UNHIDE_RECORD_ID,
+            reason: "別の商品の理由",
+            hiddenAt: "2026-12-28T00:15:00Z",
+          },
+        ],
+      ],
+    ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
-    expect(userRpc).toHaveBeenCalledWith("product_admin_get_hide", {
-      p_product_id: PRODUCT_ID,
+    // 形の違う id は、渡さない。
+    expect(userRpc).toHaveBeenCalledWith("product_admin_list_open_hides", {
+      p_product_ids: [PRODUCT_ID, OTHER_PRODUCT_ID],
     });
   });
 
-  it("公開停止でないとき(行がない)は、null を返す", async () => {
+  it("公開停止でないとき(行がない)は、空を返す", async () => {
     const { deps: d } = deps({ user: { data: [], error: null } });
-    expect(await getProductHide(d, ACCESS_TOKEN, PRODUCT_ID)).toBeNull();
+    expect(
+      (await listProductOpenHides(d, ACCESS_TOKEN, [PRODUCT_ID])).size,
+    ).toBe(0);
   });
 
-  it("形の違う id は、データベースを呼ばずに null を返す", async () => {
+  it("商品を渡さないときと、形の違う id だけのときは、データベースを呼ばずに空を返す", async () => {
     const { deps: d, createUserClient } = deps();
-    expect(await getProductHide(d, ACCESS_TOKEN, "not-a-uuid")).toBeNull();
+    expect((await listProductOpenHides(d, ACCESS_TOKEN, [])).size).toBe(0);
+    expect(
+      (await listProductOpenHides(d, ACCESS_TOKEN, ["not-a-uuid"])).size,
+    ).toBe(0);
     expect(createUserClient).not.toHaveBeenCalled();
   });
 
@@ -372,9 +451,9 @@ describe("getProductHide", () => {
     const { deps: d } = deps({
       user: { data: null, error: new Error("接続できない") },
     });
-    await expect(getProductHide(d, ACCESS_TOKEN, PRODUCT_ID)).rejects.toThrow(
-      "接続できない",
-    );
+    await expect(
+      listProductOpenHides(d, ACCESS_TOKEN, [PRODUCT_ID]),
+    ).rejects.toThrow("接続できない");
   });
 });
 
@@ -388,12 +467,16 @@ describe("listProductHideRecords", () => {
       user: {
         data: [
           {
+            id: UNHIDE_RECORD_ID,
+            hidden_record_id: HIDE_RECORD_ID,
             changed_at: "2026-12-27T03:00:00Z",
             action: "unhidden",
             reason: "直したことを確認した",
             changed_by_email: "owner@example.com",
           },
           {
+            id: HIDE_RECORD_ID,
+            hidden_record_id: null,
             changed_at: "2026-12-27T01:00:00Z",
             action: "hidden",
             reason: "表示に誤りがある",
@@ -405,12 +488,17 @@ describe("listProductHideRecords", () => {
     });
     expect(await listProductHideRecords(d, ACCESS_TOKEN, PRODUCT_ID)).toEqual([
       {
+        // 解除の記録は、解除した「公開停止にした」記録を指す(画面で、その公開停止の下に示すため)。
+        recordId: UNHIDE_RECORD_ID,
+        hiddenRecordId: HIDE_RECORD_ID,
         changedAt: "2026-12-27T03:00:00Z",
         action: "unhidden",
         reason: "直したことを確認した",
         changedByEmail: "owner@example.com",
       },
       {
+        recordId: HIDE_RECORD_ID,
+        hiddenRecordId: null,
         changedAt: "2026-12-27T01:00:00Z",
         action: "hidden",
         reason: "表示に誤りがある",
@@ -453,10 +541,10 @@ describe("listProductHideRecords", () => {
   });
 });
 
-describe("listOwnProductHideReasons", () => {
+describe("listOwnProductOpenHides", () => {
   const owner = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
 
-  it("その人のアクセストークンで、自分の商品の「公開停止にした」記録を新しい順に読み、商品ごとに、いちばん新しい理由を返す(FR-180)", async () => {
+  it("その人のアクセストークンで、自分の商品の記録を古い順に読み、商品ごとに、解除されていない公開停止の理由と日時を、すべて返す(FR-180)", async () => {
     const {
       deps: d,
       from,
@@ -465,41 +553,87 @@ describe("listOwnProductHideReasons", () => {
     } = deps({
       user: {
         data: [
-          { product_id: PRODUCT_ID, reason: "2回目の理由" },
-          { product_id: OTHER_PRODUCT_ID, reason: "別の商品の理由" },
-          { product_id: PRODUCT_ID, reason: "1回目の理由" },
+          {
+            id: HIDE_RECORD_ID,
+            product_id: PRODUCT_ID,
+            action: "hidden",
+            reason: "解除された理由",
+            changed_at: "2026-12-20T01:00:00Z",
+            hidden_record_id: null,
+          },
+          {
+            id: UNHIDE_RECORD_ID,
+            product_id: PRODUCT_ID,
+            action: "unhidden",
+            reason: "直したことを確認した",
+            changed_at: "2026-12-21T01:00:00Z",
+            hidden_record_id: HIDE_RECORD_ID,
+          },
+          {
+            id: OTHER_HIDE_RECORD_ID,
+            product_id: PRODUCT_ID,
+            action: "hidden",
+            reason: "1件目の理由",
+            changed_at: "2026-12-27T01:00:00Z",
+            hidden_record_id: null,
+          },
+          {
+            id: "70000000-0000-4000-8000-000000000004",
+            product_id: OTHER_PRODUCT_ID,
+            action: "hidden",
+            reason: "別の商品の理由",
+            changed_at: "2026-12-28T01:00:00Z",
+            hidden_record_id: null,
+          },
+          {
+            id: "70000000-0000-4000-8000-000000000005",
+            product_id: PRODUCT_ID,
+            action: "hidden",
+            reason: "2件目の理由",
+            changed_at: "2026-12-29T01:00:00Z",
+            hidden_record_id: null,
+          },
         ],
         error: null,
       },
     });
-    const reasons = await listOwnProductHideReasons(d, owner, [
+    const hides = await listOwnProductOpenHides(d, owner, [
       PRODUCT_ID,
       "not-a-uuid",
       OTHER_PRODUCT_ID,
     ]);
-    expect([...reasons]).toEqual([
-      [PRODUCT_ID, "2回目の理由"],
-      [OTHER_PRODUCT_ID, "別の商品の理由"],
+    // 解除された公開停止と、解除の記録の理由は、返さない。
+    expect([...hides]).toEqual([
+      [
+        PRODUCT_ID,
+        [
+          { reason: "1件目の理由", hiddenAt: "2026-12-27T01:00:00Z" },
+          { reason: "2件目の理由", hiddenAt: "2026-12-29T01:00:00Z" },
+        ],
+      ],
+      [
+        OTHER_PRODUCT_ID,
+        [{ reason: "別の商品の理由", hiddenAt: "2026-12-28T01:00:00Z" }],
+      ],
     ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(from).toHaveBeenCalledWith("product_hide_records");
-    // 行ごとの決まりに任せず、生産者の id でも絞る。解除した記録の理由は、読まない。
+    // 行ごとの決まりに任せず、生産者の id でも絞る。
     expect(query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
-    expect(query.eq).toHaveBeenCalledWith("action", "hidden");
     // 形の違う id は、渡さない。
     expect(query.in).toHaveBeenCalledWith("product_id", [
       PRODUCT_ID,
       OTHER_PRODUCT_ID,
     ]);
     expect(query.order).toHaveBeenCalledWith("changed_at", {
-      ascending: false,
+      ascending: true,
     });
   });
 
   it("商品を渡さないときと、形の違う id だけのときは、データベースを呼ばずに空を返す", async () => {
     const { deps: d, createUserClient } = deps();
-    expect((await listOwnProductHideReasons(d, owner, [])).size).toBe(0);
-    expect((await listOwnProductHideReasons(d, owner, ["x"])).size).toBe(0);
+    expect((await listOwnProductOpenHides(d, owner, [])).size).toBe(0);
+    expect((await listOwnProductOpenHides(d, owner, ["x"])).size).toBe(0);
     expect(createUserClient).not.toHaveBeenCalled();
   });
 
@@ -508,7 +642,7 @@ describe("listOwnProductHideReasons", () => {
       user: { data: null, error: new Error("読めない") },
     });
     await expect(
-      listOwnProductHideReasons(d, owner, [PRODUCT_ID]),
+      listOwnProductOpenHides(d, owner, [PRODUCT_ID]),
     ).rejects.toThrow("読めない");
   });
 });
@@ -525,7 +659,6 @@ describe("listAdminProducts(SCR-049)", () => {
     sales_stopped: true,
     stock: 3,
     hidden_at: "2026-12-27T01:00:00Z",
-    hidden_reason: "表示に誤りがある",
     edited_at: "2026-12-27T02:00:00Z",
     total_count: 41,
   };
@@ -547,7 +680,6 @@ describe("listAdminProducts(SCR-049)", () => {
             photo_path: null,
             status: "archived",
             hidden_at: null,
-            hidden_reason: null,
             edited_at: null,
           },
         ],
@@ -574,7 +706,6 @@ describe("listAdminProducts(SCR-049)", () => {
           salesStopped: true,
           stock: 3,
           hiddenAt: "2026-12-27T01:00:00Z",
-          hiddenReason: "表示に誤りがある",
           editedAt: "2026-12-27T02:00:00Z",
         },
         {
@@ -588,7 +719,6 @@ describe("listAdminProducts(SCR-049)", () => {
           salesStopped: true,
           stock: 3,
           hiddenAt: null,
-          hiddenReason: null,
           editedAt: null,
         },
       ],
@@ -720,6 +850,7 @@ describe("getProductHideNoticeRecipient(IF-082)", () => {
     producer_id: PRODUCER_ID,
     restored_status: null,
     restored_sales_stopped: null,
+    open_hides_after: 1,
   };
 
   it("通知の id で記録を読み、生産者の宛先と、記録したときの商品の名前と理由を返す", async () => {
@@ -737,6 +868,7 @@ describe("getProductHideNoticeRecipient(IF-082)", () => {
       reason: "表示に誤りがある",
       archived: false,
       salesStopped: false,
+      openHidesAfter: 1,
     });
     expect(fake.from).toHaveBeenCalledWith("product_hide_records");
     expect(fake.query.eq).toHaveBeenCalledWith(
@@ -768,6 +900,32 @@ describe("getProductHideNoticeRecipient(IF-082)", () => {
       expect(
         await getProductHideNoticeRecipient(fake.deps, NOTIFICATION_ID),
       ).toMatchObject({ action: "unhidden", archived, salesStopped });
+    },
+  );
+
+  it.each([
+    ["hidden", 3],
+    ["unhidden", 2],
+    ["unhidden", 0],
+  ] as const)(
+    "%s の記録の、操作のあとの、解除されていない公開停止の件数(%i)を返す(追加か、残りがあるかを、通知に書くため)",
+    async (action, openHidesAfter) => {
+      const fake = noticeDeps(
+        {
+          data: {
+            ...hiddenRecord,
+            action,
+            restored_status: action === "unhidden" ? "published" : null,
+            restored_sales_stopped: action === "unhidden" ? false : null,
+            open_hides_after: openHidesAfter,
+          },
+          error: null,
+        },
+        { to: "p1@example.com" },
+      );
+      expect(
+        await getProductHideNoticeRecipient(fake.deps, NOTIFICATION_ID),
+      ).toMatchObject({ action, openHidesAfter });
     },
   );
 

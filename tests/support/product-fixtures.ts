@@ -104,16 +104,19 @@ export async function createProduct(
 // 記録だけが要るテスト(通知の文面、森びとの画面の表示)では、データベースに直接接続して作る。
 // action が hidden のときは、商品の公開停止にした日時も入れる。返す値は、通知の id。
 // action が unhidden のときは、解除した「公開停止にした」記録が要るため(表の決まり)、その記録と通知を、先に入れる。
+// openHidesAfter は、その操作のあとの、解除されていない公開停止の件数である(通知の文面を変える。Issue #492)。
+// 渡さないときは、公開停止にした記録では 1(最初の公開停止)、解除した記録では 0(残りがない)。
 export async function addProductHideNotice(
   db: SupabaseClient<Database>,
   product: { productId: string; producerId: string; name: string },
   record:
-    | { action: "hidden"; reason: string }
+    | { action: "hidden"; reason: string; openHidesAfter?: number }
     | {
         action: "unhidden";
         reason: string;
         restoredStatus: "published" | "archived";
         restoredSalesStopped: boolean;
+        openHidesAfter?: number;
       },
 ): Promise<string> {
   const staff = await createStaff(db);
@@ -129,11 +132,12 @@ export async function addProductHideNotice(
       `;
       const [hidden] = await sql<{ id: string }[]>`
         insert into public.product_hide_records (
-          product_id, producer_id, action, reason, product_name, changed_by_admin_id, notification_id
+          product_id, producer_id, action, reason, product_name, changed_by_admin_id, notification_id,
+          open_hides_after
         )
         values (
           ${product.productId}, ${product.producerId}, 'hidden', '解除する前の公開停止', ${product.name},
-          ${staff.adminId}, ${hiddenNotificationId}
+          ${staff.adminId}, ${hiddenNotificationId}, ${(record.openHidesAfter ?? 0) + 1}
         )
         returning id
       `;
@@ -146,7 +150,7 @@ export async function addProductHideNotice(
     await sql`
       insert into public.product_hide_records (
         product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-        restored_status, restored_sales_stopped, notification_id, hidden_record_id
+        restored_status, restored_sales_stopped, notification_id, hidden_record_id, open_hides_after
       )
       values (
         ${product.productId},
@@ -158,7 +162,8 @@ export async function addProductHideNotice(
         ${record.action === "unhidden" ? record.restoredStatus : null},
         ${record.action === "unhidden" ? record.restoredSalesStopped : null},
         ${notificationId},
-        ${hiddenRecordId}
+        ${hiddenRecordId},
+        ${record.openHidesAfter ?? (record.action === "hidden" ? 1 : 0)}
       )
     `;
     if (record.action === "hidden") {

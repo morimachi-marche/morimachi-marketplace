@@ -1,7 +1,8 @@
 -- 管理者が、商品を公開停止にし、公開停止を解除する(Issue #464。FR-177〜FR-184、FR-203、FR-221、FR-224)の表と関数を確かめる。
+-- 公開停止は、問題1件ごとの記録で、1つの商品が、同時に複数持てる(Issue #492)。
 -- ログインしている人のリクエストは、ロールを authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(190);
+select plan(229);
 
 -- 表と関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -11,15 +12,15 @@ select ok(
 );
 select ok(
   bool_and(has_column_privilege('authenticated', 'public.product_hide_records', c, 'select')),
-  '公開停止の記録の、理由と日時の列は、authenticated が読める(行は、行ごとの決まりで自分のものに限る)'
+  '公開停止の記録の、理由、日時、解除した記録の列は、authenticated が読める(行は、行ごとの決まりで自分のものに限る)'
 )
-from unnest(array['id', 'product_id', 'producer_id', 'action', 'reason', 'changed_at']) c;
+from unnest(array['id', 'product_id', 'producer_id', 'action', 'reason', 'changed_at', 'hidden_record_id']) c;
 select ok(
   bool_and(not has_column_privilege('authenticated', 'public.product_hide_records', c, 'select')),
-  '公開停止の記録の、操作した管理者、商品の名前、解除したときの状態、通知、解除した記録の列は、authenticated から読めない'
+  '公開停止の記録の、操作した管理者、商品の名前、解除したときの状態、通知、操作のあとの件数の列は、authenticated から読めない'
 )
 from unnest(array[
-  'changed_by_admin_id', 'product_name', 'restored_status', 'restored_sales_stopped', 'notification_id', 'hidden_record_id'
+  'changed_by_admin_id', 'product_name', 'restored_status', 'restored_sales_stopped', 'notification_id', 'open_hides_after'
 ]) c;
 select ok(
   has_table_privilege('service_role', 'public.product_hide_records', 'select')
@@ -46,11 +47,11 @@ select ok(
     and not has_function_privilege('anon', f, 'execute')
     and not has_function_privilege('service_role', f, 'execute')
   ),
-  '管理者が記録を読む関数、今の公開停止を読む関数、商品をさがす関数は、authenticated だけが呼べる'
+  '管理者が記録を読む関数、解除されていない公開停止を読む関数、商品をさがす関数は、authenticated だけが呼べる'
 )
 from unnest(array[
   'public.product_admin_list_hide_records(uuid)',
-  'public.product_admin_get_hide(uuid)',
+  'public.product_admin_list_open_hides(uuid[])',
   'public.product_admin_list(boolean, uuid, text, integer, integer)'
 ]::regprocedure[]) f;
 select ok(
@@ -197,7 +198,8 @@ create function pg_temp.hide(a text, p_name text, reason text) returns public.pr
     ('00000000-0000-0000-0000-0000000000' || case a when 'o' then 'a1' else 'b1' end)::uuid,
     coalesce(pg_temp.pid(p_name), '99999999-0000-0000-0000-000000000000'), reason)
 $$;
--- 商品の、今の公開停止の記録(まだ解除されていない「公開停止にした」記録)の id。解除の画面が示して、関数に渡す値である。
+-- 商品の、解除されていない公開停止の記録(「公開停止にした」記録)の id。解除のページが示して、関数に渡す値である。
+-- 解除されていない公開停止が1件のときに使う(2件以上のときは、理由で選ぶ pg_temp.hid_of を使う)。
 create function pg_temp.hid(p_name text) returns uuid language sql stable as $$
   select r.id from public.product_hide_records r
   where r.product_id = pg_temp.pid(p_name) and r.action = 'hidden'
@@ -325,11 +327,14 @@ select row_eq(
 );
 select is((select count(*)::integer from public.products where hidden_at is not null), 1, 'ほかの商品は、公開停止にならない');
 
--- すでに公開停止の商品。
-select is((pg_temp.hide('o', 'apple', '別の理由')).status, 'already_hidden', 'すでに公開停止の商品は、もう一度公開停止にしない');
+-- 同じ理由で、続けて2回送られたとき(公開停止を追加する場面は、最後の節で確かめる)。
+select is(
+  (pg_temp.hide('o', 'apple', repeat('あ', 500))).status, 'duplicate_reason',
+  '同じ理由の、解除されていない公開停止があるときは、もう一度は公開停止にしない'
+);
 select is(
   (select count(*)::integer from public.product_hide_records) + (select count(*)::integer from public.sent_notifications),
-  2, 'すでに公開停止のときは、記録も通知も増えない'
+  2, '同じ理由で続けて送られたときは、記録も通知も増えない'
 );
 
 -- 購入者に出ないこと(FR-178)。
@@ -460,11 +465,17 @@ select is(
 -- 管理者が、商品をさがす(SCR-049)。
 select row_eq(
   $$select name, producer_id, producer_name, producer_removed, photo_path, status, sales_stopped, stock,
-      hidden_at is not null, hidden_reason, edited_at is not null, total_count
+      hidden_at is not null, edited_at is not null, total_count
     from public.product_admin_list(true, null, null, 100, 0)$$,
   row('apple'::text, '30000000-0000-0000-0000-000000000001'::uuid, '見本農園'::text, false, pg_temp.photo(1, 1),
-    'published'::text, true, 3, true, repeat('あ', 500), true, 1::bigint),
-  '公開停止にしている商品を、理由と、生産者がそのあとに編集した日時とともに返す'
+    'published'::text, true, 3, true, true, 1::bigint),
+  '公開停止にしている商品を、公開停止にした日時と、生産者がそのあとに編集した日時とともに返す'
+);
+select results_eq(
+  $$select product_id = pg_temp.pid('apple'), reason
+    from public.product_admin_list_open_hides(array[pg_temp.pid('apple'), pg_temp.pid('banana')])$$,
+  $$values (true, repeat('あ', 500))$$,
+  '公開停止にしている商品の理由は、解除されていない公開停止を読む関数で返す(公開停止でない商品の行は、返さない)'
 );
 select is(
   pg_temp.found(false), 'apple,banana,fig,grape,honey,jam',
@@ -483,10 +494,10 @@ select is(
 );
 select is(pg_temp.found(false, null, null, 0), 'apple', '読む件数が0以下のときは、1件を返す');
 select row_eq(
-  $$select producer_name, producer_removed, hidden_at, hidden_reason, edited_at
+  $$select producer_name, producer_removed, hidden_at, edited_at
     from public.product_admin_list(false, null, 'jam', 100, 0)$$,
-  row(null::text, true, null::timestamptz, null::text, null::timestamptz),
-  '役割が外れた生産者の商品は、役割が外れていることとともに返す。公開停止でない商品は、理由と、編集した日時を返さない'
+  row(null::text, true, null::timestamptz, null::timestamptz),
+  '役割が外れた生産者の商品は、役割が外れていることとともに返す。公開停止でない商品は、公開停止にした日時と、編集した日時を返さない'
 );
 select is(
   (select producer_name from public.product_admin_list(false, null, 'grape', 100, 0)), '表記の名前',
@@ -573,9 +584,13 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select is(pg_temp.found(true), '', '解除した商品は、公開停止にしている商品の一覧から消える');
 select row_eq(
-  $$select hidden_at, hidden_reason, edited_at from public.product_admin_list(false, null, 'apple', 100, 0)$$,
-  row(null::timestamptz, null::text, null::timestamptz),
-  '解除した商品は、前の記録が残っていても、理由と、編集した日時を返さない'
+  $$select hidden_at, edited_at from public.product_admin_list(false, null, 'apple', 100, 0)$$,
+  row(null::timestamptz, null::timestamptz),
+  '解除した商品は、前の記録が残っていても、公開停止にした日時と、編集した日時を返さない'
+);
+select is(
+  (select count(*)::integer from public.product_admin_list_open_hides(array[pg_temp.pid('apple')])), 0,
+  '解除した商品は、前の記録が残っていても、解除されていない公開停止を返さない'
 );
 select results_eq(
   $$select action from public.product_admin_list_hide_records(pg_temp.pid('apple'))$$,
@@ -595,11 +610,22 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", 
 select is(pg_temp.found(true), 'fig', '公開停止のまま非公開にした商品も、公開停止にしている商品の一覧に出る(管理者が解除できるように)');
 select is(pg_temp.found(false, 1), 'apple,banana,fig', '公開停止の商品は、非公開でも、さがした結果に出る');
 reset role;
-select is((pg_temp.hide('o', 'fig', '理由')).status, 'already_hidden', '非公開にしても、公開停止のままである');
+select is(
+  (pg_temp.hide('o', 'fig', '別の理由')).status, 'hide_added',
+  '公開停止のまま、生産者が非公開にした商品にも、公開停止を追加できる(解除したあとに、生産者が公開に戻せるため)'
+);
+select is(
+  (pg_temp.unhide_shown('o', 'fig', (select id from public.product_hide_records
+    where product_id = pg_temp.pid('fig') and reason = '別の理由'), '理由')).status,
+  'unhidden_one', '非公開の商品に追加した公開停止も、1件だけを解除できる'
+);
+select is(
+  (select hidden_at is not null from public.products where name = 'fig'), true, '非公開にしても、公開停止のままである'
+);
 select is((pg_temp.unhide('s', 'fig', '理由')).status, 'unhidden', 'スタッフが、非公開の商品の公開停止を解除できる');
 select row_eq(
   $$select restored_status, restored_sales_stopped from public.product_hide_records
-    where product_id = pg_temp.pid('fig') and action = 'unhidden'$$,
+    where product_id = pg_temp.pid('fig') and action = 'unhidden' and open_hides_after = 0$$,
   row('archived'::text, false),
   '解除したときに、生産者が商品を非公開にしていること(状態は archived)と、販売を止めていないことを記録する(通知に、戻し方を書くため)'
 );
@@ -608,15 +634,15 @@ select is(pg_temp.readable(), 'apple,banana,grape,honey', '非公開の商品は
 reset role;
 select is((pg_temp.hide('o', 'fig', '理由')).status, 'not_published', '解除したあとの非公開の商品は、公開停止にしない');
 
--- 解除した商品を、もう一度公開停止にする。理由は、いちばん新しい「公開停止にした」記録のものを返す。
+-- 解除した商品を、もう一度公開停止にする。理由は、解除されていない公開停止のものだけを返す。
 select is((pg_temp.hide('o', 'apple', '2回目の理由')).status, 'hidden', '解除した商品を、もう一度公開停止にできる');
 update public.product_hide_records set changed_at = now() + interval '1 second'
 where product_id = pg_temp.pid('apple') and reason = '2回目の理由';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select is(
-  (select hidden_reason from public.product_admin_list(true, null, null, 100, 0)), '2回目の理由',
-  '公開停止にしている商品の理由は、いちばん新しい「公開停止にした」記録の理由である'
+  (select string_agg(reason, ',') from public.product_admin_list_open_hides(array[pg_temp.pid('apple')])), '2回目の理由',
+  '公開停止と解除を繰り返した商品の理由は、解除されていない公開停止の理由だけである(解除された1回目の理由は返さない)'
 );
 select is(
   (select edited_at from public.product_admin_list(true, null, null, 100, 0)), null::timestamptz,
@@ -651,56 +677,59 @@ reset role;
 
 -- 表の決まり。
 select throws_ok(
-  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id)
-    values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'hidden', '理由', 'apple', '00000000-0000-0000-0000-0000000000a2')$$,
+  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
+      open_hides_after)
+    values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'hidden', '理由', 'apple',
+      '00000000-0000-0000-0000-0000000000a2', 1)$$,
   '23514', null, '公開停止にした記録は、通知がないと作れない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      hidden_record_id)
+      hidden_record_id, open_hides_after)
     select pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', (select id from public.product_hide_records where action = 'hidden' limit 1)$$,
+      '00000000-0000-0000-0000-0000000000a2', (select id from public.product_hide_records where action = 'hidden' limit 1), 0$$,
   '23514', null, '解除した記録は、解除したときの状態がないと作れない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped, hidden_record_id)
+      restored_status, restored_sales_stopped, hidden_record_id, open_hides_after)
     select pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', 'published', null::boolean, (select id from public.product_hide_records where action = 'hidden' limit 1)$$,
+      '00000000-0000-0000-0000-0000000000a2', 'published', null::boolean,
+      (select id from public.product_hide_records where action = 'hidden' limit 1), 0$$,
   '23514', null, '解除した記録は、販売を止めていたかがないと作れない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped, notification_id)
+      restored_status, restored_sales_stopped, notification_id, open_hides_after)
     values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'hidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', 'published', false, (select notification_ids[1] from hide1))$$,
+      '00000000-0000-0000-0000-0000000000a2', 'published', false, (select notification_ids[1] from hide1), 1)$$,
   '23514', null, '公開停止にした記録に、解除したときの状態は入れられない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped, hidden_record_id)
+      restored_status, restored_sales_stopped, hidden_record_id, open_hides_after)
     select pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', 'draft', false, (select id from public.product_hide_records where action = 'hidden' limit 1)$$,
+      '00000000-0000-0000-0000-0000000000a2', 'draft', false, (select id from public.product_hide_records where action = 'hidden' limit 1), 0$$,
   '23514', null, '解除したときの状態に、下書きは入れられない'
 );
 select throws_ok(
-  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id)
-    values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'removed', '理由', 'apple', '00000000-0000-0000-0000-0000000000a2')$$,
+  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id, open_hides_after)
+    values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'removed', '理由', 'apple', '00000000-0000-0000-0000-0000000000a2', 1)$$,
   '23514', null, '決めた2つのほかの操作は、記録できない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped, hidden_record_id)
+      restored_status, restored_sales_stopped, hidden_record_id, open_hides_after)
     select pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '', 'apple',
       '00000000-0000-0000-0000-0000000000a2', 'published', false,
-      (select id from public.product_hide_records where action = 'hidden' limit 1)$$,
+      (select id from public.product_hide_records where action = 'hidden' limit 1), 0$$,
   '23514', null, '理由が空の記録は、作れない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      notification_id)
+      notification_id, open_hides_after)
     values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'hidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', (select notification_ids[1] from hide1))$$,
+      '00000000-0000-0000-0000-0000000000a2', (select notification_ids[1] from hide1), 1)$$,
   '23505', null, '1つの通知を、2つの記録から指せない'
 );
 select throws_ok(
@@ -853,7 +882,7 @@ select results_eq(
   'もう一度公開停止にすると、解除している間に公開されていた写真を、置き換える写真として返す'
 );
 
--- 解除するのは、画面が示していた公開停止だけである(Issue #490。FR-203)。ここでは、apple は公開停止である。
+-- 解除するのは、解除のページが示していた公開停止の1件だけである(Issue #490、Issue #492。FR-203)。ここでは、apple は公開停止である。
 create temp table shown as
 select
   pg_temp.hid('apple') as now_id,
@@ -865,26 +894,26 @@ select is((pg_temp.hide('o', 'grape', 'ほかの商品の理由')).status, 'hidd
 create temp table counts_before as
 select (select count(*) from public.product_hide_records) as records, (select count(*) from public.sent_notifications) as notifications;
 select is(
-  (pg_temp.unhide_shown('o', 'apple', (select lifted_id from shown), '理由')).status, 'hide_changed',
-  'すでに解除された、前の公開停止の記録では、今の公開停止を解除できない'
+  (pg_temp.unhide_shown('o', 'apple', (select lifted_id from shown), '理由')).status, 'already_unhidden',
+  'すでに解除された、前の公開停止の記録では、解除できない(1つの公開停止を、2回は解除しない)'
 );
 select is(
-  (pg_temp.unhide_shown('o', 'apple', (select unhidden_id from shown), '理由')).status, 'hide_changed',
+  (pg_temp.unhide_shown('o', 'apple', (select unhidden_id from shown), '理由')).status, 'already_unhidden',
   '解除の記録の id では、解除できない'
 );
 select is(
-  (pg_temp.unhide_shown('o', 'apple', pg_temp.hid('grape'), '理由')).status, 'hide_changed',
+  (pg_temp.unhide_shown('o', 'apple', pg_temp.hid('grape'), '理由')).status, 'already_unhidden',
   'ほかの商品の公開停止の記録では、解除できない'
 );
 select is(
-  (pg_temp.unhide_shown('o', 'grape', (select now_id from shown), '理由')).status, 'hide_changed',
+  (pg_temp.unhide_shown('o', 'grape', (select now_id from shown), '理由')).status, 'already_unhidden',
   'ほかの商品(grape)も、apple の公開停止の記録では、解除できない'
 );
 select is(
-  (pg_temp.unhide_shown('o', 'apple', null, '理由')).status, 'hide_changed', '記録の id がないと、解除できない'
+  (pg_temp.unhide_shown('o', 'apple', null, '理由')).status, 'already_unhidden', '記録の id がないと、解除できない'
 );
 select is(
-  (pg_temp.unhide_shown('o', 'apple', '99999999-0000-0000-0000-000000000000', '理由')).status, 'hide_changed',
+  (pg_temp.unhide_shown('o', 'apple', '99999999-0000-0000-0000-000000000000', '理由')).status, 'already_unhidden',
   'ない記録の id では、解除できない'
 );
 select is(
@@ -894,47 +923,52 @@ select is(
 select ok(
   (select count(*) from public.product_hide_records) = (select records from counts_before)
   and (select count(*) from public.sent_notifications) = (select notifications from counts_before),
-  '画面が示していた公開停止でないときは、記録も通知も作らない'
+  '解除されていない公開停止の記録でないときは、記録も通知も作らない'
 );
 select is(
   (select count(*)::integer from public.products where name in ('apple', 'grape') and hidden_at is not null), 2,
-  '画面が示していた公開停止でないときは、公開停止のままである'
+  '解除されていない公開停止の記録でないときは、公開停止のままである'
 );
 
--- 今の公開停止を読む関数(解除のページが示す)。比べる値は、ロールを変える前に読んでおく。
+-- 解除されていない公開停止を読む関数(商品の詳細と、解除のページが示す)。比べる値は、ロールを変える前に読んでおく。
 select set_config('test.apple_hide', (select now_id::text from shown), true),
   set_config('test.grape_hide', pg_temp.hid('grape')::text, true);
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
 select results_eq(
-  $$select id, reason from public.product_admin_get_hide(pg_temp.pid('grape'))$$,
-  $$select current_setting('test.grape_hide')::uuid, 'ほかの商品の理由'::text$$,
-  '管理者は、商品の、今の公開停止の記録の id と理由を読める'
+  $$select product_id = pg_temp.pid('grape'), id, reason
+    from public.product_admin_list_open_hides(array[pg_temp.pid('grape')])$$,
+  $$select true, current_setting('test.grape_hide')::uuid, 'ほかの商品の理由'::text$$,
+  '管理者は、商品の、解除されていない公開停止の記録の id と理由を読める'
 );
 select is(
-  (select id from public.product_admin_get_hide(pg_temp.pid('apple'))), current_setting('test.apple_hide')::uuid,
+  (select id from public.product_admin_list_open_hides(array[pg_temp.pid('apple')])), current_setting('test.apple_hide')::uuid,
   '公開停止と解除を繰り返した商品では、まだ解除されていない記録だけを返す'
 );
 select is(
-  (select count(*)::integer from public.product_admin_get_hide(pg_temp.pid('banana'))), 0,
+  (select count(*)::integer from public.product_admin_list_open_hides(array[pg_temp.pid('banana')])), 0,
   '公開停止でない商品では、行を返さない'
+);
+select is(
+  (select count(*)::integer from public.product_admin_list_open_hides(array[pg_temp.pid('apple'), pg_temp.pid('grape')])), 2,
+  '商品の id をまとめて渡すと、それぞれの商品の、解除されていない公開停止を返す'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a2", "role": "authenticated", "aal": "aal1"}';
 select is(
-  (select count(*)::integer from public.product_admin_get_hide(pg_temp.pid('apple'))), 0,
-  'ログインの途中のオーナーは、今の公開停止を読めない'
+  (select count(*)::integer from public.product_admin_list_open_hides(array[pg_temp.pid('apple')])), 0,
+  'ログインの途中のオーナーは、解除されていない公開停止を読めない'
 );
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
 select is(
-  (select count(*)::integer from public.product_admin_get_hide(pg_temp.pid('apple'))), 0,
-  '生産者は、今の公開停止を読む関数から、何も読めない'
+  (select count(*)::integer from public.product_admin_list_open_hides(array[pg_temp.pid('apple')])), 0,
+  '生産者は、解除されていない公開停止を読む関数から、何も読めない'
 );
 reset role;
 
--- 今の公開停止の記録を渡すと、解除でき、解除の記録に、解除した公開停止の記録が残る。
+-- 解除されていない公開停止の記録を渡すと、解除でき、解除の記録に、解除した公開停止の記録が残る。
 select is(
   (pg_temp.unhide_shown('s', 'apple', (select now_id from shown), '確認しました')).status, 'unhidden',
-  '画面が示していた公開停止が、今の公開停止のときは、解除できる'
+  '解除のページが示していた公開停止が、解除されていないときは、解除できる'
 );
 select is(
   (select hidden_record_id from public.product_hide_records
@@ -948,14 +982,14 @@ select is(
 -- 管理者 A が解除のページを開いている間に、管理者 B が解除して、別の理由でもう一度公開停止にしたとき。
 select is((pg_temp.hide('s', 'apple', '別の理由')).status, 'hidden', 'ほかの管理者が、別の理由で、もう一度公開停止にする');
 select is(
-  (pg_temp.unhide_shown('o', 'apple', (select now_id from shown), '理由')).status, 'hide_changed',
-  '管理者が見ていた公開停止が解除され、別の理由でもう一度公開停止になったときは、解除しない'
+  (pg_temp.unhide_shown('o', 'apple', (select now_id from shown), '理由')).status, 'already_unhidden',
+  '管理者が見ていた公開停止が解除され、別の理由でもう一度公開停止になったときは、見ていない公開停止を解除しない'
 );
 select is(
   (select reason from public.product_hide_records where id = pg_temp.hid('apple')), '別の理由',
-  '今の公開停止の記録は、もう一度公開停止にした記録である'
+  '解除されていない公開停止の記録は、もう一度公開停止にした記録である'
 );
-select is((pg_temp.unhide('o', 'apple', '理由')).status, 'unhidden', '今の公開停止の記録を渡すと、解除できる');
+select is((pg_temp.unhide('o', 'apple', '理由')).status, 'unhidden', '解除されていない公開停止の記録を渡すと、解除できる');
 select is(
   (select count(*)::integer from public.product_hide_records h
    where h.action = 'hidden'
@@ -966,31 +1000,217 @@ select is(
 -- 表の決まり。
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped)
+      restored_status, restored_sales_stopped, open_hides_after)
     values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', 'published', false)$$,
+      '00000000-0000-0000-0000-0000000000a2', 'published', false, 0)$$,
   '23514', null, '解除の記録は、解除した「公開停止にした」記録を持たなければならない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      notification_id, hidden_record_id)
+      notification_id, hidden_record_id, open_hides_after)
     select pg_temp.pid('grape'), '30000000-0000-0000-0000-000000000002', 'hidden', '理由', 'grape',
-      '00000000-0000-0000-0000-0000000000a2', null, pg_temp.hid('grape')$$,
+      '00000000-0000-0000-0000-0000000000a2', null, pg_temp.hid('grape'), 2$$,
   '23514', null, '「公開停止にした」記録は、解除した記録を持てない'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped, hidden_record_id)
+      restored_status, restored_sales_stopped, hidden_record_id, open_hides_after)
     select pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', 'published', false, (select now_id from shown)$$,
+      '00000000-0000-0000-0000-0000000000a2', 'published', false, (select now_id from shown), 0$$,
   '23505', null, '1つの「公開停止にした」記録を指す解除の記録は、1件だけである'
 );
 select throws_ok(
   $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
-      restored_status, restored_sales_stopped, hidden_record_id)
+      restored_status, restored_sales_stopped, hidden_record_id, open_hides_after)
     values (pg_temp.pid('apple'), '30000000-0000-0000-0000-000000000001', 'unhidden', '理由', 'apple',
-      '00000000-0000-0000-0000-0000000000a2', 'published', false, '99999999-0000-0000-0000-000000000000')$$,
+      '00000000-0000-0000-0000-0000000000a2', 'published', false, '99999999-0000-0000-0000-000000000000', 0)$$,
   '23503', null, '解除の記録は、ない記録を指せない'
+);
+
+-- 公開停止を、同時に複数持つ(Issue #492)。ここでは、grape は、理由「ほかの商品の理由」の公開停止を1件持ち、apple は公開停止でない。
+-- 理由で、解除されていない公開停止の記録の id を選ぶ道具。
+create function pg_temp.hid_of(p_name text, p_reason text) returns uuid language sql stable as $$
+  select r.id from public.product_hide_records r
+  where r.product_id = pg_temp.pid(p_name) and r.action = 'hidden' and r.reason = p_reason
+    and not exists (select 1 from public.product_hide_records u where u.hidden_record_id = r.id)
+$$;
+-- 同じ書き込みの中では now() が進まないため、最初の公開停止の日時を、前にずらしておく(追加で、日時が変わらないことを確かめるため)。
+update public.products set hidden_at = now() - interval '1 hour' where name = 'grape';
+create temp table grape_before as
+select hidden_at, version, updated_at, (select count(*) from public.product_hide_records) as records,
+  (select count(*) from public.sent_notifications) as notifications
+from public.products where name = 'grape';
+create temp table added_hide as select * from pg_temp.hide('s', 'grape', '2件目の理由');
+select is((select status from added_hide), 'hide_added', '公開停止の商品に、別の理由の公開停止を追加できる(FR-177)');
+select is((select cardinality(notification_ids) from added_hide), 1, '公開停止を追加すると、通知の id を1つ返す');
+select ok(
+  (select p.hidden_at = b.hidden_at and p.version = b.version and p.updated_at = b.updated_at
+   from public.products p, grape_before b where p.name = 'grape'),
+  '公開停止を追加しても、公開停止にした日時(最初の公開停止の日時)と、商品のほかの値は変えない'
+);
+select row_eq(
+  $$select action, changed_by_admin_id, open_hides_after, notification_id = (select notification_ids[1] from added_hide)
+    from public.product_hide_records where product_id = pg_temp.pid('grape') and reason = '2件目の理由'$$,
+  row('hidden'::text, '00000000-0000-0000-0000-0000000000b2'::uuid, 2, true),
+  '追加した公開停止を、操作した管理者と、追加したあとの、解除されていない公開停止の件数(2)とともに記録する'
+);
+select is(
+  (select kind from public.sent_notifications where id = (select notification_ids[1] from added_hide)), 'product_hidden',
+  '公開停止を追加すると、その生産者への通知を記録する(FR-180)'
+);
+select is(
+  (select open_hides_after from public.product_hide_records
+   where product_id = pg_temp.pid('grape') and reason = 'ほかの商品の理由'), 1,
+  '最初の公開停止の記録の、操作のあとの件数は、1である'
+);
+select is(
+  (pg_temp.hide('o', 'grape', '2件目の理由')).status, 'duplicate_reason', '追加した公開停止と同じ理由では、もう一度は追加しない'
+);
+select is(
+  (pg_temp.hide('o', 'grape', 'ほかの商品の理由')).status, 'duplicate_reason', '最初の公開停止と同じ理由でも、追加しない'
+);
+select ok(
+  (select count(*) from public.product_hide_records) = (select records + 1 from grape_before)
+  and (select count(*) from public.sent_notifications) = (select notifications + 1 from grape_before),
+  '同じ理由で断ったときは、記録も通知も増えない(増えたのは、追加した1件だけである)'
+);
+-- 同じ理由かどうかは、その商品の公開停止とだけ比べる。
+select is(
+  (pg_temp.hide('o', 'banana', '2件目の理由')).status, 'hidden',
+  'ほかの商品に、同じ理由の公開停止があっても、公開停止にできる'
+);
+select is((pg_temp.unhide('o', 'banana', '理由')).status, 'unhidden', 'ほかの商品(banana)の公開停止を解除して、もとに戻す');
+-- 同じ書き込みの中では now() が進まないため、追加した記録の日時を、少しあとにする。
+update public.product_hide_records set changed_at = now() + interval '2 seconds'
+where product_id = pg_temp.pid('grape') and reason = '2件目の理由';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
+select results_eq(
+  $$select reason from public.product_admin_list_open_hides(array[pg_temp.pid('grape')])$$,
+  $$values ('ほかの商品の理由'::text), ('2件目の理由'::text)$$,
+  '管理者は、解除されていない公開停止を、すべて、公開停止にした順に読める(FR-348)'
+);
+select is(pg_temp.found(true), 'grape', '公開停止を2件持つ商品は、公開停止にしている商品の一覧に、1行で出る');
+-- 生産者は、自分の商品の記録から、解除されていない公開停止の理由を、すべて読める(FR-180)。
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000021", "session_id": "10000000-0000-0000-0000-000000000021", "role": "authenticated", "aal": "aal2"}';
+select results_eq(
+  $$select r.reason from public.product_hide_records r
+    where r.product_id = pg_temp.pid('grape') and r.action = 'hidden'
+      and not exists (select 1 from public.product_hide_records u where u.hidden_record_id = r.id)
+    order by r.changed_at$$,
+  $$values ('ほかの商品の理由'::text), ('2件目の理由'::text)$$,
+  '生産者は、自分の商品の、解除されていない公開停止の理由を、すべて読める'
+);
+select throws_ok(
+  $$select open_hides_after from public.product_hide_records$$, '42501', null,
+  '生産者は、操作のあとの件数の列を読めない'
+);
+reset role;
+
+-- 1件ずつ解除する。ほかの公開停止が残っている間は、表示に戻らない(FR-183)。
+select set_config('test.grape_first', pg_temp.hid_of('grape', 'ほかの商品の理由')::text, true),
+  set_config('test.grape_second', pg_temp.hid_of('grape', '2件目の理由')::text, true);
+create temp table first_unhide as
+select * from pg_temp.unhide_shown('o', 'grape', current_setting('test.grape_first')::uuid, '1件目を確認しました');
+select is((select status from first_unhide), 'unhidden_one', '公開停止を2件持つ商品の1件を解除すると、ほかの公開停止が残っていることを返す');
+select is((select cardinality(notification_ids) from first_unhide), 1, '1件を解除すると、通知の id を1つ返す(FR-224)');
+select ok(
+  (select p.hidden_at = b.hidden_at from public.products p, grape_before b where p.name = 'grape'),
+  '1件を解除しても、ほかの公開停止が残っている間は、公開停止にした日時を消さない'
+);
+select row_eq(
+  $$select hidden_record_id = current_setting('test.grape_first')::uuid, open_hides_after, restored_status,
+      notification_id = (select notification_ids[1] from first_unhide)
+    from public.product_hide_records where product_id = pg_temp.pid('grape') and reason = '1件目を確認しました'$$,
+  row(true, 1, 'published'::text, true),
+  '解除の記録に、解除した公開停止の記録と、解除したあとに残っている件数(1)を残す'
+);
+set local role anon;
+select is(pg_temp.listed(2), '', '1件を解除しても、ほかの公開停止が残っている商品は、購入者に出ない(FR-178)');
+reset role;
+select is(
+  (pg_temp.unhide_shown('s', 'grape', current_setting('test.grape_first')::uuid, '理由')).status, 'already_unhidden',
+  '解除した公開停止は、ほかの公開停止が残っていても、もう一度は解除しない'
+);
+select is(
+  (select count(*)::integer from public.product_hide_records where hidden_record_id = current_setting('test.grape_first')::uuid), 1,
+  '同じ1件を続けて解除しても、解除の記録は1件だけである'
+);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000a1", "session_id": "10000000-0000-0000-0000-0000000000a1", "role": "authenticated", "aal": "aal2"}';
+select results_eq(
+  $$select id, reason from public.product_admin_list_open_hides(array[pg_temp.pid('grape')])$$,
+  $$select current_setting('test.grape_second')::uuid, '2件目の理由'::text$$,
+  '1件を解除したあとは、残っている公開停止だけを返す'
+);
+select results_eq(
+  $$select action, hidden_record_id is not null from public.product_admin_list_hide_records(pg_temp.pid('grape'))
+    where id = (select id from public.product_admin_list_hide_records(pg_temp.pid('grape')) where reason = '1件目を確認しました')$$,
+  $$values ('unhidden'::text, true)$$,
+  '管理者が読む記録は、記録の id と、解除の記録が指す公開停止の記録を返す(画面で、公開停止ごとにまとめるため)'
+);
+reset role;
+-- 解除した公開停止と同じ理由は、解除されていない公開停止にないため、追加できる。
+select is(
+  (pg_temp.hide('o', 'grape', 'ほかの商品の理由')).status, 'hide_added', '解除した公開停止と同じ理由の公開停止は、追加できる'
+);
+select is(
+  (pg_temp.unhide_shown('o', 'grape', pg_temp.hid_of('grape', 'ほかの商品の理由'), '理由')).status, 'unhidden_one',
+  '追加した公開停止も、1件だけを解除できる'
+);
+-- 最後の1件を解除すると、表示に戻る。
+create temp table last_unhide as
+select * from pg_temp.unhide_shown('s', 'grape', current_setting('test.grape_second')::uuid, '2件目を確認しました');
+select is((select status from last_unhide), 'unhidden', '最後の1件を解除すると、解除されていない公開停止がなくなったことを返す');
+select row_eq(
+  $$select p.hidden_at, r.open_hides_after
+    from public.products p
+    join public.product_hide_records r on r.product_id = p.id and r.reason = '2件目を確認しました'
+    where p.name = 'grape'$$,
+  row(null::timestamptz, 0),
+  '最後の1件を解除すると、公開停止にした日時を消し、解除の記録に、残っている件数(0)を残す'
+);
+set local role anon;
+select is(pg_temp.listed(2), 'grape', '最後の1件を解除すると、商品は、購入者に出る(FR-183)');
+reset role;
+select is(
+  (pg_temp.unhide_shown('o', 'grape', current_setting('test.grape_second')::uuid, '理由')).status, 'not_hidden',
+  '解除されていない公開停止がなくなった商品は、もう一度は解除しない'
+);
+select is(
+  (select count(*)::integer
+   from public.products p
+   where (p.hidden_at is not null) <> exists (
+     select 1 from public.product_hide_records r
+     where r.product_id = p.id and r.action = 'hidden'
+       and not exists (select 1 from public.product_hide_records u where u.hidden_record_id = r.id)
+   )),
+  0, 'どの商品でも、公開停止にした日時があることと、解除されていない公開停止があることは、同じである'
+);
+
+-- 操作のあとの件数の、表の決まり。
+select throws_ok(
+  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
+      notification_id, open_hides_after)
+    select pg_temp.pid('grape'), '30000000-0000-0000-0000-000000000002', 'hidden', '理由', 'grape',
+      '00000000-0000-0000-0000-0000000000a2', (select notification_ids[1] from added_hide), 0$$,
+  '23514', null, '「公開停止にした」記録の、操作のあとの件数は、1以上でなければならない'
+);
+select throws_ok(
+  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
+      restored_status, restored_sales_stopped, hidden_record_id, open_hides_after)
+    select pg_temp.pid('grape'), '30000000-0000-0000-0000-000000000002', 'unhidden', '理由', 'grape',
+      '00000000-0000-0000-0000-0000000000a2', 'published', false, current_setting('test.grape_second')::uuid, -1$$,
+  '23514', null, '解除の記録の、操作のあとの件数は、0以上でなければならない'
+);
+insert into public.sent_notifications (id, kind, recipient_producer_id)
+values ('6f000000-0000-0000-0000-000000000001', 'product_hidden', '30000000-0000-0000-0000-000000000002');
+select throws_ok(
+  $$insert into public.product_hide_records (product_id, producer_id, action, reason, product_name, changed_by_admin_id,
+      notification_id)
+    values (pg_temp.pid('grape'), '30000000-0000-0000-0000-000000000002', 'hidden', '理由', 'grape',
+      '00000000-0000-0000-0000-0000000000a2', '6f000000-0000-0000-0000-000000000001')$$,
+  '23502', null, '操作のあとの件数は、空にできない'
 );
 
 select * from finish();

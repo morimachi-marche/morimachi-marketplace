@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { SignedInAccount } from "@/modules/account";
 
 import {
-  getOwnPageHideReason,
-  getPageHide,
   hidePage,
+  listOwnPageOpenHides,
   listPageHideRecords,
+  listPageOpenHides,
   normalizePageHideReason,
   PAGE_HIDE_REASON_MAX_LENGTH,
   type PageHideDeps,
@@ -22,6 +22,8 @@ import {
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
 const NOTIFICATION_ID = "60000000-0000-4000-8000-000000000001";
 const HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000001";
+const OTHER_HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000002";
+const UNHIDE_RECORD_ID = "70000000-0000-4000-8000-000000000003";
 const ACCESS_TOKEN = "access-token";
 
 const admin: SignedInAccount = {
@@ -51,9 +53,7 @@ function deps(
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
-    order: vi.fn(() => query),
-    limit: vi.fn(() => query),
-    maybeSingle: vi.fn(async () => options.user),
+    order: vi.fn(async () => options.user),
   };
   const userRpc = vi.fn(async () => options.user);
   const from = vi.fn(() => query);
@@ -259,7 +259,19 @@ describe("公開停止にしたページの画像の置き換え(FR-301)", () =>
     logged.mockRestore();
   });
 
-  it.each(["already_hidden", "removed", "invalid_reason", "not_found"])(
+  it("公開停止のページに、公開停止を追加したとき(hide_added)は、通知の id を返し、画像は置き換えない(公開されていたことがある画像は、最初の公開停止で置き換えてある)", async () => {
+    const { deps: d, replaceHiddenPhotos } = deps({
+      db: result("hide_added", [NOTIFICATION_ID]),
+    });
+
+    expect(await hidePage(d, ACCESS_TOKEN, PRODUCER_ID, "別の理由")).toEqual({
+      status: "hide_added",
+      notificationIds: [NOTIFICATION_ID],
+    });
+    expect(replaceHiddenPhotos).not.toHaveBeenCalled();
+  });
+
+  it.each(["duplicate_reason", "removed", "invalid_reason", "not_found"])(
     "公開停止にしなかったとき(%s)は、画像を置き換えない",
     async (status) => {
       const { deps: d, replaceHiddenPhotos } = deps({ db: result(status) });
@@ -282,7 +294,7 @@ describe("公開停止にしたページの画像の置き換え(FR-301)", () =>
 });
 
 describe("hidePage の、公開停止にするときだけの結果", () => {
-  it.each(["already_hidden", "removed"] as const)(
+  it.each(["duplicate_reason", "removed"] as const)(
     "%s は、そのまま返す",
     async (status) => {
       const { deps: d } = deps({ db: result(status) });
@@ -293,16 +305,19 @@ describe("hidePage の、公開停止にするときだけの結果", () => {
     },
   );
 
-  it("解除するときだけの結果(not_hidden)が返ったときは、投げる", async () => {
-    await expect(
-      hidePage(
-        deps({ db: result("not_hidden") }).deps,
-        ACCESS_TOKEN,
-        PRODUCER_ID,
-        "理由",
-      ),
-    ).rejects.toThrow("結果が分かりません");
-  });
+  it.each(["not_hidden", "already_unhidden", "unhidden_one"])(
+    "解除するときだけの結果(%s)が返ったときは、投げる",
+    async (status) => {
+      await expect(
+        hidePage(
+          deps({ db: result(status) }).deps,
+          ACCESS_TOKEN,
+          PRODUCER_ID,
+          "理由",
+        ),
+      ).rejects.toThrow("結果が分かりません");
+    },
+  );
 });
 
 describe("unhidePage の、解除するときだけの結果", () => {
@@ -316,34 +331,44 @@ describe("unhidePage の、解除するときだけの結果", () => {
     });
   });
 
-  it("公開停止にするときだけの結果(removed)が返ったときは、投げる", async () => {
-    await expect(
-      unhidePage(
-        deps({ db: result("removed") }).deps,
-        ACCESS_TOKEN,
-        PRODUCER_ID,
-        HIDE_RECORD_ID,
-        "理由",
-      ),
-    ).rejects.toThrow("結果が分かりません");
-  });
+  it.each(["hide_added", "duplicate_reason", "removed"])(
+    "公開停止にするときだけの結果(%s)が返ったときは、投げる",
+    async (status) => {
+      await expect(
+        unhidePage(
+          deps({ db: result(status) }).deps,
+          ACCESS_TOKEN,
+          PRODUCER_ID,
+          HIDE_RECORD_ID,
+          "理由",
+        ),
+      ).rejects.toThrow("結果が分かりません");
+    },
+  );
 });
 
-describe("解除するのは、画面が示していた公開停止だけである(Issue #490。FR-304)", () => {
-  it("画面が示していた公開停止が、今の公開停止でないとき(hide_changed)は、そのまま返す", async () => {
-    const { deps: d } = deps({ db: result("hide_changed") });
+describe("解除するのは、解除のページが示していた1件だけである(Issue #490、Issue #492。FR-304)", () => {
+  it("1件を解除し、ほかの公開停止が残っているとき(unhidden_one)は、通知の id を返す", async () => {
+    const { deps: d } = deps({ db: result("unhidden_one", [NOTIFICATION_ID]) });
     expect(
       await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, HIDE_RECORD_ID, "理由"),
-    ).toEqual({ status: "hide_changed" });
+    ).toEqual({ status: "unhidden_one", notificationIds: [NOTIFICATION_ID] });
+  });
+
+  it("その公開停止が、すでに解除されているとき(already_unhidden)は、そのまま返す", async () => {
+    const { deps: d } = deps({ db: result("already_unhidden") });
+    expect(
+      await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, HIDE_RECORD_ID, "理由"),
+    ).toEqual({ status: "already_unhidden" });
   });
 
   it.each(["", "not-a-uuid"])(
     "記録の id がないときと、形が違うとき(%j)は、どの記録でもない id を渡し、データベースの関数に確かめさせる",
     async (hideRecordId) => {
-      const { deps: d, rpc } = deps({ db: result("hide_changed") });
+      const { deps: d, rpc } = deps({ db: result("already_unhidden") });
       expect(
         await unhidePage(d, ACCESS_TOKEN, PRODUCER_ID, hideRecordId, "理由"),
-      ).toEqual({ status: "hide_changed" });
+      ).toEqual({ status: "already_unhidden" });
       expect(rpc).toHaveBeenCalledWith(
         "producer_admin_unhide_page",
         expect.objectContaining({
@@ -354,8 +379,8 @@ describe("解除するのは、画面が示していた公開停止だけであ�
   );
 });
 
-describe("getPageHide", () => {
-  it("その人のアクセストークンで、今の公開停止を読む関数を呼び、記録の id、理由、日時を返す", async () => {
+describe("listPageOpenHides", () => {
+  it("その人のアクセストークンで、解除されていない公開停止を読む関数を呼び、記録の id、理由、日時を、返ってきた順(公開停止にした順)で返す", async () => {
     const {
       deps: d,
       userRpc,
@@ -365,32 +390,47 @@ describe("getPageHide", () => {
         data: [
           {
             id: HIDE_RECORD_ID,
-            reason: "表示に誤りがある",
+            reason: "利用規約に反する内容があります",
+            changed_at: "2026-12-27T00:15:00Z",
+          },
+          {
+            id: OTHER_HIDE_RECORD_ID,
+            reason: "カバー画像に、ほかの人が写っています",
             changed_at: "2026-12-29T00:15:00Z",
           },
         ],
         error: null,
       },
     });
-    expect(await getPageHide(d, ACCESS_TOKEN, PRODUCER_ID)).toEqual({
-      recordId: HIDE_RECORD_ID,
-      reason: "表示に誤りがある",
-      hiddenAt: "2026-12-29T00:15:00Z",
-    });
+    expect(await listPageOpenHides(d, ACCESS_TOKEN, PRODUCER_ID)).toEqual([
+      {
+        recordId: HIDE_RECORD_ID,
+        reason: "利用規約に反する内容があります",
+        hiddenAt: "2026-12-27T00:15:00Z",
+      },
+      {
+        recordId: OTHER_HIDE_RECORD_ID,
+        reason: "カバー画像に、ほかの人が写っています",
+        hiddenAt: "2026-12-29T00:15:00Z",
+      },
+    ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
-    expect(userRpc).toHaveBeenCalledWith("producer_admin_get_page_hide", {
-      p_producer_id: PRODUCER_ID,
-    });
+    expect(userRpc).toHaveBeenCalledWith(
+      "producer_admin_list_open_page_hides",
+      {
+        p_producer_id: PRODUCER_ID,
+      },
+    );
   });
 
-  it("公開停止でないとき(行がない)は、null を返す", async () => {
+  it("公開停止でないとき(行がない)は、空を返す", async () => {
     const { deps: d } = deps({ user: { data: [], error: null } });
-    expect(await getPageHide(d, ACCESS_TOKEN, PRODUCER_ID)).toBeNull();
+    expect(await listPageOpenHides(d, ACCESS_TOKEN, PRODUCER_ID)).toEqual([]);
   });
 
-  it("形の違う id は、データベースを呼ばずに null を返す", async () => {
+  it("形の違う id は、データベースを呼ばずに空を返す", async () => {
     const { deps: d, createUserClient } = deps();
-    expect(await getPageHide(d, ACCESS_TOKEN, "not-a-uuid")).toBeNull();
+    expect(await listPageOpenHides(d, ACCESS_TOKEN, "not-a-uuid")).toEqual([]);
     expect(createUserClient).not.toHaveBeenCalled();
   });
 
@@ -398,9 +438,9 @@ describe("getPageHide", () => {
     const { deps: d } = deps({
       user: { data: null, error: new Error("接続できない") },
     });
-    await expect(getPageHide(d, ACCESS_TOKEN, PRODUCER_ID)).rejects.toThrow(
-      "接続できない",
-    );
+    await expect(
+      listPageOpenHides(d, ACCESS_TOKEN, PRODUCER_ID),
+    ).rejects.toThrow("接続できない");
   });
 });
 
@@ -414,12 +454,16 @@ describe("listPageHideRecords", () => {
       user: {
         data: [
           {
+            id: UNHIDE_RECORD_ID,
+            hidden_record_id: HIDE_RECORD_ID,
             changed_at: "2026-12-23T04:00:00+00:00",
             action: "unhidden",
             reason: "修正を確認した",
             changed_by_email: null,
           },
           {
+            id: HIDE_RECORD_ID,
+            hidden_record_id: null,
             changed_at: "2026-12-23T03:00:00+00:00",
             action: "hidden",
             reason: "利用規約に反する内容があります",
@@ -432,12 +476,17 @@ describe("listPageHideRecords", () => {
 
     expect(await listPageHideRecords(d, ACCESS_TOKEN, PRODUCER_ID)).toEqual([
       {
+        // 解除の記録は、解除した「公開停止にした」記録を指す(画面で、その公開停止の下に示すため)。
+        recordId: UNHIDE_RECORD_ID,
+        hiddenRecordId: HIDE_RECORD_ID,
         changedAt: "2026-12-23T04:00:00+00:00",
         action: "unhidden",
         reason: "修正を確認した",
         changedByEmail: null,
       },
       {
+        recordId: HIDE_RECORD_ID,
+        hiddenRecordId: null,
         changedAt: "2026-12-23T03:00:00+00:00",
         action: "hidden",
         reason: "利用規約に反する内容があります",
@@ -488,43 +537,75 @@ describe("listPageHideRecords", () => {
   });
 });
 
-describe("getOwnPageHideReason", () => {
+describe("listOwnPageOpenHides", () => {
   const owner = { accessToken: ACCESS_TOKEN, producerId: PRODUCER_ID };
 
-  it("その人のアクセストークンで、自分の、いちばん新しい「公開停止にした」記録の理由を読む(FR-302)", async () => {
+  it("その人のアクセストークンで、自分の記録を古い順に読み、解除されていない公開停止の理由と日時を、すべて返す(FR-302)", async () => {
     const {
       deps: d,
       from,
       query,
       createUserClient,
     } = deps({
-      user: { data: { reason: "利用規約に反する内容があります" }, error: null },
+      user: {
+        data: [
+          {
+            id: HIDE_RECORD_ID,
+            action: "hidden",
+            reason: "解除された理由",
+            changed_at: "2026-12-20T01:00:00Z",
+            hidden_record_id: null,
+          },
+          {
+            id: UNHIDE_RECORD_ID,
+            action: "unhidden",
+            reason: "修正を確認した",
+            changed_at: "2026-12-21T01:00:00Z",
+            hidden_record_id: HIDE_RECORD_ID,
+          },
+          {
+            id: OTHER_HIDE_RECORD_ID,
+            action: "hidden",
+            reason: "1件目の理由",
+            changed_at: "2026-12-27T01:00:00Z",
+            hidden_record_id: null,
+          },
+          {
+            id: "70000000-0000-4000-8000-000000000004",
+            action: "hidden",
+            reason: "2件目の理由",
+            changed_at: "2026-12-29T01:00:00Z",
+            hidden_record_id: null,
+          },
+        ],
+        error: null,
+      },
     });
 
-    expect(await getOwnPageHideReason(d, owner)).toBe(
-      "利用規約に反する内容があります",
-    );
+    // 解除された公開停止と、解除の記録の理由は、返さない。
+    expect(await listOwnPageOpenHides(d, owner)).toEqual([
+      { reason: "1件目の理由", hiddenAt: "2026-12-27T01:00:00Z" },
+      { reason: "2件目の理由", hiddenAt: "2026-12-29T01:00:00Z" },
+    ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
     expect(from).toHaveBeenCalledWith("producer_page_hide_records");
-    expect(query.select).toHaveBeenCalledWith("reason");
+    // 行ごとの決まりに任せず、生産者の id でも絞る。
     expect(query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
-    expect(query.eq).toHaveBeenCalledWith("action", "hidden");
     expect(query.order).toHaveBeenCalledWith("changed_at", {
-      ascending: false,
+      ascending: true,
     });
-    expect(query.limit).toHaveBeenCalledWith(1);
   });
 
-  it("記録がないときは null を返し、読み取りの誤りは投げる", async () => {
+  it("記録がないときは空を返し、読み取りの誤りは投げる", async () => {
     expect(
-      await getOwnPageHideReason(
-        deps({ user: { data: null, error: null } }).deps,
+      await listOwnPageOpenHides(
+        deps({ user: { data: [], error: null } }).deps,
         owner,
       ),
-    ).toBeNull();
+    ).toEqual([]);
     const error = new Error("データベースに接続できない");
     await expect(
-      getOwnPageHideReason(deps({ user: { data: null, error } }).deps, owner),
+      listOwnPageOpenHides(deps({ user: { data: null, error } }).deps, owner),
     ).rejects.toBe(error);
   });
 });

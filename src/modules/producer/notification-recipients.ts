@@ -118,6 +118,9 @@ export type ProducerPageHideNoticeRecipient = {
   pagePublished: boolean;
   // 解除したときに、公開の5つの項目(FR-294)のうち足りなかった項目。公開していたページでは、空である。
   missingFields: PagePublishField[];
+  // この操作のあとの、解除されていない公開停止の件数。公開停止にした通知では、2以上なら、追加である。
+  // 解除した通知では、1以上なら、ページは、まだ準備中の表示のままである。
+  openHidesAfter: number;
 };
 
 export async function getProducerPageHideNoticeRecipient(
@@ -127,7 +130,7 @@ export async function getProducerPageHideNoticeRecipient(
   const { data: record, error } = await deps.db
     .from("producer_page_hide_records")
     .select(
-      "action, reason, missing_fields, page_published, producers (member_id)",
+      "action, reason, missing_fields, page_published, open_hides_after, producers (member_id)",
     )
     .eq("notification_id", notificationId)
     .maybeSingle();
@@ -150,6 +153,7 @@ export async function getProducerPageHideNoticeRecipient(
     reason: record.reason,
     pagePublished: record.page_published ?? false,
     missingFields: toMissingPublishFields(record.missing_fields),
+    openHidesAfter: record.open_hides_after,
   };
 }
 

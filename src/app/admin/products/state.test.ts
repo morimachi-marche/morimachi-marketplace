@@ -4,6 +4,7 @@ import {
   ADMIN_EDITED_PRODUCTS_PATH,
   ADMIN_PRODUCT_CHECK_RESULTS,
   ADMIN_UNCHECKED_PRODUCTS_PATH,
+  adminProductAddHidePath,
   adminProductCheckMessage,
   adminProductHidePath,
   adminProductPath,
@@ -18,6 +19,7 @@ import {
 
 const PRODUCT_ID = "50000000-0000-4000-8000-00000000000a";
 const PRODUCER_ID = "30000000-0000-4000-8000-000000000001";
+const HIDE_RECORD_ID = "70000000-0000-4000-8000-000000000001";
 
 describe("adminProductsPath", () => {
   it("何も渡さないときは、一覧の道を返す", () => {
@@ -40,7 +42,7 @@ describe("adminProductsPath", () => {
 });
 
 describe("商品ごとの道", () => {
-  it("詳細、内容の確かめ、公開停止にするページ、解除するページの道を返す", () => {
+  it("詳細、内容の確かめ、公開停止にするページ、公開停止を追加するページ、1件を解除するページの道を返す", () => {
     expect(adminProductPath(PRODUCT_ID)).toBe(`/admin/products/${PRODUCT_ID}`);
     expect(adminProductPreviewPath(PRODUCT_ID)).toBe(
       `/admin/products/${PRODUCT_ID}/preview`,
@@ -48,8 +50,12 @@ describe("商品ごとの道", () => {
     expect(adminProductHidePath(PRODUCT_ID)).toBe(
       `/admin/products/${PRODUCT_ID}/visibility/hide`,
     );
-    expect(adminProductUnhidePath(PRODUCT_ID)).toBe(
-      `/admin/products/${PRODUCT_ID}/visibility/unhide`,
+    expect(adminProductAddHidePath(PRODUCT_ID)).toBe(
+      `/admin/products/${PRODUCT_ID}/visibility/add`,
+    );
+    // 解除するページは、解除する公開停止の記録の id を、アドレスに入れる(解除は、1件ずつ行う)。
+    expect(adminProductUnhidePath(PRODUCT_ID, HIDE_RECORD_ID)).toBe(
+      `/admin/products/${PRODUCT_ID}/visibility/unhide?hide=${HIDE_RECORD_ID}`,
     );
   });
 });
