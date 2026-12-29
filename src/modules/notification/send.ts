@@ -9,9 +9,11 @@ import {
   passwordResetMail,
   producerInvitationMail,
   producerPageHiddenMail,
+  producerPageHideUnresolvedMail,
   producerPageUnhiddenMail,
   productAdminNoteMail,
   productHiddenMail,
+  productHideUnresolvedMail,
   productUnhiddenMail,
   producerStripeRequirementsMail,
   registrationConfirmationMail,
@@ -80,6 +82,19 @@ export type RecipientReader = {
     to: string;
     productId: string;
     productName: string;
+    body: string;
+  } | null>;
+  // 中身は、修正が済んでいないことを伝えた記録に残した、商品の名前と内容と、その公開停止の理由である(IF-105)。
+  getProductHideUnresolvedRecipient(notificationId: string): Promise<{
+    to: string;
+    productId: string;
+    productName: string;
+    reason: string;
+    body: string;
+  } | null>;
+  getProducerPageHideUnresolvedRecipient(notificationId: string): Promise<{
+    to: string;
+    reason: string;
     body: string;
   } | null>;
 };
@@ -389,6 +404,45 @@ async function compose(
           `/producer/products/${recipient.productId}`,
           deps.siteUrl,
         ).toString(),
+      );
+    }
+    case "product_hide_unresolved": {
+      // 宛先は生産者である(表の決まり sent_notifications_kind_recipient_check)。中身は、通知の id で読む。
+      requireRecipient(notification.recipient_producer_id, notification);
+      const recipient = await deps.recipients.getProductHideUnresolvedRecipient(
+        notification.id,
+      );
+      if (!recipient) {
+        return recipient;
+      }
+      // 商品の更新の画面(SCR-038)。ログインしていないときは、ログインのページを経て、ここに戻る。
+      return productHideUnresolvedMail(
+        recipient.to,
+        recipient.productName,
+        recipient.reason,
+        recipient.body,
+        new URL(
+          `/producer/products/${recipient.productId}`,
+          deps.siteUrl,
+        ).toString(),
+      );
+    }
+    case "producer_page_hide_unresolved": {
+      // 宛先は生産者である(表の決まり sent_notifications_kind_recipient_check)。中身は、通知の id で読む。
+      requireRecipient(notification.recipient_producer_id, notification);
+      const recipient =
+        await deps.recipients.getProducerPageHideUnresolvedRecipient(
+          notification.id,
+        );
+      if (!recipient) {
+        return recipient;
+      }
+      // 生産者の情報の画面(SCR-039)。ログインしていないときは、ログインのページを経て、ここに戻る。
+      return producerPageHideUnresolvedMail(
+        recipient.to,
+        recipient.reason,
+        recipient.body,
+        new URL("/producer/profile", deps.siteUrl).toString(),
       );
     }
   }

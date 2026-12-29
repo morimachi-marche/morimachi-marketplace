@@ -134,6 +134,7 @@ async function EditProduct({
           }}
           savedMessage={copied ? null : message}
           published={published}
+          shownHideIds={hides.map((hide) => hide.recordId)}
           applicationFeePercent={applicationFeePercent}
           limits={productFormLimits}
         />

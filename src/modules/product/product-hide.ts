@@ -275,6 +275,10 @@ export type ProductHide = {
   recordId: string;
   reason: string;
   hiddenAt: string;
+  // 生産者が修正を報告し、管理者がまだ答えていないときの、報告した日時。ないときは null(Issue #478)。
+  fixReportedAt: string | null;
+  // 管理者が、修正が済んでいないことを最後に伝えたときの、内容と日時。ないときは null。
+  unresolvedNote: { body: string; sentAt: string } | null;
 };
 
 // 管理者が、商品の、解除されていない公開停止を読む(SCR-049 の、商品の詳細、解除のページ、「商品管理」のページ)。
@@ -302,14 +306,27 @@ export async function listProductOpenHides(
       recordId: row.id,
       reason: row.reason,
       hiddenAt: row.changed_at,
+      // データベースの関数が返す表の列は、型では空でないものとして作られる。空のことがある列を、null として扱う。
+      fixReportedAt: (row.fix_reported_at as string | null) ?? null,
+      unresolvedNote: toUnresolvedNote(
+        row.unresolved_body as string | null,
+        row.unresolved_sent_at as string | null,
+      ),
     });
     hides.set(row.product_id, list);
   }
   return hides;
 }
 
+function toUnresolvedNote(
+  body: string | null,
+  sentAt: string | null,
+): { body: string; sentAt: string } | null {
+  return body != null && sentAt != null ? { body, sentAt } : null;
+}
+
 // 生産者に示す、解除されていない公開停止の1件(SCR-037、SCR-038)。
-export type OwnProductHide = { reason: string; hiddenAt: string };
+export type OwnProductHide = ProductHide;
 
 // 生産者が、自分の公開停止の商品の、解除されていない公開停止を読む(SCR-037、SCR-038。FR-180)。
 // その人のセッションで読み、生産者の id でも絞る。商品の id ごとに、公開停止にした順に返す。記録がない商品は、返す値に入らない。
@@ -324,16 +341,35 @@ export async function listOwnProductOpenHides(
   if (ids.length === 0) {
     return hides;
   }
-  const { data, error } = await deps
-    .createUserClient(owner.accessToken)
+  const db = deps.createUserClient(owner.accessToken);
+  const { data, error } = await db
     .from("product_hide_records")
-    .select("id, product_id, action, reason, changed_at, hidden_record_id")
+    .select(
+      "id, product_id, action, reason, changed_at, hidden_record_id, fix_reported_at",
+    )
     .eq("producer_id", owner.producerId)
     .in("product_id", ids)
     .order("changed_at", { ascending: true });
   if (error) {
     throw error;
   }
+  // 管理者が、修正が済んでいないことを伝えた記録(Issue #478)。公開停止の1件ごとに、最後に伝えた内容を示す。
+  const notes = await db
+    .from("product_hide_unresolved_notes")
+    .select("hide_record_id, body, sent_at")
+    .eq("producer_id", owner.producerId)
+    .in("product_id", ids)
+    .order("sent_at", { ascending: true });
+  if (notes.error) {
+    throw notes.error;
+  }
+  // 古い順に読むため、あとの記録で上書きされ、最後に伝えた内容が残る。
+  const lastNotes = new Map(
+    notes.data.map((note) => [
+      note.hide_record_id,
+      { body: note.body, sentAt: note.sent_at },
+    ]),
+  );
   // 解除の記録から指されていない「公開停止にした」記録が、解除されていない公開停止である。
   const unhidden = new Set(data.map((row) => row.hidden_record_id));
   for (const row of data) {
@@ -341,10 +377,165 @@ export async function listOwnProductOpenHides(
       continue;
     }
     const list = hides.get(row.product_id) ?? [];
-    list.push({ reason: row.reason, hiddenAt: row.changed_at });
+    list.push({
+      recordId: row.id,
+      reason: row.reason,
+      hiddenAt: row.changed_at,
+      fixReportedAt: row.fix_reported_at,
+      unresolvedNote: lastNotes.get(row.id) ?? null,
+    });
     hides.set(row.product_id, list);
   }
   return hides;
+}
+
+// 生産者が、自分の公開停止の商品の修正を、管理者に報告した結果(FR-353)。
+// reported: 報告した。not_hidden: 公開停止でないか、画面が示していた公開停止が、すべて解除されている。
+// not_found: 自分の商品にない。not_producer: ログインを終えた、役割が外れていない生産者でない。
+export type ReportProductHideFixResult =
+  "reported" | "not_hidden" | "not_found" | "not_producer";
+
+// 生産者が、自分の公開停止の商品の修正を、管理者に報告する(SCR-038。FR-353)。商品を保存したあとに呼ぶ。
+// shownHideIds は、商品の更新の画面が示していた、解除されていない公開停止の記録の id である(フォームで受け取る)。
+// 報告した日時は、そのうち、今も解除されていない公開停止にだけ残る。画面を開いたあとに追加された公開停止には、残らない
+// (生産者が見ていない問題を、修正したと記録しないため)。形の違う id は、除く。
+// その人のセッションでデータベースを呼ぶ。だれの商品かは、データベースが、ログインの状態から決める。
+export async function reportProductHideFix(
+  deps: Pick<ProductHideDeps, "createUserClient">,
+  accessToken: string,
+  productId: string,
+  shownHideIds: string[],
+): Promise<ReportProductHideFixResult> {
+  if (!UUID_PATTERN.test(productId)) {
+    return "not_found";
+  }
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_report_hide_fix", {
+      p_product_id: productId,
+      p_shown_hide_ids: shownHideIds.filter((id) => UUID_PATTERN.test(id)),
+    });
+  if (error) {
+    throw error;
+  }
+  switch (data) {
+    case "reported":
+    case "not_hidden":
+    case "not_found":
+    case "not_producer":
+      return data;
+    default:
+      throw new Error(`修正を報告した結果が分かりません: ${data}`);
+  }
+}
+
+// 管理者が、修正が済んでいないことを伝えた結果(FR-354)。
+// sent: 伝えた。notificationIds の通知(IF-113)を、応答のあとに送る。
+// already_unhidden: その公開停止は、すでに解除されている。not_reported: その公開停止に、修正の報告がない(すでに伝えたときを含む)。
+// report_changed: 画面を開いたあとに、生産者が、もう一度報告した(確認していない修正に、済んでいないと答えない)。
+// removed: 役割が外れた生産者の商品。invalid_body: 内容が空か、長すぎる。not_found: 記録にない商品。
+// not_signed_in: この画面は、ログインを終えた管理者のセッションではない。
+export type SendHideUnresolvedResult =
+  | { status: "sent"; notificationIds: string[] }
+  | {
+      status:
+        | "already_unhidden"
+        | "not_reported"
+        | "report_changed"
+        | "removed"
+        | "invalid_body"
+        | "not_found"
+        | "not_signed_in";
+    };
+
+// 管理者が、商品の公開停止の1件について、修正が済んでいないことを、生産者に伝える(SCR-049。FR-354)。公開停止は、解除しない。
+// オーナーとスタッフの両方が使える。hideRecordId と fixReportedAt は、内容を入れるページが示していた、公開停止の記録の id と、
+// 報告の日時である(listProductOpenHides で読んだ値を、フォームで受け取る)。内容の形は、公開停止の理由と同じである。
+export async function sendProductHideUnresolved(
+  deps: Pick<ProductHideDeps, "db" | "getSignedInAccount">,
+  accessToken: string,
+  productId: string,
+  hideRecordId: string,
+  fixReportedAt: string,
+  bodyInput: string,
+): Promise<SendHideUnresolvedResult> {
+  const account = await deps.getSignedInAccount(accessToken);
+  if (account?.accountKind !== "admin") {
+    return { status: "not_signed_in" };
+  }
+  if (!UUID_PATTERN.test(productId)) {
+    return { status: "not_found" };
+  }
+  const body = normalizeProductHideReason(bodyInput);
+  if (body === null) {
+    return { status: "invalid_body" };
+  }
+  // 報告の日時は、フォームから受け取る。日時として読めない値は、データベースが誤りを返すため、先に除く
+  // (画面が示していた報告と、今の報告が違うときと、同じに扱う)。
+  if (Number.isNaN(Date.parse(fixReportedAt))) {
+    return { status: "report_changed" };
+  }
+  const { data, error } = await deps.db.rpc(
+    "product_admin_send_hide_unresolved",
+    {
+      p_session_id: account.sessionId,
+      p_auth_user_id: account.authUserId,
+      p_product_id: productId,
+      p_hide_record_id: UUID_PATTERN.test(hideRecordId)
+        ? hideRecordId
+        : MISSING_RECORD_ID,
+      p_fix_reported_at: fixReportedAt,
+      p_body: body,
+    },
+  );
+  if (error) {
+    throw error;
+  }
+  return toSendHideUnresolvedResult(data.status, data.notification_ids);
+}
+
+// データベースの関数の結果を、モジュールの結果に直す。
+function toSendHideUnresolvedResult(
+  status: string | null,
+  notificationIds: string[] | null,
+): SendHideUnresolvedResult {
+  switch (status) {
+    case "sent":
+      return { status: "sent", notificationIds: notificationIds ?? [] };
+    case "rejected":
+      return { status: "not_signed_in" };
+    case "already_unhidden":
+    case "not_reported":
+    case "report_changed":
+    case "removed":
+    case "invalid_body":
+    case "not_found":
+      return { status };
+    default:
+      throw new Error(
+        `修正が済んでいないことを伝えた結果が分かりません: ${status}`,
+      );
+  }
+}
+
+// 生産者が、自分の商品のうち、管理者が公開停止にしている商品を読む(お知らせのページ。SCR-073。FR-353)。
+// 商品ごとに1件で、名前だけを返す(公開停止が複数あっても、1件)。公開停止にした日時の古い順に返す。
+// その人のセッションで読み、生産者の id でも絞る(行ごとの決まりで、自分の商品だけが読める)。
+export async function listOwnHiddenProducts(
+  deps: Pick<ProductHideDeps, "createUserClient">,
+  owner: { accessToken: string; producerId: string },
+): Promise<{ productId: string; name: string | null }[]> {
+  const { data, error } = await deps
+    .createUserClient(owner.accessToken)
+    .from("products")
+    .select("id, name, hidden_at")
+    .eq("producer_id", owner.producerId)
+    .not("hidden_at", "is", null)
+    .order("hidden_at", { ascending: true });
+  if (error) {
+    throw error;
+  }
+  return data.map((row) => ({ productId: row.id, name: row.name }));
 }
 
 // 管理者の「商品」のページ(SCR-049)の1ページの件数。
@@ -438,6 +629,103 @@ export async function listAdminProducts(
       editedAt: (row.edited_at as string | null) ?? null,
     })),
     total: data[0]?.total_count ?? 0,
+  };
+}
+
+// 修正の報告があった商品を、報告の古い順に返す(SCR-049。FR-136)。ダッシュボードの件数から開いたときに、件数に入っている
+// 商品だけを並べる(countFixReported の products と同じ条件)。1ページ分(ADMIN_PRODUCTS_PAGE_SIZE)と、全体の件数を返す。
+// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときは、空の一覧になる。
+export async function listFixReportedProducts(
+  deps: Pick<ProductHideDeps, "createUserClient">,
+  accessToken: string,
+): Promise<AdminProductsPage> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_admin_list_fix_reported", {
+      p_limit: ADMIN_PRODUCTS_PAGE_SIZE,
+      p_offset: 0,
+    });
+  if (error) {
+    throw error;
+  }
+  return {
+    products: data.map((row) => ({
+      productId: row.id,
+      producerId: row.producer_id,
+      producerName: (row.producer_name as string | null) ?? null,
+      producerRemoved: row.producer_removed,
+      name: row.name,
+      photoPath: (row.photo_path as string | null) ?? null,
+      status: row.status === "archived" ? "archived" : "published",
+      salesStopped: row.sales_stopped,
+      stock: row.stock,
+      hiddenAt: (row.hidden_at as string | null) ?? null,
+      editedAt: (row.edited_at as string | null) ?? null,
+    })),
+    total: data[0]?.total_count ?? 0,
+  };
+}
+
+// ダッシュボード(SCR-046)の「対応が必要なもの」に示す、修正の報告があった商品の数(FR-136)。
+// 公開停止の件数ではなく、商品で数える(listFixReportedProducts の全体の件数と同じ)。
+// その人のセッションでデータベースを呼ぶ(AUTH-040)。ログインを終えた管理者でないときは、0 になる。
+export async function countFixReportedProducts(
+  deps: Pick<ProductHideDeps, "createUserClient">,
+  accessToken: string,
+): Promise<number> {
+  const { data, error } = await deps
+    .createUserClient(accessToken)
+    .rpc("product_admin_count_fix_reported");
+  if (error) {
+    throw error;
+  }
+  return data;
+}
+
+// 修正が済んでいないことを伝える通知(IF-113)の宛先と、伝える中身。中身は、記録から読む。
+// 商品の名前と内容は、記録したときの値である(送り直しでも同じ文面にするため。IF-105)。reason は、その公開停止の理由である。
+// 宛先は、生産者の会員のメールアドレスである。読めないとき(退会した会員)は null を返し、メールを送らない。
+export type ProductHideUnresolvedRecipient = {
+  to: string;
+  productId: string;
+  productName: string;
+  reason: string;
+  body: string;
+};
+
+export async function getProductHideUnresolvedRecipient(
+  deps: {
+    db: Db;
+    // 生産者のメールアドレスは「生産者」が読む(SYS-043)。
+    getProducerRecipient: (
+      producerId: string,
+    ) => Promise<{ to: string } | null>;
+  },
+  notificationId: string,
+): Promise<ProductHideUnresolvedRecipient | null> {
+  const { data: record, error } = await deps.db
+    .from("product_hide_unresolved_notes")
+    .select(
+      "body, product_id, product_name, producer_id, product_hide_records (reason)",
+    )
+    .eq("notification_id", notificationId)
+    .maybeSingle();
+  if (error) {
+    throw error;
+  }
+  if (!record?.product_hide_records) {
+    return null;
+  }
+  const recipient = await deps.getProducerRecipient(record.producer_id);
+  if (!recipient) {
+    return null;
+  }
+  return {
+    to: recipient.to,
+    productId: record.product_id,
+    productName: record.product_name,
+    reason: record.product_hide_records.reason,
+    body: record.body,
   };
 }
 

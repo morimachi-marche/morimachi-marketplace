@@ -133,6 +133,7 @@ export function ProductForm({
   initialTarget,
   savedMessage,
   published,
+  shownHideIds,
   applicationFeePercent,
   limits,
 }: {
@@ -145,6 +146,10 @@ export function ProductForm({
   savedMessage: string | null;
   // 公開した商品か、森びとが非公開にした商品。下書きに戻せず、受け渡しの方法を変えられない(FR-312)。
   published: boolean;
+  // 公開停止の商品では、この画面に示している、解除されていない公開停止の記録の id。公開停止でない商品では、空である。
+  // 公開停止の商品の保存のボタンは「保存して、修正を報告する」の1つで、保存と一緒に、修正を森町マルシェに報告する(Issue #478)。
+  // 報告は、示していた公開停止にだけ記録する(画面を開いたあとに追加された公開停止を、見ていないのに「修正した」と記録しないため)。
+  shownHideIds: string[];
   applicationFeePercent: number;
   limits: ProductFormLimits;
 }) {
@@ -206,6 +211,9 @@ export function ProductForm({
         <>
           <input type="hidden" name="productId" value={target.productId} />
           <input type="hidden" name="version" value={target.version} />
+          {shownHideIds.map((id) => (
+            <input key={id} type="hidden" name="shownHideId" value={id} />
+          ))}
         </>
       ) : null}
       <FormSection id="product-photo" number={1} title="写真">
@@ -683,7 +691,13 @@ export function ProductForm({
             disabled={busy}
             className={buttonClass({ fullWidth: true })}
           >
-            {submitLabel(pending, uploading, "変更を保存する")}
+            {submitLabel(
+              pending,
+              uploading,
+              shownHideIds.length > 0
+                ? "保存して、修正を報告する"
+                : "変更を保存する",
+            )}
           </button>
         ) : (
           <>

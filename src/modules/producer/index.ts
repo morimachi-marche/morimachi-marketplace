@@ -53,7 +53,7 @@ export type {
   ProducerDetail,
   ProducerSummary,
 } from "./management";
-export { isPaymentsStopped } from "./management";
+export { isPageFixReported, isPaymentsStopped } from "./management";
 export type {
   LegalNotice,
   LegalNoticeField,
@@ -213,6 +213,16 @@ export function countPaymentsStoppedProducers(
   );
 }
 
+// 管理者のダッシュボード(SCR-046)に示す、ページの修正の報告があった生産者の数(FR-136)。
+export function countPageFixReportedProducers(
+  accessToken: string,
+): Promise<number> {
+  return management.countPageFixReportedProducers(
+    { createUserClient },
+    accessToken,
+  );
+}
+
 // 生産者の詳細(SCR-048。FR-196、FR-279)。記録にない生産者には null を返す。
 export function getProducerDetail(
   accessToken: string,
@@ -265,6 +275,14 @@ export function getProducerStripeNoticeRecipient(notificationId: string) {
 // 生産者のページの公開停止と、解除した通知(IF-111)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProducerPageHideNoticeRecipient(notificationId: string) {
   return recipients.getProducerPageHideNoticeRecipient(
+    createReadDeps(),
+    notificationId,
+  );
+}
+
+// 生産者のページの公開停止で、修正が済んでいないことを伝える通知(IF-113)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+export function getProducerPageHideUnresolvedRecipient(notificationId: string) {
+  return recipients.getProducerPageHideUnresolvedRecipient(
     createReadDeps(),
     notificationId,
   );
@@ -357,6 +375,38 @@ export function listOwnProducerPageOpenHides(owner: {
   producerId: string;
 }): Promise<pageHide.OwnPageHide[]> {
   return pageHide.listOwnPageOpenHides({ createUserClient }, owner);
+}
+
+// 生産者が、自分の公開停止のページの修正を、管理者に報告する(SCR-039。FR-355)。
+// shownHideIds は、生産者の情報の画面が示していた公開停止の記録の id(listOwnProducerPageOpenHides の recordId)である。
+export function reportProducerPageHideFix(
+  accessToken: string,
+  shownHideIds: string[],
+): Promise<pageHide.ReportPageHideFixResult> {
+  return pageHide.reportPageHideFix(
+    { createUserClient },
+    accessToken,
+    shownHideIds,
+  );
+}
+
+// 管理者が、生産者のページの公開停止の1件について、修正が済んでいないことを、生産者に伝える(SCR-048。FR-356)。
+// hideRecordId と fixReportedAt は、内容を入れるページが示していた値(listProducerPageOpenHides の recordId と fixReportedAt)である。
+export function sendProducerPageHideUnresolved(
+  accessToken: string,
+  producerId: string,
+  hideRecordId: string,
+  fixReportedAt: string,
+  body: string,
+): Promise<pageHide.SendPageHideUnresolvedResult> {
+  return pageHide.sendPageHideUnresolved(
+    createPageHideDeps(),
+    accessToken,
+    producerId,
+    hideRecordId,
+    fixReportedAt,
+    body,
+  );
 }
 
 function createConsentDeps(): consent.ConsentDeps {

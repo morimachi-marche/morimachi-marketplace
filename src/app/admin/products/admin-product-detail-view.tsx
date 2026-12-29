@@ -19,6 +19,7 @@ import {
   adminProductHidePath,
   adminProductPreviewPath,
   adminProductUnhidePath,
+  adminProductUnresolvedPath,
   PRODUCT_HIDE_MESSAGES,
 } from "./state";
 
@@ -160,6 +161,9 @@ export function AdminProductDetailView({
               }
               unhidePath={(recordId) =>
                 adminProductUnhidePath(product.productId, recordId)
+              }
+              unresolvedPath={(recordId) =>
+                adminProductUnresolvedPath(product.productId, recordId)
               }
             />
             {!product.producerRemoved ? (

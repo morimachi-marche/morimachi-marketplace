@@ -393,6 +393,62 @@ export function listOwnProductOpenHides(
   );
 }
 
+// 森びとが、自分の公開停止の商品の修正を、管理者に報告する(SCR-038。FR-353)。商品を保存したあとに呼ぶ。
+// shownHideIds は、商品の更新の画面が示していた公開停止の記録の id(listOwnProductOpenHides の recordId)である。
+export function reportProductHideFix(
+  accessToken: string,
+  productId: string,
+  shownHideIds: string[],
+): Promise<productHide.ReportProductHideFixResult> {
+  return productHide.reportProductHideFix(
+    { createUserClient },
+    accessToken,
+    productId,
+    shownHideIds,
+  );
+}
+
+// 森びとが、自分の商品のうち、管理者が公開停止にしている商品(名前)を読む(お知らせのページ)。
+export function listOwnHiddenProducts(
+  owner: products.ProductOwner,
+): Promise<{ productId: string; name: string | null }[]> {
+  return productHide.listOwnHiddenProducts({ createUserClient }, owner);
+}
+
+// 管理者が、商品の公開停止の1件について、修正が済んでいないことを、森びとに伝える(SCR-049。FR-354)。
+// hideRecordId と fixReportedAt は、内容を入れるページが示していた値(listProductOpenHides の recordId と fixReportedAt)である。
+export function sendProductHideUnresolved(
+  accessToken: string,
+  productId: string,
+  hideRecordId: string,
+  fixReportedAt: string,
+  body: string,
+): Promise<productHide.SendHideUnresolvedResult> {
+  return productHide.sendProductHideUnresolved(
+    createProductHideDeps(),
+    accessToken,
+    productId,
+    hideRecordId,
+    fixReportedAt,
+    body,
+  );
+}
+
+// 修正の報告があった商品(SCR-049)。ダッシュボードの件数から開いたときに並べる。
+export function listFixReportedProducts(
+  accessToken: string,
+): Promise<productHide.AdminProductsPage> {
+  return productHide.listFixReportedProducts({ createUserClient }, accessToken);
+}
+
+// ダッシュボード(SCR-046)に示す、修正の報告があった商品の数。
+export function countFixReportedProducts(accessToken: string): Promise<number> {
+  return productHide.countFixReportedProducts(
+    { createUserClient },
+    accessToken,
+  );
+}
+
 // 管理者が、商品をさがす(SCR-049)。公開した商品と、管理者が公開停止にしている商品を返す。
 export function listAdminProducts(
   accessToken: string,
@@ -428,6 +484,14 @@ export function replaceHiddenProductPhotos() {
 // 商品の公開停止と、解除した通知(IF-082)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProductHideNoticeRecipient(notificationId: string) {
   return productHide.getProductHideNoticeRecipient(
+    { db: createAdminClient(), getProducerRecipient },
+    notificationId,
+  );
+}
+
+// 修正が済んでいないことを伝える通知(IF-113)の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+export function getProductHideUnresolvedRecipient(notificationId: string) {
+  return productHide.getProductHideUnresolvedRecipient(
     { db: createAdminClient(), getProducerRecipient },
     notificationId,
   );

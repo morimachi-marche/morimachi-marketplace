@@ -12,11 +12,13 @@ import { getAdminRecipient } from "@/modules/admin";
 import {
   getProducerInvitationRecipient,
   getProducerPageHideNoticeRecipient,
+  getProducerPageHideUnresolvedRecipient,
   getProducerStripeNoticeRecipient,
 } from "@/modules/producer";
 import {
   getProductAdminNoteRecipient,
   getProductHideNoticeRecipient,
+  getProductHideUnresolvedRecipient,
 } from "@/modules/product";
 
 import * as deliveryEvents from "./delivery-events";
@@ -46,6 +48,8 @@ function createDeps(): send.NotificationDeps {
       getProducerPageHideNoticeRecipient,
       getProductHideNoticeRecipient,
       getProductAdminNoteRecipient,
+      getProductHideUnresolvedRecipient,
+      getProducerPageHideUnresolvedRecipient,
     },
     recipientPolicy: {
       appEnv: process.env.APP_ENV,

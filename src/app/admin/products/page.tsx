@@ -9,6 +9,7 @@ import {
   listAdminProducts,
   listProductOpenHides,
   listNotedProducts,
+  listFixReportedProducts,
   listUncheckedProducts,
   productPhotoUrl,
 } from "@/modules/product";
@@ -81,6 +82,22 @@ async function Products({
       <AdminProductFilteredView
         filter="edited"
         noted={await listNotedProducts(accessToken, { onlyEdited: true })}
+        photoUrl={productPhotoUrl}
+      />
+    );
+  }
+  if (filter === "fix_reported") {
+    const reported = await listFixReportedProducts(accessToken);
+    return (
+      <AdminProductFilteredView
+        filter="fix_reported"
+        reported={reported}
+        hides={Object.fromEntries(
+          await listProductOpenHides(
+            accessToken,
+            reported.products.map((product) => product.productId),
+          ),
+        )}
         photoUrl={productPhotoUrl}
       />
     );

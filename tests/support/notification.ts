@@ -12,11 +12,15 @@ import { expiringLinkUrl } from "@/modules/account/expiring-link";
 import {
   getProducerInvitationRecipient,
   getProducerPageHideNoticeRecipient,
+  getProducerPageHideUnresolvedRecipient,
   getProducerRecipient,
   getProducerStripeNoticeRecipient,
 } from "@/modules/producer/notification-recipients";
 import { getProductAdminNoteRecipient } from "@/modules/product/product-check";
-import { getProductHideNoticeRecipient } from "@/modules/product/product-hide";
+import {
+  getProductHideNoticeRecipient,
+  getProductHideUnresolvedRecipient,
+} from "@/modules/product/product-hide";
 import type { MailSender } from "@/modules/notification/mail-sender";
 import type { NotificationDeps } from "@/modules/notification/send";
 import { createNotificationStore } from "@/modules/notification/store";
@@ -113,6 +117,20 @@ export function createTestNotificationDeps(
             getProducerRecipient: (producerId) =>
               getProducerRecipient(producerReadDeps, producerId),
           },
+          notificationId,
+        ),
+      getProductHideUnresolvedRecipient: (notificationId) =>
+        getProductHideUnresolvedRecipient(
+          {
+            db,
+            getProducerRecipient: (producerId) =>
+              getProducerRecipient(producerReadDeps, producerId),
+          },
+          notificationId,
+        ),
+      getProducerPageHideUnresolvedRecipient: (notificationId) =>
+        getProducerPageHideUnresolvedRecipient(
+          producerReadDeps,
           notificationId,
         ),
     },

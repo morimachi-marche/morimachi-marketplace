@@ -9,7 +9,15 @@ import { formatAdminDateTime } from "./products/admin-product-list-view";
 // 1件ずつ、公開停止にした日時と理由で見分ける。番号は付けない(解除すると、番号がずれるため)。
 
 // 解除されていない公開停止の1件。recordId は、「公開停止にした」記録の id で、解除するときに渡す。
-export type OpenHide = { recordId: string; reason: string; hiddenAt: string };
+// fixReportedAt は、森びとが修正を報告し、管理者がまだ答えていないときの、報告した日時(Issue #478)。
+// unresolvedNote は、管理者が、修正が済んでいないことを最後に伝えたときの、内容と日時。どちらも、ないときは null。
+export type OpenHide = {
+  recordId: string;
+  reason: string;
+  hiddenAt: string;
+  fixReportedAt: string | null;
+  unresolvedNote: { body: string; sentAt: string } | null;
+};
 
 // 公開停止の記録の1件(公開停止にした、解除した)。hiddenRecordId は、解除の記録が指す、解除した「公開停止にした」記録の id。
 export type HideRecordItem = {
@@ -41,18 +49,60 @@ export function ShownHide({
   );
 }
 
+// 森びとの修正の報告と、管理者が修正が済んでいないと伝えた内容(Issue #478)。公開停止の1件ごとに示す。
+// 報告がある公開停止には、札を出す(一覧の中で、確認が要るものを、すぐ見分けられるように)。
+export function HideFixStatus({
+  hide,
+}: {
+  hide: Pick<OpenHide, "fixReportedAt" | "unresolvedNote">;
+}) {
+  if (!hide.fixReportedAt && !hide.unresolvedNote) {
+    return null;
+  }
+  return (
+    <div className="mt-3 space-y-3 border-t border-border pt-3">
+      {hide.unresolvedNote ? (
+        <div>
+          <p className="text-note text-text-muted">
+            修正が済んでいないことを伝えた日時
+          </p>
+          <p>{formatAdminDateTime(hide.unresolvedNote.sentAt)}</p>
+          <p className="mt-1 break-words whitespace-pre-wrap">
+            {hide.unresolvedNote.body}
+          </p>
+        </div>
+      ) : null}
+      {hide.fixReportedAt ? (
+        <div>
+          <p>
+            <span className="inline-flex items-center rounded-full border border-warning bg-warning-surface px-3 py-0.5 text-note leading-normal font-bold text-warning">
+              修正の報告があります
+            </span>
+          </p>
+          <p className="mt-1 text-card text-text-muted">
+            報告した日時: {formatAdminDateTime(hide.fixReportedAt)}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // 解除されていない公開停止の一覧と、1件ごとの、解除の手続きへの入口。
 // 入口の言葉(解除の手続きに進む)は、理由を入れるページのボタン(この公開停止を解除する)と分ける。
 // 入口を押しただけでは、解除されないことが分かるようにするためである。
+// 修正の報告がある公開停止には、修正が済んでいないことを伝える手続きへの入口も置く(Issue #478)。
 export function OpenHideList({
   hides,
   afterAll,
   unhidePath,
+  unresolvedPath,
 }: {
   hides: OpenHide[];
   // すべて解除したときに起きること(1文)。
   afterAll: string;
   unhidePath: (recordId: string) => string;
+  unresolvedPath: (recordId: string) => string;
 }) {
   return (
     <>
@@ -67,6 +117,7 @@ export function OpenHideList({
             className="rounded-card border border-border p-3"
           >
             <ShownHide hide={hide} />
+            <HideFixStatus hide={hide} />
             <p className="mt-3">
               <Link
                 href={unhidePath(hide.recordId)}
@@ -75,6 +126,16 @@ export function OpenHideList({
                 解除の手続きに進む
               </Link>
             </p>
+            {hide.fixReportedAt ? (
+              <p className="mt-2">
+                <Link
+                  href={unresolvedPath(hide.recordId)}
+                  className={TEXT_LINK_CLASS}
+                >
+                  修正が済んでいないことを伝える手続きに進む
+                </Link>
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>

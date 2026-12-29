@@ -57,6 +57,7 @@ export const PROFILE_RESULTS = {
   page_publish_missing:
     "入っていない項目があるため、公開できませんでした。下の項目を入力して保存してください。",
   shop_saved: "店の情報と SNS を保存しました。",
+  page_fix_reported: "森町マルシェに修正を報告しました。確認をお待ちください。",
   shipping_origin_saved: "発送元の都道府県を保存しました。",
   yamato_credit_contract_saved:
     "ヤマト運輸との掛売り契約の有無を保存しました。",

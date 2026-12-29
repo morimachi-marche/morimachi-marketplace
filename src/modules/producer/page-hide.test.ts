@@ -10,6 +10,8 @@ import {
   normalizePageHideReason,
   PAGE_HIDE_REASON_MAX_LENGTH,
   type PageHideDeps,
+  reportPageHideFix,
+  sendPageHideUnresolved,
   toMissingPublishFields,
   unhidePage,
 } from "./page-hide";
@@ -40,7 +42,7 @@ function deps(
   options: {
     account?: SignedInAccount | null;
     db?: Result;
-    user?: Result;
+    user?: Result | Result[];
     replaceHiddenPhotos?: () => Promise<unknown>;
   } = {},
 ) {
@@ -50,12 +52,18 @@ function deps(
     }
     return options.db;
   });
+  // 並びを渡したときは、呼ばれるたびに、次の結果を返す。
+  const userResults = Array.isArray(options.user)
+    ? [...options.user]
+    : undefined;
+  const nextUser = async () =>
+    userResults ? userResults.shift() : (options.user as Result | undefined);
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
-    order: vi.fn(async () => options.user),
+    order: vi.fn(nextUser),
   };
-  const userRpc = vi.fn(async () => options.user);
+  const userRpc = vi.fn(nextUser);
   const from = vi.fn(() => query);
   const createUserClient = vi.fn(() => ({ rpc: userRpc, from }));
   const replaceHiddenPhotos = vi.fn(
@@ -392,11 +400,18 @@ describe("listPageOpenHides", () => {
             id: HIDE_RECORD_ID,
             reason: "利用規約に反する内容があります",
             changed_at: "2026-12-27T00:15:00Z",
+            // 修正の報告があり、前に、修正が済んでいないことを伝えている。
+            fix_reported_at: "2026-12-29T03:00:00Z",
+            unresolved_body: "紹介文の2行目が、まだ前のままです",
+            unresolved_sent_at: "2026-12-28T05:00:00Z",
           },
           {
             id: OTHER_HIDE_RECORD_ID,
             reason: "カバー画像に、ほかの人が写っています",
             changed_at: "2026-12-29T00:15:00Z",
+            fix_reported_at: null,
+            unresolved_body: null,
+            unresolved_sent_at: null,
           },
         ],
         error: null,
@@ -407,11 +422,18 @@ describe("listPageOpenHides", () => {
         recordId: HIDE_RECORD_ID,
         reason: "利用規約に反する内容があります",
         hiddenAt: "2026-12-27T00:15:00Z",
+        fixReportedAt: "2026-12-29T03:00:00Z",
+        unresolvedNote: {
+          body: "紹介文の2行目が、まだ前のままです",
+          sentAt: "2026-12-28T05:00:00Z",
+        },
       },
       {
         recordId: OTHER_HIDE_RECORD_ID,
         reason: "カバー画像に、ほかの人が写っています",
         hiddenAt: "2026-12-29T00:15:00Z",
+        fixReportedAt: null,
+        unresolvedNote: null,
       },
     ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
@@ -547,47 +569,86 @@ describe("listOwnPageOpenHides", () => {
       query,
       createUserClient,
     } = deps({
-      user: {
-        data: [
-          {
-            id: HIDE_RECORD_ID,
-            action: "hidden",
-            reason: "解除された理由",
-            changed_at: "2026-12-20T01:00:00Z",
-            hidden_record_id: null,
-          },
-          {
-            id: UNHIDE_RECORD_ID,
-            action: "unhidden",
-            reason: "修正を確認した",
-            changed_at: "2026-12-21T01:00:00Z",
-            hidden_record_id: HIDE_RECORD_ID,
-          },
-          {
-            id: OTHER_HIDE_RECORD_ID,
-            action: "hidden",
-            reason: "1件目の理由",
-            changed_at: "2026-12-27T01:00:00Z",
-            hidden_record_id: null,
-          },
-          {
-            id: "70000000-0000-4000-8000-000000000004",
-            action: "hidden",
-            reason: "2件目の理由",
-            changed_at: "2026-12-29T01:00:00Z",
-            hidden_record_id: null,
-          },
-        ],
-        error: null,
-      },
+      user: [
+        {
+          data: [
+            {
+              id: HIDE_RECORD_ID,
+              action: "hidden",
+              reason: "解除された理由",
+              changed_at: "2026-12-20T01:00:00Z",
+              hidden_record_id: null,
+              fix_reported_at: "2026-12-20T05:00:00Z",
+            },
+            {
+              id: UNHIDE_RECORD_ID,
+              action: "unhidden",
+              reason: "修正を確認した",
+              changed_at: "2026-12-21T01:00:00Z",
+              hidden_record_id: HIDE_RECORD_ID,
+              fix_reported_at: null,
+            },
+            {
+              id: OTHER_HIDE_RECORD_ID,
+              action: "hidden",
+              reason: "1件目の理由",
+              changed_at: "2026-12-27T01:00:00Z",
+              hidden_record_id: null,
+              fix_reported_at: null,
+            },
+            {
+              id: "70000000-0000-4000-8000-000000000004",
+              action: "hidden",
+              reason: "2件目の理由",
+              changed_at: "2026-12-29T01:00:00Z",
+              hidden_record_id: null,
+              fix_reported_at: "2026-12-30T01:00:00Z",
+            },
+          ],
+          error: null,
+        },
+        // 修正が済んでいないことを伝えた記録(古い順)。1件目の理由には2回伝えていて、あとの内容を示す。
+        {
+          data: [
+            {
+              hide_record_id: OTHER_HIDE_RECORD_ID,
+              body: "前に伝えた内容",
+              sent_at: "2026-12-27T05:00:00Z",
+            },
+            {
+              hide_record_id: OTHER_HIDE_RECORD_ID,
+              body: "最後に伝えた内容",
+              sent_at: "2026-12-28T05:00:00Z",
+            },
+          ],
+          error: null,
+        },
+      ],
     });
 
     // 解除された公開停止と、解除の記録の理由は、返さない。
     expect(await listOwnPageOpenHides(d, owner)).toEqual([
-      { reason: "1件目の理由", hiddenAt: "2026-12-27T01:00:00Z" },
-      { reason: "2件目の理由", hiddenAt: "2026-12-29T01:00:00Z" },
+      {
+        recordId: OTHER_HIDE_RECORD_ID,
+        reason: "1件目の理由",
+        hiddenAt: "2026-12-27T01:00:00Z",
+        fixReportedAt: null,
+        unresolvedNote: {
+          body: "最後に伝えた内容",
+          sentAt: "2026-12-28T05:00:00Z",
+        },
+      },
+      {
+        recordId: "70000000-0000-4000-8000-000000000004",
+        reason: "2件目の理由",
+        hiddenAt: "2026-12-29T01:00:00Z",
+        fixReportedAt: "2026-12-30T01:00:00Z",
+        unresolvedNote: null,
+      },
     ]);
     expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(from).toHaveBeenCalledWith("producer_page_hide_unresolved_notes");
+    expect(query.order).toHaveBeenCalledWith("sent_at", { ascending: true });
     expect(from).toHaveBeenCalledWith("producer_page_hide_records");
     // 行ごとの決まりに任せず、生産者の id でも絞る。
     expect(query.eq).toHaveBeenCalledWith("producer_id", PRODUCER_ID);
@@ -607,6 +668,169 @@ describe("listOwnPageOpenHides", () => {
     await expect(
       listOwnPageOpenHides(deps({ user: { data: null, error } }).deps, owner),
     ).rejects.toBe(error);
+    // 伝えた記録の読み取りの誤りも、投げる。
+    await expect(
+      listOwnPageOpenHides(
+        deps({
+          user: [
+            { data: [], error: null },
+            { data: null, error },
+          ],
+        }).deps,
+        owner,
+      ),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("reportPageHideFix(FR-355)", () => {
+  it("その人のアクセストークンで、画面が示していた公開停止の id(形の合うものだけ)を渡して、報告の関数を呼ぶ", async () => {
+    const {
+      deps: d,
+      userRpc,
+      createUserClient,
+    } = deps({ user: { data: "reported", error: null } });
+    expect(
+      await reportPageHideFix(d, ACCESS_TOKEN, [
+        HIDE_RECORD_ID,
+        "not-a-uuid",
+        OTHER_HIDE_RECORD_ID,
+      ]),
+    ).toBe("reported");
+    expect(createUserClient).toHaveBeenCalledWith(ACCESS_TOKEN);
+    expect(userRpc).toHaveBeenCalledWith("producer_report_page_hide_fix", {
+      p_shown_hide_ids: [HIDE_RECORD_ID, OTHER_HIDE_RECORD_ID],
+    });
+  });
+
+  it.each(["not_hidden", "not_producer"] as const)(
+    "%s を、そのまま返す",
+    async (status) => {
+      const { deps: d } = deps({ user: { data: status, error: null } });
+      expect(await reportPageHideFix(d, ACCESS_TOKEN, [HIDE_RECORD_ID])).toBe(
+        status,
+      );
+    },
+  );
+
+  it("知らない結果と、呼び出しの誤りは、投げる", async () => {
+    const unknown = deps({ user: { data: "done", error: null } });
+    await expect(
+      reportPageHideFix(unknown.deps, ACCESS_TOKEN, []),
+    ).rejects.toThrow("done");
+    const failed = deps({ user: { data: null, error: new Error("呼べない") } });
+    await expect(
+      reportPageHideFix(failed.deps, ACCESS_TOKEN, []),
+    ).rejects.toThrow("呼べない");
+  });
+});
+
+describe("sendPageHideUnresolved(FR-356)", () => {
+  const REPORTED_AT = "2026-12-29T03:00:00.123456+00:00";
+  const send = (
+    d: PageHideDeps,
+    overrides: {
+      producerId?: string;
+      hideRecordId?: string;
+      fixReportedAt?: string;
+      body?: string;
+    } = {},
+  ) =>
+    sendPageHideUnresolved(
+      d,
+      ACCESS_TOKEN,
+      overrides.producerId ?? PRODUCER_ID,
+      overrides.hideRecordId ?? HIDE_RECORD_ID,
+      overrides.fixReportedAt ?? REPORTED_AT,
+      overrides.body ?? " 紹介文の2行目が、\r\nまだ前のままです ",
+    );
+
+  it("この画面のセッション、生産者、公開停止の記録、画面が示していた報告の日時、形を直した内容で、シークレットキーの関数を呼び、通知の id を返す", async () => {
+    const { deps: d, rpc } = deps({ db: result("sent", [NOTIFICATION_ID]) });
+    expect(await send(d)).toEqual({
+      status: "sent",
+      notificationIds: [NOTIFICATION_ID],
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "producer_admin_send_page_hide_unresolved",
+      {
+        p_session_id: admin.sessionId,
+        p_auth_user_id: admin.authUserId,
+        p_producer_id: PRODUCER_ID,
+        p_hide_record_id: HIDE_RECORD_ID,
+        p_fix_reported_at: REPORTED_AT,
+        p_body: "紹介文の2行目が、\nまだ前のままです",
+      },
+    );
+  });
+
+  it("通知の id がない結果(null)は、空の並びにする", async () => {
+    const { deps: d } = deps({ db: result("sent", null) });
+    expect(await send(d)).toEqual({ status: "sent", notificationIds: [] });
+  });
+
+  it("ログインを終えた管理者の画面でないときは、データベースを呼ばずに断る", async () => {
+    for (const account of [
+      null,
+      { ...admin, accountKind: "member" } as SignedInAccount,
+    ]) {
+      const { deps: d, rpc } = deps({ account });
+      expect(await send(d)).toEqual({ status: "not_signed_in" });
+      expect(rpc).not.toHaveBeenCalled();
+    }
+  });
+
+  it("形の違う生産者の id、空か長すぎる内容、日時として読めない報告の日時は、データベースを呼ばずに返す", async () => {
+    const { deps: d, rpc } = deps();
+    expect(await send(d, { producerId: "x" })).toEqual({ status: "not_found" });
+    expect(await send(d, { body: "  " })).toEqual({ status: "invalid_body" });
+    expect(
+      await send(d, { body: "あ".repeat(PAGE_HIDE_REASON_MAX_LENGTH + 1) }),
+    ).toEqual({ status: "invalid_body" });
+    expect(await send(d, { fixReportedAt: "きのう" })).toEqual({
+      status: "report_changed",
+    });
+    expect(await send(d, { fixReportedAt: "" })).toEqual({
+      status: "report_changed",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("形の違う公開停止の記録の id は、ない記録の id に置き換えて渡す", async () => {
+    const { deps: d, rpc } = deps({ db: result("already_unhidden") });
+    expect(await send(d, { hideRecordId: "x" })).toEqual({
+      status: "already_unhidden",
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "producer_admin_send_page_hide_unresolved",
+      expect.objectContaining({
+        p_hide_record_id: "00000000-0000-0000-0000-000000000000",
+      }),
+    );
+  });
+
+  it.each([
+    "already_unhidden",
+    "not_reported",
+    "report_changed",
+    "removed",
+    "invalid_body",
+    "not_found",
+  ] as const)("%s を、そのまま返す", async (status) => {
+    const { deps: d } = deps({ db: result(status) });
+    expect(await send(d)).toEqual({ status });
+  });
+
+  it("データベースの関数が、ログインを終えた管理者でないと断ったときは、not_signed_in を返す", async () => {
+    const { deps: d } = deps({ db: result("rejected") });
+    expect(await send(d)).toEqual({ status: "not_signed_in" });
+  });
+
+  it("知らない結果と、呼び出しの誤りは、投げる", async () => {
+    const unknown = deps({ db: result("done") });
+    await expect(send(unknown.deps)).rejects.toThrow("done");
+    const failed = deps({ db: { data: null, error: new Error("呼べない") } });
+    await expect(send(failed.deps)).rejects.toThrow("呼べない");
   });
 });
 

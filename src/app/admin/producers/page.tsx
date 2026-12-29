@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
 import { Card } from "@/components/card";
 import {
+  isPageFixReported,
   isPaymentsStopped,
   listOpenProducerInvitations,
   listProducers,
@@ -14,7 +15,11 @@ import { adminAccessToken } from "../access-token";
 import { cancelInvitation, resendInvitation } from "./actions";
 import { InvitationForm } from "./invitation-form";
 import { ProducerList } from "./producer-list-view";
-import { INVITATION_RESULTS, PAYMENTS_STOPPED_FILTER } from "./state";
+import {
+  INVITATION_RESULTS,
+  PAGE_FIX_REPORTED_FILTER,
+  PAYMENTS_STOPPED_FILTER,
+} from "./state";
 
 export const metadata: Metadata = {
   title: "森びと管理",
@@ -53,7 +58,15 @@ async function Producers({
     return (
       <ProducerList
         producers={producers.filter(isPaymentsStopped)}
-        stoppedOnly
+        only="payments_stopped"
+      />
+    );
+  }
+  if (filter === PAGE_FIX_REPORTED_FILTER) {
+    return (
+      <ProducerList
+        producers={producers.filter(isPageFixReported)}
+        only="page_fix_reported"
       />
     );
   }
@@ -73,7 +86,7 @@ async function Producers({
         </p>
       )}
 
-      <ProducerList producers={producers} stoppedOnly={false} />
+      <ProducerList producers={producers} only={null} />
 
       <section aria-labelledby="producer-invitation-heading" className="mt-10">
         <h2

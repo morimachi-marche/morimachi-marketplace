@@ -637,6 +637,8 @@ describe("sendNotification", () => {
       getProducerPageHideNoticeRecipient: async () => null,
       getProductHideNoticeRecipient: async () => null,
       getProductAdminNoteRecipient: async () => null,
+      getProductHideUnresolvedRecipient: async () => null,
+      getProducerPageHideUnresolvedRecipient: async () => null,
     };
 
     expect(await sendNotification(deps, application.notificationId)).toBe(

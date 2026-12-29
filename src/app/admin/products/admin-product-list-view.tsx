@@ -88,10 +88,7 @@ export function AdminProductListView({
   // 管理者が公開停止にしている商品(公開停止にした日時の新しい順)。
   hidden: AdminProductSummary[];
   // 公開停止にしている商品の、解除していない公開停止(商品の id ごと。公開停止にした順)。
-  hides: Record<
-    string,
-    { recordId: string; reason: string; hiddenAt: string }[]
-  >;
+  hides: OpenHidesByProduct;
   // さがした結果の、このページの商品と、全体の件数。
   products: AdminProductSummary[];
   total: number;
@@ -138,27 +135,12 @@ export function AdminProductListView({
             <p className="mt-4">
               森びとが内容を修正したら、確かめてから、公開停止を解除してください。
             </p>
-            <ul aria-label="公開停止にしている商品" className="mt-4 space-y-3">
-              {hidden.map((product) => (
-                <li
-                  key={product.productId}
-                  className="rounded-card border border-border p-3"
-                >
-                  <ProductRow
-                    product={product}
-                    photoUrl={photoUrl}
-                    badge={adminProductBadge(product)}
-                  />
-                  {product.editedAt ? (
-                    <Notice kind="info" role="note" className="mt-3">
-                      森びとが、公開停止のあとに編集しました(
-                      {formatAdminDateTime(product.editedAt)})
-                    </Notice>
-                  ) : null}
-                  <OpenHides hides={hides[product.productId] ?? []} />
-                </li>
-              ))}
-            </ul>
+            <HiddenProductList
+              label="公開停止にしている商品"
+              products={hidden}
+              hides={hides}
+              photoUrl={photoUrl}
+            />
           </>
         )}
       </section>
@@ -245,6 +227,17 @@ export function AdminProductListView({
   );
 }
 
+// 商品の id ごとの、解除していない公開停止(公開停止にした順)。
+export type OpenHidesByProduct = Record<
+  string,
+  {
+    recordId: string;
+    reason: string;
+    hiddenAt: string;
+    fixReportedAt: string | null;
+  }[]
+>;
+
 type Unchecked = { products: UncheckedProduct[]; total: number };
 type Noted = { products: NotedProduct[]; total: number };
 
@@ -255,6 +248,12 @@ export function AdminProductFilteredView(
   props: { photoUrl: (path: string) => string } & (
     | { filter: "unchecked"; unchecked: Unchecked }
     | { filter: "edited"; noted: Noted }
+    // 修正の報告があった商品(Issue #478)。reported は、報告の古い順。hides は、その商品の、解除していない公開停止。
+    | {
+        filter: "fix_reported";
+        reported: { products: AdminProductSummary[]; total: number };
+        hides: OpenHidesByProduct;
+      }
   ),
 ) {
   return (
@@ -268,6 +267,32 @@ export function AdminProductFilteredView(
           unchecked={props.unchecked}
           photoUrl={props.photoUrl}
         />
+      ) : props.filter === "fix_reported" ? (
+        <section aria-labelledby="fix-reported-heading" className="mt-8">
+          <h2 id="fix-reported-heading" className="font-heading text-heading">
+            公開停止の修正の報告があった商品(
+            {props.reported.total.toLocaleString("ja-JP")})
+          </h2>
+          {props.reported.total === 0 ? (
+            <p className="mt-4">修正の報告があった商品はありません。</p>
+          ) : (
+            <>
+              <p className="mt-4">
+                商品を開いて、内容を確かめてから、公開停止を解除するか、修正が済んでいないことを伝えてください。
+              </p>
+              <HiddenProductList
+                label="公開停止の修正の報告があった商品"
+                products={props.reported.products}
+                hides={props.hides}
+                photoUrl={props.photoUrl}
+              />
+              <MoreCount
+                total={props.reported.total}
+                shown={props.reported.products.length}
+              />
+            </>
+          )}
+        </section>
       ) : (
         <NotedSection
           noted={props.noted}
@@ -410,14 +435,63 @@ function MoreCount({ total, shown }: { total: number; shown: number }) {
   ) : null;
 }
 
-// 公開停止にしている商品の、解除していない公開停止(FR-348)。1件ごとに、公開停止にした日時と理由を示す。
-function OpenHides({
+// 公開停止にしている商品の並び(FR-348)。「公開停止にしている商品」と、修正の報告があった商品だけの表示で、同じ形で使う。
+function HiddenProductList({
+  label,
+  products,
   hides,
+  photoUrl,
 }: {
-  hides: { recordId: string; reason: string; hiddenAt: string }[];
+  label: string;
+  products: AdminProductSummary[];
+  hides: OpenHidesByProduct;
+  photoUrl: (path: string) => string;
 }) {
   return (
+    <ul aria-label={label} className="mt-4 space-y-3">
+      {products.map((product) => (
+        <li
+          key={product.productId}
+          className="rounded-card border border-border p-3"
+        >
+          <ProductRow
+            product={product}
+            photoUrl={photoUrl}
+            badge={adminProductBadge(product)}
+          />
+          {product.editedAt ? (
+            <Notice kind="info" role="note" className="mt-3">
+              森びとが、公開停止のあとに編集しました(
+              {formatAdminDateTime(product.editedAt)})
+            </Notice>
+          ) : null}
+          <OpenHides hides={hides[product.productId] ?? []} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// 公開停止にしている商品の、解除していない公開停止(FR-348)。1件ごとに、公開停止にした日時と理由を示す。
+// 修正の報告がある商品には、札と、最後に報告した日時を、商品ごとに1つだけ示す(Issue #478)。
+function OpenHides({ hides }: { hides: OpenHidesByProduct[string] }) {
+  const lastReportedAt = hides
+    .map((hide) => hide.fixReportedAt)
+    .filter((value) => value !== null)
+    .sort()
+    .at(-1);
+  return (
     <>
+      {lastReportedAt ? (
+        <p className="mt-3">
+          <span className="inline-flex items-center rounded-full border border-warning bg-warning-surface px-3 py-0.5 text-note leading-normal font-bold text-warning">
+            修正の報告があります
+          </span>
+          <span className="mt-1 block text-card text-text-muted">
+            最後に報告した日時: {formatAdminDateTime(lastReportedAt)}
+          </span>
+        </p>
+      ) : null}
       <p className="mt-3 font-bold">
         解除していない公開停止({hides.length.toLocaleString("ja-JP")}件)
       </p>

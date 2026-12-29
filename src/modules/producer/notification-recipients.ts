@@ -157,6 +157,41 @@ export async function getProducerPageHideNoticeRecipient(
   };
 }
 
+// 生産者のページの公開停止で、修正が済んでいないことを伝える通知(IF-113)の宛先と、伝える中身。中身は、記録から読む。
+// reason は、その公開停止の理由、body は、管理者が入れた内容である(送り直しでも同じ文面にするため。IF-105)。
+// 宛先は、生産者の会員のメールアドレスである。会員を読めないとき(退会した会員)は null を返し、メールを送らない。
+export type ProducerPageHideUnresolvedRecipient = {
+  to: string;
+  reason: string;
+  body: string;
+};
+
+export async function getProducerPageHideUnresolvedRecipient(
+  deps: ProducerReadDeps,
+  notificationId: string,
+): Promise<ProducerPageHideUnresolvedRecipient | null> {
+  const { data: record, error } = await deps.db
+    .from("producer_page_hide_unresolved_notes")
+    .select("body, producers (member_id), producer_page_hide_records (reason)")
+    .eq("notification_id", notificationId)
+    .maybeSingle();
+  if (error) {
+    throw error;
+  }
+  if (!record?.producers || !record.producer_page_hide_records) {
+    return null;
+  }
+  const recipient = await deps.getMemberRecipient(record.producers.member_id);
+  if (!recipient) {
+    return null;
+  }
+  return {
+    to: recipient.to,
+    reason: record.producer_page_hide_records.reason,
+    body: record.body,
+  };
+}
+
 // 生産者に送る通知の宛先。ほかのモジュールが持つ通知(商品の公開停止と、解除した通知。IF-082)が、宛先を読むのに使う(SYS-043)。
 // 宛先は、生産者の会員のメールアドレスである。記録にない生産者と、会員を読めないとき(退会した会員)は null を返す。
 export async function getProducerRecipient(

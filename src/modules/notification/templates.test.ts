@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   producerInvitationMail,
   producerPageHiddenMail,
+  producerPageHideUnresolvedMail,
   producerPageUnhiddenMail,
   producerStripeRequirementsMail,
   productAdminNoteMail,
   productHiddenMail,
+  productHideUnresolvedMail,
   productUnhiddenMail,
   secondFactorAllRemovedMail,
   secondFactorRemovedMail,
@@ -275,6 +277,54 @@ describe("productAdminNoteMail", () => {
     );
     expect(mail.text).toContain(productUrl);
     expect(mail.text).not.toContain("公開停止");
+  });
+});
+
+// 修正が済んでいないことを伝える通知(IF-113)の文面。理由と内容は、記録に残した値である(IF-105)。
+describe("productHideUnresolvedMail と producerPageHideUnresolvedMail", () => {
+  it("商品の名前、どの公開停止についてか(理由)、まだ済んでいない点、解除していないこと、報告のしかた、商品の更新の画面へのリンクを書く(FR-354)", () => {
+    const productUrl = "https://example.com/producer/products/p1";
+    const mail = productHideUnresolvedMail(
+      "p@example.com",
+      "平飼い たまご 10個",
+      "写真が、ほかのサイトの写真と同じです。",
+      "2枚目の写真が、\nまだ前のままです。",
+      productUrl,
+    );
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「平飼い たまご 10個」の修正が、まだ済んでいません",
+    );
+    expect(mail.text).toContain("解除していません。");
+    expect(mail.text).toContain(
+      "公開停止の理由:\n写真が、ほかのサイトの写真と同じです。\n\nまだ済んでいない点:\n2枚目の写真が、\nまだ前のままです。",
+    );
+    // 商品の編集の画面は、保存と報告が、1つのボタンである。
+    expect(mail.text).toContain("「保存して、修正を報告する」");
+    expect(mail.text).toContain(productUrl);
+  });
+
+  it("森びとのページでは、理由、まだ済んでいない点、保存したあとに報告すること、森びとの情報の画面へのリンクを書く(FR-356)", () => {
+    const profileUrl = "https://example.com/producer/profile";
+    const mail = producerPageHideUnresolvedMail(
+      "p@example.com",
+      "紹介文に、ほかの店を悪く言う文があります。",
+      "2行目が、まだ前のままです。",
+      profileUrl,
+    );
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】あなたのページの修正が、まだ済んでいません",
+    );
+    expect(mail.text).toContain("解除していません。");
+    expect(mail.text).toContain(
+      "公開停止の理由:\n紹介文に、ほかの店を悪く言う文があります。\n\nまだ済んでいない点:\n2行目が、まだ前のままです。",
+    );
+    // 森びとの情報の画面は、保存と報告のボタンが分かれている。
+    expect(mail.text).toContain("保存したあと、ページの上の「修正を報告する」");
+    expect(mail.text).toContain(profileUrl);
   });
 });
 
