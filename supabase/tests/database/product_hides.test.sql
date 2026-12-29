@@ -2,7 +2,7 @@
 -- 公開停止は、問題1件ごとの記録で、1つの商品が、同時に複数持てる(Issue #492)。
 -- ログインしている人のリクエストは、ロールを authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(228);
+select plan(229);
 
 -- 表と関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -611,8 +611,13 @@ select is(pg_temp.found(true), 'fig', '公開停止のまま非公開にした�
 select is(pg_temp.found(false, 1), 'apple,banana,fig', '公開停止の商品は、非公開でも、さがした結果に出る');
 reset role;
 select is(
-  (pg_temp.hide('o', 'fig', '別の理由')).status, 'not_published',
-  '公開停止のまま、生産者が非公開にした商品には、公開停止を追加しない(公開停止にできる条件は、追加するときも同じである)'
+  (pg_temp.hide('o', 'fig', '別の理由')).status, 'hide_added',
+  '公開停止のまま、生産者が非公開にした商品にも、公開停止を追加できる(解除したあとに、生産者が公開に戻せるため)'
+);
+select is(
+  (pg_temp.unhide_shown('o', 'fig', (select id from public.product_hide_records
+    where product_id = pg_temp.pid('fig') and reason = '別の理由'), '理由')).status,
+  'unhidden_one', '非公開の商品に追加した公開停止も、1件だけを解除できる'
 );
 select is(
   (select hidden_at is not null from public.products where name = 'fig'), true, '非公開にしても、公開停止のままである'
@@ -620,7 +625,7 @@ select is(
 select is((pg_temp.unhide('s', 'fig', '理由')).status, 'unhidden', 'スタッフが、非公開の商品の公開停止を解除できる');
 select row_eq(
   $$select restored_status, restored_sales_stopped from public.product_hide_records
-    where product_id = pg_temp.pid('fig') and action = 'unhidden'$$,
+    where product_id = pg_temp.pid('fig') and action = 'unhidden' and open_hides_after = 0$$,
   row('archived'::text, false),
   '解除したときに、生産者が商品を非公開にしていること(状態は archived)と、販売を止めていないことを記録する(通知に、戻し方を書くため)'
 );

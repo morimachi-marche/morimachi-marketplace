@@ -280,9 +280,10 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
     }),
   ).toBeVisible();
   await expect(
+    // 商品の中に、公開停止の理由の並びもあるため、商品の並びの直下だけを数える。
     visibleMain(producerPage)
       .getByRole("list", { name: "公開停止", exact: true })
-      .getByRole("listitem"),
+      .locator("> li"),
   ).toHaveCount(1);
   await expect(item.getByRole("button")).toHaveCount(0);
   const otherItem = visibleMain(producerPage)
@@ -437,7 +438,25 @@ test("公開停止の商品に、別の理由の公開停止を追加できる�
   await page.getByRole("button", { name: hideButton, exact: true }).click();
   await expect(page).toHaveURL(/\?result=hidden$/);
 
+  // 商品を、非公開か公開にする。森びとの画面には、公開停止の間、この操作を出さないため、データベースに直接接続して変える。
+  async function setStatus(status: "archived" | "published"): Promise<void> {
+    const sql = openTestDatabase();
+    try {
+      await sql`update public.products set status = ${status} where id = ${productId}`;
+    } finally {
+      await sql.end();
+    }
+  }
+
   // 公開停止の商品に、別の理由の公開停止を追加する。追加するページは、すでに公開停止であることを示す。
+  // 公開停止の間に非公開になった商品にも、追加できる(解除したあとに、森びとが公開に戻せるため)。
+  await setStatus("archived");
+  await page.reload();
+  await expect(
+    visibleMain(page).getByText(
+      "すべて解除しても、森びとが非公開にしているため、商品は、お客さんに表示されません。",
+    ),
+  ).toBeVisible();
   await page.getByRole("link", { name: addLink, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${detailPath}/visibility/add$`));
   await expect(
@@ -448,6 +467,7 @@ test("公開停止の商品に、別の理由の公開停止を追加できる�
   await page.getByLabel("理由").fill(secondReason);
   await page.getByRole("button", { name: addButton, exact: true }).click();
   await expect(page).toHaveURL(/\?result=hide_added$/);
+  await setStatus("published");
   await expect(
     page.getByRole("status").filter({ hasText: "公開停止を追加しました。" }),
   ).toBeVisible();

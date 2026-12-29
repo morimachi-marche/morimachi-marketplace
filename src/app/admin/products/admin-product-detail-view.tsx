@@ -43,7 +43,8 @@ export type AdminProductDetail = {
 // 公開停止は、問題1件ごとの記録で、1つの商品が、同時に複数持てる(Issue #492)。解除していない公開停止を、1件ずつ、
 // 日時と理由とともに示し、1件ごとに、解除の手続きへの入口を置く。公開停止の商品には、別の理由の公開停止を追加できる。
 // 公開停止にする操作、追加する操作、解除する操作は、オーナーとスタッフの両方が使える。理由を入れるページを経てから変える。
-// 森びとが非公開にした商品と、役割が外れた森びとの商品では、公開停止にする入口と、追加する入口を示さない(お客さんに見えていないため)。
+// 森びとが非公開にした商品と、役割が外れた森びとの商品では、公開停止にする入口を示さない(お客さんに見えていないため)。
+// 公開停止のまま森びとが非公開にした商品では、追加する入口を示す(解除したあとに、森びとが公開に戻せるため)。
 // 公開停止のまま森びとが非公開にした商品と、公開停止のまま役割が外れた森びとの商品でも、解除する入口は示す。
 // 商品の内容は、お客さんと同じ表示で確かめられる(公開停止の間は、お客さんの商品ページを開けないため)。
 // ページ(page.tsx)が読んだ値を受け取って示すだけにする(作業環境で、データベースなしに画面を確かめるため)。
@@ -65,8 +66,6 @@ export function AdminProductDetailView({
   message: string | null;
 }) {
   const badge = adminProductBadge(product);
-  // 公開停止にできる商品か(公開した商品で、森びとの役割が外れていない)。追加するときも、同じ条件である。
-  const canHide = !product.producerRemoved && product.status === "published";
   return (
     <>
       <h1 className="font-heading text-title">商品の詳細</h1>
@@ -152,12 +151,18 @@ export function AdminProductDetailView({
           <>
             <OpenHideList
               hides={hides}
-              afterAll="すべて解除すると、商品が、お客さんに表示されます。"
+              afterAll={
+                product.producerRemoved
+                  ? "すべて解除しても、森びとの役割が外れているため、商品は、お客さんに表示されません。"
+                  : product.status === "archived"
+                    ? "すべて解除しても、森びとが非公開にしているため、商品は、お客さんに表示されません。"
+                    : "すべて解除すると、商品が、お客さんに表示されます。"
+              }
               unhidePath={(recordId) =>
                 adminProductUnhidePath(product.productId, recordId)
               }
             />
-            {canHide ? (
+            {!product.producerRemoved ? (
               <p className="mt-6">
                 別の問題が見つかったとき:{" "}
                 <Link

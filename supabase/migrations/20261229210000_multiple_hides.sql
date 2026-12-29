@@ -50,8 +50,9 @@ grant select (hidden_record_id) on public.producer_page_hide_records to authenti
 
 -- 管理者が、商品を公開停止にする。公開停止の商品には、別の理由の公開停止を追加する(SCR-049。FR-177、FR-178、FR-180、FR-184)。
 -- 前の定義(20261227150000_product_hides.sql)から変えるのは、次の3つである。
--- (1) すでに公開停止の商品でも、断らない。公開停止にできる条件(公開した商品で、生産者の役割が外れていない)は、
---     追加するときも同じである。
+-- (1) すでに公開停止の商品でも、断らない。生産者の役割が外れていないことは、追加するときも求める。
+--     公開した商品であることは、最初の公開停止のときだけ求める。公開停止の間に、生産者が非公開にした商品にも、追加できる。
+--     最後の1件を解除したあとは、生産者が自分で公開に戻せるため、追加できないと、別の問題が、記録も通知もないまま残るためである。
 -- (2) 解除されていない公開停止に、同じ理由のものがあるときは、何も変えず、記録も通知も作らない(duplicate_reason)。
 --     続けて2回呼ばれても、記録と通知は1件だけになる。
 -- (3) 公開停止にした日時(hidden_at)を入れるのは、解除されていない公開停止がなかったときだけである。追加のときは変えない
@@ -92,7 +93,13 @@ begin
     return row('not_found', '{}')::public.product_hide_result;
   end if;
 
-  if v_product.status <> 'published' then
+  select count(*) into v_open
+  from public.product_hide_records r
+  where r.product_id = p_product_id
+    and r.action = 'hidden'
+    and not exists (select 1 from public.product_hide_records u where u.hidden_record_id = r.id);
+
+  if v_open = 0 and v_product.status <> 'published' then
     return row('not_published', '{}')::public.product_hide_result;
   end if;
 
@@ -110,12 +117,6 @@ begin
   ) then
     return row('duplicate_reason', '{}')::public.product_hide_result;
   end if;
-
-  select count(*) into v_open
-  from public.product_hide_records r
-  where r.product_id = p_product_id
-    and r.action = 'hidden'
-    and not exists (select 1 from public.product_hide_records u where u.hidden_record_id = r.id);
 
   if v_open = 0 then
     update public.products

@@ -57,7 +57,11 @@ export function PageVisibilitySection({
         <>
           <OpenHideList
             hides={hides}
-            afterAll="すべて解除すると、ページは、公開停止にする前の状態に戻ります。"
+            afterAll={
+              removed
+                ? "すべて解除しても、森びとの役割が外れているため、ページは開けません。"
+                : "すべて解除すると、ページは、公開停止にする前の状態に戻ります。"
+            }
             unhidePath={(recordId) => pageUnhidePath(producerId, recordId)}
           />
           {removed ? null : (

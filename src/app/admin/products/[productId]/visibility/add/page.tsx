@@ -58,18 +58,11 @@ async function Confirmation({
       </TargetUnavailable>
     );
   }
-  // 公開停止にできる条件は、追加するときも同じである(データベースの関数と同じ条件)。
+  // 役割が外れた森びとの商品には、追加しない。公開停止の間に森びとが非公開にした商品には、追加できる(データベースの関数と同じ条件)。
   if (detail.producerRemoved) {
     return (
       <TargetUnavailable productId={detail.productId}>
         {PRODUCT_HIDE_MESSAGES.removed}
-      </TargetUnavailable>
-    );
-  }
-  if (detail.status === "archived") {
-    return (
-      <TargetUnavailable productId={detail.productId}>
-        {PRODUCT_HIDE_MESSAGES.archived}
       </TargetUnavailable>
     );
   }
