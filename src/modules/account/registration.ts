@@ -1,8 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isValidEmail, normalizeEmail } from "@/lib/email";
 import type { Database } from "@/lib/supabase/database.types";
 
 import { createLinkToken, hashLinkToken } from "./link-token";
+
+export { isValidEmail, normalizeEmail };
 
 // 会員の登録の申し込み(FR-139〜FR-144、FR-162、FR-212。基本設計書の AUTH-019、AUTH-020)。
 // 入口は、入力を確かめ(validateRegistrationApplication)、どの場合も同じ表示を返してから、
@@ -12,9 +15,6 @@ import { createLinkToken, hashLinkToken } from "./link-token";
 // パスワードの長さ。下限は8文字。上限は、Supabase Auth がハッシュに使う bcrypt が扱える72バイトまで。
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_BYTES = 72;
-
-// メールアドレスの長さの上限(RFC 5321)。
-const EMAIL_MAX_LENGTH = 254;
 
 // 登録の確認のリンクの期限(AUTH-016、NFR-002)。
 const LINK_LIFETIME_MS = 60 * 60 * 1000;
@@ -33,19 +33,6 @@ export type RegistrationApplicationError =
 export type RegistrationApplicationValidation =
   | { ok: true; application: RegistrationApplication }
   | { ok: false; errors: RegistrationApplicationError[] };
-
-// メールアドレスは、前後の空白を除き、小文字にそろえて使う(データベースの関数 account_find_registration_target と同じ)。
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-// メールアドレスの形を確かめる。正規化したもの(normalizeEmail)を渡す。
-// 形の確かめは、明らかな誤りを除くだけにする。本人のメールアドレスかどうかは、メールのリンクで確かめる(FR-140、FR-149)。
-export function isValidEmail(email: string): boolean {
-  return (
-    email.length <= EMAIL_MAX_LENGTH && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  );
-}
 
 export type PasswordError = "password_too_short" | "password_too_long";
 

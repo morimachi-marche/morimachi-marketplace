@@ -9,14 +9,12 @@ import { errorCountTitle, Notice } from "@/components/notice";
 import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
 import { Textarea } from "@/components/textarea";
+import { isValidEmail, normalizeEmail } from "@/lib/email";
 import { normalizeNewlines } from "@/lib/newlines";
 import { characterLength } from "@/lib/text-length";
 
 import {
   initialShopApplicationFormState,
-  SHOP_APPLICATION_EMAIL_MAX_LENGTH,
-  SHOP_APPLICATION_ITEMS_MAX_LENGTH,
-  SHOP_APPLICATION_NAME_MAX_LENGTH,
   type ShopApplicationFormState,
 } from "./state";
 
@@ -29,13 +27,6 @@ const LABELS: Record<FieldKey, string> = {
   items: "商品やサービス",
 };
 
-const MAX_LENGTHS: Record<FieldKey, number> = {
-  applicantName: SHOP_APPLICATION_NAME_MAX_LENGTH,
-  shopName: SHOP_APPLICATION_NAME_MAX_LENGTH,
-  email: SHOP_APPLICATION_EMAIL_MAX_LENGTH,
-  items: SHOP_APPLICATION_ITEMS_MAX_LENGTH,
-};
-
 const KEYS = Object.keys(LABELS) as FieldKey[];
 
 const fieldId = (key: FieldKey) => `shop-application-${key}`;
@@ -45,11 +36,13 @@ const fieldId = (key: FieldKey) => `shop-application-${key}`;
 // 送ったあとは、フォームの場所に、受け付けたことを示す。送った人に、メールは送らない。
 export function ShopApplicationForm({
   action,
+  maxLengths,
 }: {
   action: (
     state: ShopApplicationFormState,
     formData: FormData,
   ) => Promise<ShopApplicationFormState>;
+  maxLengths: Readonly<Record<FieldKey, number>>;
 }) {
   const [state, formAction, pending] = useActionState(
     action,
@@ -85,10 +78,10 @@ export function ShopApplicationForm({
     if (length(key) === 0) {
       return `${LABELS[key]}を入力してください。`;
     }
-    if (length(key) > MAX_LENGTHS[key]) {
-      return `${MAX_LENGTHS[key]}文字までで入力してください。`;
+    if (length(key) > maxLengths[key]) {
+      return `${maxLengths[key]}文字までで入力してください。`;
     }
-    if (key === "email" && !/^[^\s@]+@[^\s@]+$/.test(values.email.trim())) {
+    if (key === "email" && !isValidEmail(normalizeEmail(values.email))) {
       return "メールアドレスの形が正しくありません。";
     }
     return undefined;
@@ -174,7 +167,7 @@ export function ShopApplicationForm({
         label={LABELS.items}
         required
         hint={itemsHint}
-        count={{ length: length("items"), max: MAX_LENGTHS.items }}
+        count={{ length: length("items"), max: maxLengths.items }}
         error={errors.items}
       >
         <Textarea {...inputProps("items", itemsHint, true)} rows={4} />

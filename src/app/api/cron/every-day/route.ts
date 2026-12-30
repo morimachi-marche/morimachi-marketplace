@@ -4,6 +4,7 @@ import { sendNotification } from "@/modules/notification";
 import { deleteUnusedProductPhotos } from "@/modules/product";
 import {
   checkProducerStripeAccounts,
+  deleteExpiredShopApplications,
   deleteUnusedProducerPhotos,
 } from "@/modules/producer";
 
@@ -60,6 +61,14 @@ export async function GET(request: Request): Promise<Response> {
       console.error(`1日1回の処理に失敗した: ${name}`, error);
       ok = false;
     }
+  }
+
+  // 残す期間を過ぎた出店の申し込みを削除する(OPS-052)。
+  try {
+    await deleteExpiredShopApplications();
+  } catch (error) {
+    console.error("1日1回の処理に失敗した: 出店の申し込みの削除", error);
+    ok = false;
   }
 
   return Response.json({ ok }, { status: ok ? 200 : 500 });

@@ -28,12 +28,15 @@ const RESULT_LABELS = {
 
 // 出店の申し込みの一覧(SCR-077。Issue #434)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする。
 // まだ対応していない申し込みを、届いた日時の古い順に、対応した申し込みを、対応した日時の新しい順に並べる。
+// message は、操作の結果である。
 export function ShopApplicationsView({
+  message,
   open,
   handled,
   inviteForm,
   declineForm,
 }: {
+  message: string | null;
   open: readonly ShopApplicationData[];
   handled: readonly HandledShopApplicationData[];
   inviteForm: (applicationId: string, button: ReactNode) => ReactNode;
@@ -45,6 +48,14 @@ export function ShopApplicationsView({
         <BackLink href={PRODUCERS_PATH}>森びと管理に戻る</BackLink>
       </p>
       <h1 className="mt-2 font-heading text-title">出店の申し込み</h1>
+      {message && (
+        <p
+          role="status"
+          className="mt-6 rounded-input border border-brand bg-brand-surface p-3"
+        >
+          {message}
+        </p>
+      )}
 
       <section aria-labelledby="open-applications-heading" className="mt-8">
         <h2
