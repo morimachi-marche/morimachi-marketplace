@@ -11,6 +11,7 @@ import {
   createTestSupabase,
 } from "../../../tests/support/supabase";
 import {
+  listNewestPublicProducers,
   listPublicProducers,
   type PublicProducerListDeps,
   searchPublicProducers,
@@ -123,6 +124,43 @@ describe("listPublicProducers", () => {
         fakeClient({ data: [], error: null }, { data: null, error }).deps,
         { limit: 24, offset: 24 },
       ),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("listNewestPublicProducers(Issue #434)", () => {
+  it("読む件数を、新しい順の関数に渡し、返った順に、カードの項目を返す", async () => {
+    const second = { ...row, producer_id: `${PRODUCER_ID.slice(0, -1)}2` };
+    const { deps, rpc } = fakeClient({ data: [second, row], error: null });
+
+    const producers = await listNewestPublicProducers(deps, 4);
+
+    expect(producers.map((producer) => producer.producerId)).toEqual([
+      second.producer_id,
+      PRODUCER_ID,
+    ]);
+    expect(producers[1]).toEqual({
+      producerId: PRODUCER_ID,
+      displayName: "見本珈琲",
+      offerings: "自家焙煎のコーヒー豆",
+      introductionHead: "森町で焙煎しています。",
+      profilePhotoPath: row.profile_photo_path,
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("producer_list_public_newest", {
+      p_limit: 4,
+    });
+  });
+
+  it("読む件数が範囲の外のときと、データベースの誤りは、投げる", async () => {
+    const { deps, rpc } = fakeClient();
+    await expect(listNewestPublicProducers(deps, 0)).rejects.toThrow(
+      "読む件数が正しくありません",
+    );
+    expect(rpc).not.toHaveBeenCalled();
+    const error = new Error("データベースにつなげません");
+    await expect(
+      listNewestPublicProducers(fakeClient({ data: null, error }).deps, 4),
     ).rejects.toBe(error);
   });
 });

@@ -49,6 +49,22 @@ export async function listPublicProducers(
   );
 }
 
+// ページを公開している森びとを、森びとの役割が付いた日時の新しい順に読む(SCR-076。Issue #434)。
+// 並ぶ人の条件とカードの項目は、森びとの一覧と同じで、違うのは、並ぶ順だけである。
+export async function listNewestPublicProducers(
+  deps: PublicProducerListDeps,
+  limit: number,
+): Promise<PublicProducerSummary[]> {
+  checkRange(limit);
+  const { data, error } = await deps
+    .createPublicClient()
+    .rpc("producer_list_public_newest", { p_limit: limit });
+  if (error) {
+    throw error;
+  }
+  return data.map(toSummary);
+}
+
 // 森びとを、検索の言葉で探す(SCR-064。FR-297)。探す対象は、森びとの一覧に出ている森びとで、言葉のすべてが、表示名、売っているもの、
 // 紹介文、紹介の記事の見出しと本文の、どれかに含まれる森びとを返す。並ぶ順は、森びとの一覧と同じ、日替わりの順である。
 // keyword は、src/lib/search-keyword.ts の readSearchKeyword で整えたものを渡す。
@@ -111,13 +127,19 @@ async function readProducersPage(
     return { producers: [], total: first.data[0]?.total_count ?? 0 };
   }
   return {
-    producers: data.map((row) => ({
-      producerId: row.producer_id,
-      displayName: row.display_name,
-      offerings: row.offerings,
-      introductionHead: row.introduction_head,
-      profilePhotoPath: row.profile_photo_path,
-    })),
+    producers: data.map(toSummary),
     total: data[0]?.total_count ?? 0,
+  };
+}
+
+function toSummary(
+  row: Omit<PublicProducerRow, "total_count">,
+): PublicProducerSummary {
+  return {
+    producerId: row.producer_id,
+    displayName: row.display_name,
+    offerings: row.offerings,
+    introductionHead: row.introduction_head,
+    profilePhotoPath: row.profile_photo_path,
   };
 }

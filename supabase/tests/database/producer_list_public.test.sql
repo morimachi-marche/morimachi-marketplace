@@ -4,7 +4,7 @@
 -- 準備中のページと公開停止のページを返さないこと、日替わりの並び、読む件数と読み飛ばす件数を確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(33);
+select plan(41);
 
 select ok(
   bool_and(
@@ -220,6 +220,52 @@ select is(
 select is(
   (select array_agg(distinct total_count) from public.producer_list_public(100, 0)), array[5::bigint], '全体の人数も増える'
 );
+
+-- 新しく出店した生産者(producer_list_public_newest。Issue #434)。並ぶ人の条件とカードの中身は一覧と同じで、役割が付いた日時の新しい順に返す。
+select ok(
+  has_function_privilege('anon', f, 'execute')
+  and has_function_privilege('authenticated', f, 'execute')
+  and not has_function_privilege('service_role', f, 'execute'),
+  '新しく出店した生産者の関数は、anon と authenticated だけが呼べる'
+)
+from (select 'public.producer_list_public_newest(integer)'::regprocedure as f) t;
+reset role;
+-- P1、P2、P6 は公開、P3 は準備中、P4 は公開停止、P5 は役割が外れたままにする。
+update public.producer_pages set published_at = null where producer_id = '30000000-0000-0000-0000-000000000003';
+update public.producer_pages set hidden_at = now() where producer_id = '30000000-0000-0000-0000-000000000004';
+update public.producers p
+set created_at = '2026-12-01T00:00:00Z'::timestamptz + make_interval(days => d.days)
+from (values (1, 2), (2, 3), (3, 9), (4, 8), (5, 7), (6, 1)) as d (n, days)
+where p.id = ('30000000-0000-0000-0000-00000000000' || d.n)::uuid;
+create function pg_temp.newest(p_limit integer) returns text language sql as $$
+  select coalesce(string_agg(right(l.producer_id::text, 1), ',' order by l.n), '')
+  from public.producer_list_public_newest(p_limit) with ordinality as l (
+    producer_id, display_name, offerings, introduction_head, profile_photo_path, n
+  );
+$$;
+grant execute on function pg_temp.newest(integer) to anon, authenticated;
+set local role anon;
+select is(
+  pg_temp.newest(4), '2,1,6',
+  '役割が付いた日時の新しい順に返す。準備中、公開停止、役割が外れた生産者は返さず、支払いの受け付けが無効の生産者(P2 と P6)は返す'
+);
+select is(pg_temp.newest(2), '2,1', '読む件数までを、新しいほうから返す');
+select is(pg_temp.newest(0) || pg_temp.newest(null), '22', '読む件数が0か空のときは、1件を返す');
+select results_eq(
+  $$select * from public.producer_list_public_newest(100) order by producer_id$$,
+  $$select producer_id, display_name, offerings, introduction_head, profile_photo_path
+    from public.producer_list_public(100, 0) order by producer_id$$,
+  '並ぶ人とカードの中身は、生産者の一覧と同じである'
+);
+reset role;
+update public.producers set created_at = '2026-12-01T00:00:00Z' where id::text like '30000000-%';
+set local role authenticated;
+select is(pg_temp.newest(4), '1,2,6', '役割が付いた日時が同じときは、id の順に返す(呼ぶたびに順が変わらない)');
+-- 続きの確かめのために、P3 と P4 を公開に戻す。
+reset role;
+update public.producer_pages set published_at = now() where producer_id = '30000000-0000-0000-0000-000000000003';
+update public.producer_pages set hidden_at = null where producer_id = '30000000-0000-0000-0000-000000000004';
+
 reset role;
 update public.producer_pages set published_at = null where producer_id = '30000000-0000-0000-0000-000000000006';
 -- 公開中のページの表示名は、空にできない。関数の中の条件(2つ目の守り)を確かめるため、断るトリガーを止めて空にする。
@@ -240,6 +286,7 @@ update public.producer_pages set hidden_at = now() where true;
 update public.producer_profiles set display_name = null where true;
 set local role anon;
 select is_empty($$select 1 from public.producer_list_public(100, 0)$$, '公開している森びとがいないときは、行を返さない');
+select is_empty($$select 1 from public.producer_list_public_newest(4)$$, '新しい順の関数も、公開している生産者がいないときは、行を返さない');
 
 -- 1回に返すのは、100人までである。公開している森びとを、101人にして確かめる。
 reset role;
@@ -268,6 +315,10 @@ set local role anon;
 select is(
   (select count(*)::integer || ' / ' || max(total_count) from public.producer_list_public(1000, 0)),
   '100 / 101', '公開している森びとが101人いても、1回に返すのは100人までで、全体の人数は101人と返す'
+);
+
+select is(
+  (select count(*)::integer from public.producer_list_public_newest(1000)), 100, '新しい順の関数も、1回に返すのは100人までである'
 );
 
 select * from finish();

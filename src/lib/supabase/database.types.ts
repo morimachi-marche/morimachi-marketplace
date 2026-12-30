@@ -161,6 +161,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"producer_applications": {
+                  Row: {
+                    "applicant_name": string,"applied_at": string,"email": string,"handled_at": string | null,"handled_by_admin_id": string | null,"id": string,"invitation_id": string | null,"items": string,"result": string | null,"shop_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applicant_name": string,"applied_at"?: string,"email": string,"handled_at"?: string | null,"handled_by_admin_id"?: string | null,"id"?: string,"invitation_id"?: string | null,"items": string,"result"?: string | null,"shop_name": string
+                  }
+                  Update: {
+                    "applicant_name"?: string,"applied_at"?: string,"email"?: string,"handled_at"?: string | null,"handled_by_admin_id"?: string | null,"id"?: string,"invitation_id"?: string | null,"items"?: string,"result"?: string | null,"shop_name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "producer_applications_handled_by_admin_id_fkey"
+      columns: ["handled_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "producer_applications_invitation_id_fkey"
+      columns: ["invitation_id"]
+isOneToOne: false
+      referencedRelation: "producer_invitations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"producer_fee_rate_changes": {
                   Row: {
                     "changed_at": string,"changed_by_admin_id": string,"id": string,"new_percent": number,"previous_percent": number,"producer_id": string
@@ -1132,6 +1158,9 @@ isOneToOne: true
 "producer_claim_stripe_account_checks":
 { Args: { "p_limit": number }; Returns: string[]
                            },
+"producer_count_open_applications":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "producer_count_page_fix_reported":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -1140,6 +1169,12 @@ isOneToOne: true
                            },
 "producer_create_page_article":
 { Args: { "p_body": string,"p_heading": string,"p_photo_path": string }; Returns: string
+                           },
+"producer_decline_application":
+{ Args: { "p_application_id": string,"p_auth_user_id": string,"p_session_id": string }; Returns: string
+                           },
+"producer_delete_expired_applications":
+{ Args: { "p_limit": number }; Returns: number
                            },
 "producer_delete_page_article":
 { Args: { "p_article_id": string }; Returns: string
@@ -1158,6 +1193,9 @@ isOneToOne: true
 "producer_invitation_status":
 { Args: { "p_invitation_id": string,"p_link_id": string }; Returns: string
                            },
+"producer_invite_applicant":
+{ Args: { "p_application_id": string,"p_auth_user_id": string,"p_expires_at": string,"p_link_id": string,"p_notification_id": string,"p_session_id": string,"p_token_hash": string }; Returns: string
+                           },
 "producer_is_admin_email":
 { Args: { "p_email": string }; Returns: boolean
                            },
@@ -1172,9 +1210,19 @@ isOneToOne: true
               "changed_at": string,"changed_by_email": string,"new_percent": number,"previous_percent": number
             }[]
                            },
+"producer_list_handled_applications":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "applicant_name": string,"application_id": string,"applied_at": string,"email": string,"handled_at": string,"items": string,"result": string,"shop_name": string
+            }[]
+                           },
 "producer_list_hidden_page_photos":
 { Args: { "p_limit": number,"p_producer_id"?: string }; Returns: {
               "path": string,"producer_id": string
+            }[]
+                           },
+"producer_list_open_applications":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "applicant_name": string,"application_id": string,"applied_at": string,"email": string,"items": string,"shop_name": string
             }[]
                            },
 "producer_list_open_invitations":
@@ -1195,6 +1243,11 @@ isOneToOne: true
 "producer_list_public":
 { Args: { "p_limit": number,"p_offset": number }; Returns: {
               "display_name": string,"introduction_head": string,"offerings": string,"producer_id": string,"profile_photo_path": string,"total_count": number
+            }[]
+                           },
+"producer_list_public_newest":
+{ Args: { "p_limit": number }; Returns: {
+              "display_name": string,"introduction_head": string,"offerings": string,"producer_id": string,"profile_photo_path": string
             }[]
                            },
 "producer_list_unused_photos":
@@ -1263,6 +1316,9 @@ isOneToOne: true
                            },
 "producer_send_invitation":
 { Args: { "p_auth_user_id": string,"p_email": string,"p_expires_at": string,"p_link_id": string,"p_notification_id": string,"p_session_id": string,"p_token_hash": string }; Returns: string
+                           },
+"producer_submit_application":
+{ Args: { "p_applicant_name": string,"p_email": string,"p_items": string,"p_shop_name": string }; Returns: string
                            },
 "producer_sync_stripe_account":
 { Args: { "p_deadline"?: string,"p_expected_version": number,"p_notification_id": string,"p_payments_enabled": boolean,"p_payouts_enabled"?: boolean,"p_producer_id": string,"p_requirements_due": boolean }; Returns: string

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const producerMocks = vi.hoisted(() => ({
   checkProducerStripeAccounts: vi.fn(),
+  deleteExpiredShopApplications: vi.fn(),
   deleteUnusedProducerPhotos: vi.fn(),
 }));
 const notificationMocks = vi.hoisted(() => ({
@@ -54,6 +55,7 @@ beforeEach(() => {
     deleted: 0,
     failed: 0,
   });
+  producerMocks.deleteExpiredShopApplications.mockResolvedValue(0);
   notificationMocks.sendNotification.mockResolvedValue("sent");
   vi.stubEnv("CRON_SECRET", secret);
 });
@@ -72,6 +74,19 @@ describe("1日1回の処理の入口", () => {
     expect(productMocks.deleteUnusedProductPhotos).not.toHaveBeenCalled();
     expect(producerMocks.deleteUnusedProducerPhotos).not.toHaveBeenCalled();
     expect(adminMocks.deleteUnusedHomeCarouselPhotos).not.toHaveBeenCalled();
+    expect(producerMocks.deleteExpiredShopApplications).not.toHaveBeenCalled();
+  });
+
+  it("残す期間を過ぎた出店の申し込みを削除し、例外のときは、500 を返す(OPS-052)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await GET(request(`Bearer ${secret}`))).status).toBe(200);
+    expect(producerMocks.deleteExpiredShopApplications).toHaveBeenCalledTimes(
+      1,
+    );
+    producerMocks.deleteExpiredShopApplications.mockRejectedValueOnce(
+      new Error("接続できない"),
+    );
+    expect((await GET(request(`Bearer ${secret}`))).status).toBe(500);
   });
 
   it("生産者の Stripe のアカウントを突き合わせ、記録した知らせを送る(OPS-041、IF-083)", async () => {

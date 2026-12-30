@@ -18,6 +18,7 @@ import {
 } from "@/modules/account";
 import { createStripeGateway, type ProducerScreen } from "@/modules/stripe";
 
+import * as applications from "./applications";
 import * as consent from "./consent";
 import * as invitations from "./invitations";
 import * as management from "./management";
@@ -40,6 +41,15 @@ export type {
   ResendInvitationResult,
   SendInvitationResult,
 } from "./invitations";
+export type {
+  DeclineApplicationResult,
+  HandledShopApplication,
+  InviteApplicantResult,
+  OpenShopApplication,
+  ShopApplicationInput,
+  SubmitShopApplicationResult,
+} from "./applications";
+export { SHOP_APPLICATION_MAX_LENGTHS } from "./applications";
 export type {
   ConsentInput,
   ConsentResult,
@@ -195,6 +205,75 @@ export function listOpenProducerInvitations(
   accessToken: string,
 ): Promise<invitations.OpenInvitation[]> {
   return invitations.listOpenInvitations({ createUserClient }, accessToken);
+}
+
+// 出店を申し込む(SCR-076。Issue #434)。ログインしている人がいない処理のため、シークレットキーで呼ぶ(AUTH-041)。
+// 入口は、人のブラウザからの送信かを確かめてから呼ぶ(AUTH-042)。
+export function submitShopApplication(
+  input: applications.ShopApplicationInput,
+): Promise<applications.SubmitShopApplicationResult> {
+  return applications.submitShopApplication({ db: createAdminClient() }, input);
+}
+
+// まだ対応していない出店の申し込みの一覧(SCR-077)。
+export function listOpenShopApplications(
+  accessToken: string,
+): Promise<applications.OpenShopApplication[]> {
+  return applications.listOpenShopApplications(
+    { createUserClient },
+    accessToken,
+  );
+}
+
+// 対応した出店の申し込みの一覧(SCR-077)。
+export function listHandledShopApplications(
+  accessToken: string,
+): Promise<applications.HandledShopApplication[]> {
+  return applications.listHandledShopApplications(
+    { createUserClient },
+    accessToken,
+  );
+}
+
+// 管理者のダッシュボード(SCR-046)に示す、まだ対応していない出店の申し込みの数(FR-136)。
+export function countOpenShopApplications(
+  accessToken: string,
+): Promise<number> {
+  return applications.countOpenShopApplications(
+    { createUserClient },
+    accessToken,
+  );
+}
+
+// 出店を申し込んだ人に、招待を送る(SCR-077。FR-001)。
+export function inviteShopApplicant(
+  accessToken: string,
+  applicationId: string,
+): Promise<applications.InviteApplicantResult> {
+  return applications.inviteShopApplicant(
+    createInvitationDeps(),
+    accessToken,
+    applicationId,
+  );
+}
+
+// 出店を申し込んだ人を招待しないことを記録する(SCR-077)。
+export function declineShopApplication(
+  accessToken: string,
+  applicationId: string,
+): Promise<applications.DeclineApplicationResult> {
+  return applications.declineShopApplication(
+    { db: createAdminClient(), getSignedInAccount },
+    accessToken,
+    applicationId,
+  );
+}
+
+// 残す期間を過ぎた出店の申し込みを削除する(OPS-052)。1日1回の処理が呼ぶ。
+export function deleteExpiredShopApplications(): Promise<number> {
+  return applications.deleteExpiredShopApplications({
+    db: createAdminClient(),
+  });
 }
 
 // 生産者の一覧(SCR-047。FR-196)。役割が外れた生産者を含む。
@@ -571,6 +650,13 @@ export function listPublicProducers(query: {
   offset?: number;
 }): Promise<publicList.PublicProducersPage> {
   return publicList.listPublicProducers({ createPublicClient }, query);
+}
+
+// ページを公開している森びとを、役割が付いた日時の新しい順に読む(SCR-076。Issue #434)。
+export function listNewestPublicProducers(
+  limit: number,
+): Promise<publicList.PublicProducerSummary[]> {
+  return publicList.listNewestPublicProducers({ createPublicClient }, limit);
 }
 
 // 森びとを、検索の言葉で探す(SCR-064。FR-297)。ログインしていない人の立場で読む。探す対象は、森びとの一覧に出ている森びとだけである。

@@ -26,6 +26,8 @@ export const INVITATION_RESULTS = {
 export type InvitationResult = keyof typeof INVITATION_RESULTS;
 
 export const PRODUCERS_PATH = "/admin/producers";
+// 出店の申し込みの一覧(SCR-077。Issue #434)。
+export const SHOP_APPLICATIONS_PATH = `${PRODUCERS_PATH}/applications`;
 
 // 生産者の一覧を、Stripe が支払いの受け付けを止めている生産者だけにしたページ(Issue #484)。ダッシュボードから開く。
 export const PAYMENTS_STOPPED_FILTER = "payments_stopped";

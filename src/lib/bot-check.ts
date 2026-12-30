@@ -1,7 +1,7 @@
 import { checkBotId } from "botid/server";
 
 // 人のブラウザからの送信かどうかを、利用者に見えない方法で確かめる(Vercel の BotID。基本設計書の AUTH-042、AUTH-044)。
-// ログインせずに送れて、メールが出るリクエストと、ログインの入口が、処理の前に呼ぶ。
+// ログインせずに送れて、メールが出るか、データベースに保存するリクエストと、ログインの入口が、処理の前に呼ぶ。
 // 呼ぶ入口のパスは、ブラウザ側の設定(src/instrumentation-client.ts)にも足す。足さないと、BotID は確かめられない。
 //
 // BotID は、Vercel の上でだけ働く。ローカルと CI(APP_ENV が development で、Vercel の上でない)では、

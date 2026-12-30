@@ -32,6 +32,8 @@ if (process.env.NEXT_PUBLIC_VERCEL_ENV) {
       // 商品の報告(src/app/(shop)/products/[productId]/report/actions.ts)。「*」は、商品の id に当たる
       // (Vercel の公式ページ「Get Started with BotID」の例「/team/*/activate」と同じ書き方)。
       { path: "/products/*/report", method: "POST" },
+      // 出店の申し込み(SCR-076。src/app/(shop)/join/actions.ts)
+      { path: "/join", method: "POST" },
     ],
   });
 }
