@@ -1147,6 +1147,25 @@ test("ログインしていない人が、出店の案内のページから申�
     await shopName.fill(invitedShop);
     await email.fill(invitedEmail);
     await items.fill("とうもろこし\n季節の野菜");
+    // 送信が続いて、ファイアウォールが断ったとき(AUTH-043)は、送れなかったことを示す。
+    // 「もう一度試す」で、フォームに戻れる(会員の登録の申し込みなど、ほかのフォームと同じ形)。
+    await join.route("**/join", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 429, body: "Too Many Requests" })
+        : route.fallback(),
+    );
+    await submit.click();
+    await expect(
+      main.getByText(
+        "送信できませんでした。時間をおいて、もう一度お試しください。",
+      ),
+    ).toBeVisible();
+    await join.unroute("**/join");
+    await main.getByRole("button", { name: "もう一度試す" }).click();
+    await name.fill("見本 花子");
+    await shopName.fill(invitedShop);
+    await email.fill(invitedEmail);
+    await items.fill("とうもろこし\n季節の野菜");
     await submit.click();
     await expect(accepted).toBeVisible();
     await join.reload();
