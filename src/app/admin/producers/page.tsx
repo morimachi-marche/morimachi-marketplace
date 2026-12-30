@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { buttonClass } from "@/components/button";
 import { Card } from "@/components/card";
+import { TextLink } from "@/components/text-link";
 import {
   isPageFixReported,
   isPaymentsStopped,
@@ -19,6 +20,7 @@ import {
   INVITATION_RESULTS,
   PAGE_FIX_REPORTED_FILTER,
   PAYMENTS_STOPPED_FILTER,
+  SHOP_APPLICATIONS_PATH,
 } from "./state";
 
 export const metadata: Metadata = {
@@ -95,6 +97,14 @@ async function Producers({
         >
           森びとを招待する
         </h2>
+        <p className="mt-2">
+          <TextLink
+            href={SHOP_APPLICATIONS_PATH}
+            className="inline-flex min-h-11 items-center"
+          >
+            出店の申し込みを見る
+          </TextLink>
+        </p>
         <InvitationForm />
       </section>
 

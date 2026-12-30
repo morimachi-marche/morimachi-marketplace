@@ -7,6 +7,7 @@ import Link from "next/link";
 // 決めたリンクのうち、まだページがないもの(森町マルシェについて、消費者保護のための取り組み(措置のページ)、問い合わせ)は、
 // そのページを作る作業で、ここに足す。ページのないリンクは置かない。
 const SHOP_LINKS = [
+  { href: "/join", label: "出店について" },
   { href: "/shipping-rates", label: "送料について" },
   { href: "/terms", label: "利用規約" },
   { href: "/privacy", label: "プライバシーポリシー" },
