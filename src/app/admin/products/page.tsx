@@ -10,6 +10,8 @@ import {
   listProductOpenHides,
   listNotedProducts,
   listFixReportedProducts,
+  listProductReports,
+  listReportedProducts,
   listUncheckedProducts,
   productPhotoUrl,
 } from "@/modules/product";
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// 管理者の「商品管理」のページ(SCR-049)。新しく公開した商品のうち、まだ確認していないものと、気づいた点を伝えた商品(Issue #466)、
+// 管理者の「商品管理」のページ(SCR-049)。お客さんからの報告で、対応が要る商品(Issue #465)、新しく公開した商品のうち、まだ確認していないものと、気づいた点を伝えた商品(Issue #466)、
 // 管理者が公開停止にしている商品を並べ、商品を、名前か、商品ページのアドレスでさがす。
 // 森びとの詳細(SCR-048)からは、その森びとの商品だけを並べて開く(?producer=)。
 // ダッシュボード(SCR-046)の件数からは、件数に入っている商品だけを並べて開く(?filter=。FR-136)。
@@ -103,6 +105,15 @@ async function Products({
       />
     );
   }
+  if (filter === "reported") {
+    return (
+      <AdminProductFilteredView
+        filter="reported"
+        reported={await readReported(accessToken)}
+        photoUrl={productPhotoUrl}
+      />
+    );
+  }
   const producerId =
     typeof producerParam === "string" && UUID_PATTERN.test(producerParam)
       ? producerParam
@@ -127,21 +138,23 @@ async function Products({
   const page =
     Number.isSafeInteger(pageNumber) && pageNumber >= 1 ? pageNumber : 1;
 
-  const [unchecked, noted, hidden, listed, profile] = await Promise.all([
-    listUncheckedProducts(accessToken),
-    listNotedProducts(accessToken),
-    listAdminProducts(accessToken, { onlyHidden: true, page: 1 }),
-    // 商品の並びは、言葉を入れてさがしたときと、森びとの詳細から移ってきたときだけ読む。
-    keywordError || (!keyword && !producerId)
-      ? { products: [], total: 0 }
-      : listAdminProducts(accessToken, {
-          onlyHidden: false,
-          producerId,
-          keyword: keyword || undefined,
-          page,
-        }),
-    producerId ? getProducerProfile(accessToken, producerId) : null,
-  ]);
+  const [reported, unchecked, noted, hidden, listed, profile] =
+    await Promise.all([
+      readReported(accessToken),
+      listUncheckedProducts(accessToken),
+      listNotedProducts(accessToken),
+      listAdminProducts(accessToken, { onlyHidden: true, page: 1 }),
+      // 商品の並びは、言葉を入れてさがしたときと、森びとの詳細から移ってきたときだけ読む。
+      keywordError || (!keyword && !producerId)
+        ? { products: [], total: 0 }
+        : listAdminProducts(accessToken, {
+            onlyHidden: false,
+            producerId,
+            keyword: keyword || undefined,
+            page,
+          }),
+      producerId ? getProducerProfile(accessToken, producerId) : null,
+    ]);
   // 公開停止にしている商品の、解除していない公開停止(1件ごとの日時と理由)。
   const hides = await listProductOpenHides(
     accessToken,
@@ -157,6 +170,7 @@ async function Products({
 
   return (
     <AdminProductListView
+      reported={reported}
       unchecked={unchecked}
       noted={noted}
       message={adminProductCheckMessage(result)}
@@ -180,4 +194,15 @@ async function Products({
       photoUrl={productPhotoUrl}
     />
   );
+}
+
+// 対応が要る商品と、その商品の、対応が要る報告(Issue #465)。
+async function readReported(accessToken: string) {
+  const { products, total } = await listReportedProducts(accessToken);
+  const reports = await listProductReports(
+    accessToken,
+    products.map((product) => product.productId),
+    { onlyNeeded: true },
+  );
+  return { products, total, reports };
 }

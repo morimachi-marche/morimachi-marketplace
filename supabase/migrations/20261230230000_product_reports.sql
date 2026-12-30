@@ -300,8 +300,9 @@ grant execute on function public.product_report_send(uuid, text, text) to authen
 -- 返す値: answered(答えた)、already_answered(すでに答えている)、invalid(答えか理由の形が違う。「対応しました」に理由がある、
 -- 「問題ありません」に理由がないときを含む)、not_found(自分の商品への報告にない)、
 -- not_producer(ログインを終えた、役割が外れていない生産者でない)。
+-- p_reason は、「対応しました」のときは渡さない。
 -- 報告の記録を書くため、定義した者(postgres)の権限で動かす。
-create function public.product_report_answer(p_report_id uuid, p_answer text, p_reason text)
+create function public.product_report_answer(p_report_id uuid, p_answer text, p_reason text default null)
 returns text
 language plpgsql
 security definer

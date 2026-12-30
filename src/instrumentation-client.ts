@@ -29,6 +29,9 @@ if (process.env.NEXT_PUBLIC_VERCEL_ENV) {
       // 生産者の招待の、新しいリンクを送らせる求め(SCR-032。src/app/(entry)/producer-invitation/actions.ts)。
       // 同意の送信も同じパスへの POST のため値が付くが、サーバー側で確かめるのは、新しいリンクを送らせる求めだけである。
       { path: "/producer-invitation", method: "POST" },
+      // 商品の報告(src/app/(shop)/products/[productId]/report/actions.ts)。「*」は、商品の id に当たる
+      // (Vercel の公式ページ「Get Started with BotID」の例「/team/*/activate」と同じ書き方)。
+      { path: "/products/*/report", method: "POST" },
     ],
   });
 }

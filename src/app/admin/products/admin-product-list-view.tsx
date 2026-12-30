@@ -8,27 +8,20 @@ import { PageNav } from "@/components/page-nav";
 import { StatusBadge, type StatusBadgeKind } from "@/components/status-badge";
 import { BackLink, TextLink } from "@/components/text-link";
 import type {
+  AdminProductReport,
   AdminProductSummary,
   NotedProduct,
   UncheckedProduct,
 } from "@/modules/product";
 
+import { formatAdminDateTime } from "../date-time";
 import { producerNameText } from "../producer-identity";
+import { AdminReport } from "./admin-product-reports";
 import {
   ADMIN_PRODUCTS_PATH,
   adminProductPath,
   adminProductsPath,
 } from "./state";
-
-const dateTimeFormat = new Intl.DateTimeFormat("ja-JP", {
-  timeZone: "Asia/Tokyo",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export function formatAdminDateTime(value: string): string {
-  return dateTimeFormat.format(new Date(value));
-}
 
 // 商品が、お客さんにどう見えているかを示す札。
 // 公開停止(管理者が止めた)を先に示す。非公開は、森びとが自分で下げた商品である。
@@ -59,13 +52,15 @@ export function adminProductBadge(product: {
 
 // 管理者の「商品管理」のページ(SCR-049)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
 // (作業環境で、ログインなしに画面を確かめるため)。
-// いちばん上に、新しく公開した商品のうち、まだ確認していないものを並べる(Issue #466)。表示の誤りは、公開した直後に見つけるのが、
+// いちばん上に、お客さんからの報告で、対応が要る商品を並べる(Issue #465)。安全に関わる報告を、放置しないためである。
+// 次に、新しく公開した商品のうち、まだ確認していないものを並べる(Issue #466)。表示の誤りは、公開した直後に見つけるのが、
 // いちばん被害が小さいためである。次に、気づいた点を伝えた商品を並べ、森びとがそのあとに編集した商品が分かるようにする。
 // その下に、管理者が公開停止にしている商品を並べる。森びとが修正した商品を、放置せずに確かめて解除するためである。
 // 下に、商品をさがす欄と、その結果を並べる。苦情を受けた商品に、名前か、商品ページのアドレスで、すぐたどり着くためである。
 // 商品の並びは、言葉を入れてさがしたときと、森びとの詳細から移ってきたときだけ出す。開いたときに、問題のない商品を並べると、
 // 対応が要る商品が目立たなくなるためである。
 export function AdminProductListView({
+  reported,
   unchecked,
   noted,
   message,
@@ -80,6 +75,8 @@ export function AdminProductListView({
   producer,
   photoUrl,
 }: {
+  // お客さんからの報告で、対応が要る商品と、その報告。
+  reported: Reported;
   // 新しく公開した商品のうち、まだ確認していないもの(公開した日時の古い順)と、全体の件数。
   unchecked: Unchecked;
   // 気づいた点を伝えて、まだ終えていない商品(森びとが編集したものが先)と、全体の件数。
@@ -122,6 +119,7 @@ export function AdminProductListView({
         </p>
       ) : null}
 
+      <ReportedSection reported={reported} photoUrl={photoUrl} />
       <UncheckedSection unchecked={unchecked} photoUrl={photoUrl} />
       <NotedSection noted={noted} photoUrl={photoUrl} />
 
@@ -240,6 +238,12 @@ export type OpenHidesByProduct = Record<
 >;
 
 type Unchecked = { products: UncheckedProduct[]; total: number };
+// reports は、products の商品の、対応が要る報告(新しい順)。
+type Reported = {
+  products: AdminProductSummary[];
+  total: number;
+  reports: AdminProductReport[];
+};
 type Noted = { products: NotedProduct[]; total: number };
 
 // ダッシュボード(SCR-046)の件数から開いたときの、「商品管理」のページの中身(?filter=)。件数に入っている商品だけを並べる。
@@ -249,6 +253,7 @@ export function AdminProductFilteredView(
   props: { photoUrl: (path: string) => string } & (
     | { filter: "unchecked"; unchecked: Unchecked }
     | { filter: "edited"; noted: Noted }
+    | { filter: "reported"; reported: Reported }
     // 修正の報告があった商品(Issue #478)。reported は、報告の古い順。hides は、その商品の、解除していない公開停止。
     | {
         filter: "fix_reported";
@@ -268,6 +273,8 @@ export function AdminProductFilteredView(
           unchecked={props.unchecked}
           photoUrl={props.photoUrl}
         />
+      ) : props.filter === "reported" ? (
+        <ReportedSection reported={props.reported} photoUrl={props.photoUrl} />
       ) : props.filter === "fix_reported" ? (
         <section aria-labelledby="fix-reported-heading" className="mt-8">
           <h2 id="fix-reported-heading" className="font-heading text-heading">
@@ -302,6 +309,60 @@ export function AdminProductFilteredView(
         />
       )}
     </>
+  );
+}
+
+// お客さんからの報告で、対応が要る商品の並び(Issue #465)。安全に関わる報告がある商品を先に、報告の古い順に並べる。
+// 並べる報告は、安全に関わるものと、森びとが期限までに答えなかったものである。商品ごとに、報告と、森びとの答えを示す。
+function ReportedSection({
+  reported,
+  photoUrl,
+}: {
+  reported: Reported;
+  photoUrl: (path: string) => string;
+}) {
+  return (
+    <section aria-labelledby="reported-heading" className="mt-8">
+      <h2 id="reported-heading" className="font-heading text-heading">
+        対応が要る商品({reported.total.toLocaleString("ja-JP")})
+      </h2>
+      {reported.total === 0 ? (
+        <p className="mt-4">対応が要る商品はありません。</p>
+      ) : (
+        <>
+          <p className="mt-4">
+            お客さんからの報告のうち、安全に関わるものと、森びとが期限までに答えなかったものです。商品を開いて、内容を確かめ、対応を終えたら、「対応済み」を押してください。
+          </p>
+          <ul aria-label="対応が要る商品" className="mt-4 space-y-3">
+            {reported.products.map((product) => (
+              <li
+                key={product.productId}
+                className="rounded-card border border-border p-3"
+              >
+                <ProductRow
+                  product={product}
+                  photoUrl={photoUrl}
+                  badge={adminProductBadge(product)}
+                />
+                <ul className="mt-3 space-y-3">
+                  {reported.reports
+                    .filter((report) => report.productId === product.productId)
+                    .map((report) => (
+                      <li
+                        key={report.reportId}
+                        className="border-t border-border pt-3"
+                      >
+                        <AdminReport report={report} />
+                      </li>
+                    ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <MoreCount total={reported.total} shown={reported.products.length} />
+        </>
+      )}
+    </section>
   );
 }
 

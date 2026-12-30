@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { BackLink } from "@/components/text-link";
 
-import { formatAdminDateTime } from "./products/admin-product-list-view";
+import { formatAdminDateTime } from "./date-time";
 import { ShownHide } from "./shown-hide";
 
 // 修正が済んでいないことを伝える前に示す、どの公開停止についてか、伝えると何が起きるか(SCR-048、SCR-049。Issue #478)。

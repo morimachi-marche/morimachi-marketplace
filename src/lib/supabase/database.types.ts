@@ -553,6 +553,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"product_reports": {
+                  Row: {
+                    "answer": string | null,"answer_due_on": string,"answer_reason": string | null,"answered_at": string | null,"body": string,"closed_at": string | null,"closed_by_admin_id": string | null,"id": string,"kind": string,"notification_id": string,"producer_id": string,"product_id": string,"product_name": string,"reported_at": string,"reporter_member_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer"?: string | null,"answer_due_on"?: never,"answer_reason"?: string | null,"answered_at"?: string | null,"body": string,"closed_at"?: string | null,"closed_by_admin_id"?: string | null,"id"?: string,"kind": string,"notification_id": string,"producer_id": string,"product_id": string,"product_name": string,"reported_at"?: string,"reporter_member_id": string
+                  }
+                  Update: {
+                    "answer"?: string | null,"answer_due_on"?: never,"answer_reason"?: string | null,"answered_at"?: string | null,"body"?: string,"closed_at"?: string | null,"closed_by_admin_id"?: string | null,"id"?: string,"kind"?: string,"notification_id"?: string,"producer_id"?: string,"product_id"?: string,"product_name"?: string,"reported_at"?: string,"reporter_member_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_reports_closed_by_admin_id_fkey"
+      columns: ["closed_by_admin_id"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_reports_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: true
+      referencedRelation: "sent_notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_reports_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_reports_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_reports_reporter_member_id_fkey"
+      columns: ["reporter_member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"products": {
                   Row: {
                     "accepts_buyer_returns": boolean | null,"accepts_delivery_date": boolean,"cancellation_fee_percent": number | null,"created_at": string,"delivery_days": number | null,"description": string | null,"flat_shipping_fee": number | null,"free_shipping_min_quantity": number | null,"fulfillment_method": string | null,"hidden_at": string | null,"id": string,"labeling": string | null,"license_confirmed_at": string | null,"max_quantity": number | null,"name": string | null,"no_hokkaido_okinawa": boolean,"order_answer_required": boolean,"order_question": string | null,"photo_paths": (string)[],"pickup_place": string | null,"preparation_days": number | null,"price": number | null,"producer_id": string,"published_at": string | null,"regional_cool": boolean | null,"regional_size": number | null,"return_fee": number | null,"sales_stop_note": string | null,"sales_stopped": boolean,"same_day_order_deadline": string | null,"shipping_fee_type": string | null,"status": string,"stock": number | null,"tax_rate": string | null,"unit_label": string,"updated_at": string,"version": number
@@ -1235,12 +1279,18 @@ isOneToOne: true
 "product_admin_close_note":
 { Args: { "p_auth_user_id": string,"p_note_id": string,"p_product_id": string,"p_session_id": string }; Returns: string
                            },
+"product_admin_close_report":
+{ Args: { "p_auth_user_id": string,"p_product_id": string,"p_report_id": string,"p_session_id": string }; Returns: string
+                           },
 "product_admin_count_checks":
 { Args: Record<PropertyKey, never>; Returns: {
               "notes_edited": number,"unchecked": number
             }[]
                            },
 "product_admin_count_fix_reported":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"product_admin_count_reported":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "product_admin_hide":
@@ -1279,6 +1329,16 @@ isOneToOne: true
 "product_admin_list_open_notes":
 { Args: { "p_limit": number,"p_offset": number,"p_only_edited": boolean }; Returns: {
               "body": string,"edited_at": string,"hidden_at": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"sent_at": string,"status": string,"stock": number,"total_count": number
+            }[]
+                           },
+"product_admin_list_reported":
+{ Args: { "p_limit": number,"p_offset": number }; Returns: {
+              "edited_at": string,"hidden_at": string,"id": string,"name": string,"photo_path": string,"producer_id": string,"producer_name": string,"producer_removed": boolean,"sales_stopped": boolean,"status": string,"stock": number,"total_count": number
+            }[]
+                           },
+"product_admin_list_reports":
+{ Args: { "p_only_needed": boolean,"p_product_ids": (string)[] }; Returns: {
+              "answer": string,"answer_due_on": string,"answer_reason": string,"answered_at": string,"body": string,"closed_at": string,"closed_by_email": string,"id": string,"kind": string,"needs_admin": boolean,"overdue": boolean,"product_id": string,"reported_at": string,"reporter_email": string
             }[]
                            },
 "product_admin_list_unchecked":
@@ -1346,9 +1406,23 @@ isOneToOne: true
 "product_replace_hidden_photo":
 { Args: { "p_new_path": string,"p_old_path": string,"p_product_id": string }; Returns: string
                            },
+"product_report_answer":
+{ Args: { "p_answer": string,"p_reason"?: string,"p_report_id": string }; Returns: string
+                           },
+"product_report_check":
+{ Args: { "p_product_id": string }; Returns: string
+                           },
 "product_report_hide_fix":
 { Args: { "p_product_id": string,"p_shown_hide_ids": (string)[] }; Returns: string
                            },
+"product_report_send":
+{ Args: { "p_body": string,"p_kind": string,"p_product_id": string }; Returns: Database["public"]['CompositeTypes']["product_report_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "product_report_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "product_save":
 { Args: { "p_accepts_buyer_returns"?: boolean,"p_accepts_delivery_date": boolean,"p_cancellation_fee_percent"?: number,"p_delivery_days"?: number,"p_description"?: string,"p_expected_version"?: number,"p_flat_shipping_fee"?: number,"p_free_shipping_min_quantity"?: number,"p_fulfillment_method"?: string,"p_labeling"?: string,"p_max_quantity"?: number,"p_name"?: string,"p_no_hokkaido_okinawa": boolean,"p_order_answer_required": boolean,"p_order_question"?: string,"p_photo_paths"?: (string)[],"p_pickup_place"?: string,"p_preparation_days"?: number,"p_price"?: number,"p_product_id"?: string,"p_regional_cool"?: boolean,"p_regional_size"?: number,"p_return_fee"?: number,"p_same_day_order_deadline"?: string,"p_shipping_fee_type"?: string,"p_stock"?: number,"p_tax_rate"?: string,"p_unit_label"?: string }; Returns: Database["public"]['CompositeTypes']["product_save_result"]
                           SetofOptions: {
@@ -1408,6 +1482,8 @@ isOneToOne: true
                       },"product_admin_note_result": {
                         "status": string | null,"notification_ids": (string)[] | null
                       },"product_hide_result": {
+                        "status": string | null,"notification_ids": (string)[] | null
+                      },"product_report_result": {
                         "status": string | null,"notification_ids": (string)[] | null
                       },"product_save_result": {
                         "status": string | null,"product_id": string | null,"version": number | null

@@ -8,6 +8,7 @@ import {
 import {
   countFixReportedProducts,
   countProductChecks,
+  countReportedProducts,
 } from "@/modules/product";
 
 import { adminAccessToken } from "./access-token";
@@ -19,6 +20,7 @@ import {
 import {
   ADMIN_EDITED_PRODUCTS_PATH,
   ADMIN_FIX_REPORTED_PRODUCTS_PATH,
+  ADMIN_REPORTED_PRODUCTS_PATH,
   ADMIN_UNCHECKED_PRODUCTS_PATH,
 } from "./products/state";
 
@@ -29,7 +31,8 @@ export const metadata: Metadata = {
 
 // ダッシュボード(管理者の画面の最初の画面。SCR-046)。管理者が対応するものを、種類ごとの件数で示す(FR-116、FR-136)。
 // 件数の行は、それぞれの機能を作る作業で足す。0件の種類も示し、対応するものが1件もないときは、ないことを示す。
-// 今ある行は、Stripe が支払いの受け付けを止めている森びと(Issue #484)、新しく公開した商品のうち、まだ確認していないものと、
+// 今ある行は、Stripe が支払いの受け付けを止めている森びと(Issue #484)、お客さんからの報告で、対応が要る商品(Issue #465)、
+// 新しく公開した商品のうち、まだ確認していないものと、
 // 気づいた点を伝えたあとに森びとが編集した商品(Issue #466)、公開停止の修正の報告があった商品と、森びとのページ(Issue #478)。
 // ほかの画面へは、メニューから移る(admin-nav-items.tsx)。
 // 2段階目を終えた管理者だけが開ける(AUTH-008、AUTH-013)。ログインの途中の管理者は、2段階認証の確認へ、
@@ -50,11 +53,13 @@ async function AdminDashboard() {
   const accessToken = await adminAccessToken();
   const [
     paymentsStopped,
+    reportedProducts,
     productChecks,
     fixReportedProducts,
     fixReportedPages,
   ] = await Promise.all([
     countPaymentsStoppedProducers(accessToken),
+    countReportedProducts(accessToken),
     countProductChecks(accessToken),
     countFixReportedProducts(accessToken),
     countPageFixReportedProducers(accessToken),
@@ -70,6 +75,13 @@ async function AdminDashboard() {
             where: "森びと管理",
             count: paymentsStopped,
             href: PAYMENTS_STOPPED_PRODUCERS_PATH,
+          },
+          {
+            key: "reportedProducts",
+            label: "お客さんからの報告で、対応が要る商品",
+            where: "商品管理",
+            count: reportedProducts,
+            href: ADMIN_REPORTED_PRODUCTS_PATH,
           },
           {
             key: "uncheckedProducts",

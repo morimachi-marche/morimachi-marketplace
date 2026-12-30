@@ -7,6 +7,7 @@ import { ADMIN_LOGIN_PATH } from "@/modules/account";
 import {
   checkProduct,
   closeProductNote,
+  closeProductReport,
   hideProduct,
   sendProductHideUnresolved,
   sendProductNote,
@@ -203,6 +204,29 @@ export async function submitProductNoteClose(
       redirect(`${ADMIN_PRODUCTS_PATH}?result=note_closed`);
     case "not_open":
       redirect(`${adminProductPath(productId)}?result=note_not_open`);
+    case "not_found":
+      redirect(ADMIN_PRODUCTS_PATH);
+    case "not_signed_in":
+      redirect(ADMIN_LOGIN_PATH);
+  }
+}
+
+// お客さんからの報告を、対応済みにする(Issue #465)。報告は「対応が要る商品」から外れる。森びとには、通知しない。
+// 対応済みにするのは、フォームが持つ id の報告だけである。同じ商品に、ほかの報告が残っていることがあるため、
+// 商品の詳細に戻す。
+export async function submitProductReportClose(
+  formData: FormData,
+): Promise<void> {
+  const productId = text(formData.get("productId"));
+  const reportId = text(formData.get("reportId"));
+  const accessToken = await adminAccessToken();
+
+  const result = await closeProductReport(accessToken, productId, reportId);
+  switch (result.status) {
+    case "closed":
+    case "already_closed":
+    case "not_needed":
+      redirect(`${adminProductPath(productId)}?result=report_${result.status}`);
     case "not_found":
       redirect(ADMIN_PRODUCTS_PATH);
     case "not_signed_in":

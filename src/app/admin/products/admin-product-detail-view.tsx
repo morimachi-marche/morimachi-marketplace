@@ -7,13 +7,11 @@ import { StatusBadge } from "@/components/status-badge";
 import { BackLink, TEXT_LINK_CLASS, TextLink } from "@/components/text-link";
 import type { ProductHideRecord } from "@/modules/product";
 
+import { formatAdminDateTime } from "../date-time";
 import { producerNameText } from "../producer-identity";
 import { producerDetailPath } from "../producers/state";
 import { HideRecordList, type OpenHide, OpenHideList } from "../shown-hide";
-import {
-  adminProductBadge,
-  formatAdminDateTime,
-} from "./admin-product-list-view";
+import { adminProductBadge } from "./admin-product-list-view";
 import {
   ADMIN_PRODUCTS_PATH,
   adminProductAddHidePath,
@@ -40,7 +38,8 @@ export type AdminProductDetail = {
   producerRemoved: boolean;
 };
 
-// 商品の詳細(SCR-049)の中身。商品の確認(Issue #466。checkSection に、ページが渡す)と、
+// 商品の詳細(SCR-049)の中身。お客さんからの報告(Issue #465。reportSection に、ページが渡す)、
+// 商品の確認(Issue #466。checkSection に、ページが渡す)と、
 // 商品の公開停止(FR-177、FR-183)と、その記録(FR-184、SCR-007)。
 // 公開停止は、問題1件ごとの記録で、1つの商品が、同時に複数持てる(Issue #492)。解除していない公開停止を、1件ずつ、
 // 日時と理由とともに示し、1件ごとに、解除の手続きへの入口を置く。公開停止の商品には、別の理由の公開停止を追加できる。
@@ -55,8 +54,11 @@ export function AdminProductDetailView({
   hides,
   records,
   message,
+  reportSection,
   checkSection,
 }: {
+  // 「この商品への報告」の節(AdminProductReportSection)。
+  reportSection: ReactNode;
   // 「商品の確認」の節(AdminProductCheckSection)。
   checkSection: ReactNode;
   product: AdminProductDetail;
@@ -121,6 +123,8 @@ export function AdminProductDetailView({
           商品の内容を確かめる
         </Link>
       </p>
+
+      {reportSection}
 
       {checkSection}
 

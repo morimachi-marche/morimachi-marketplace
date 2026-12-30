@@ -5,14 +5,25 @@ import {
   getProductCheckState,
   listProductHideRecords,
   listProductOpenHides,
+  listProductReports,
   PRODUCT_ADMIN_NOTE_MAX_LENGTH,
 } from "@/modules/product";
 
-import { submitProductCheck, submitProductNoteClose } from "../actions";
+import {
+  submitProductCheck,
+  submitProductNoteClose,
+  submitProductReportClose,
+} from "../actions";
 import { AdminProductCheckSection } from "../admin-product-check-section";
 import { AdminProductDetailView } from "../admin-product-detail-view";
+import { AdminProductReportSection } from "../admin-product-reports";
 import { NoteForm } from "../note-form";
-import { ADMIN_PRODUCT_RESULTS, adminProductCheckMessage } from "../state";
+import {
+  ADMIN_PRODUCT_RESULTS,
+  adminProductAddHidePath,
+  adminProductCheckMessage,
+  adminProductHidePath,
+} from "../state";
 import { readAdminProductTarget, TargetNotFound } from "./target";
 
 export const metadata: Metadata = {
@@ -52,12 +63,15 @@ async function Detail({
     );
   }
   const { detail } = target;
-  const [openHides, records, checkState] = await Promise.all([
+  const [openHides, records, checkState, reports] = await Promise.all([
     detail.hiddenAt
       ? listProductOpenHides(target.accessToken, [detail.productId])
       : null,
     listProductHideRecords(target.accessToken, detail.productId),
     getProductCheckState(target.accessToken, detail.productId),
+    listProductReports(target.accessToken, [detail.productId], {
+      onlyNeeded: false,
+    }),
   ]);
   const { result } = await searchParams;
   const message =
@@ -75,6 +89,34 @@ async function Detail({
       hides={openHides?.get(detail.productId) ?? []}
       records={records}
       message={message}
+      reportSection={
+        <AdminProductReportSection
+          reports={reports}
+          // 公開停止にできる商品(下の「商品の公開停止」の入口と同じ条件)でだけ、入口を示す。
+          hidePath={
+            detail.producerRemoved
+              ? null
+              : detail.hiddenAt !== null
+                ? {
+                    href: adminProductAddHidePath(detail.productId),
+                    label: "公開停止を追加する手続きに進む",
+                  }
+                : detail.status === "published"
+                  ? {
+                      href: adminProductHidePath(detail.productId),
+                      label: "公開停止にする手続きに進む",
+                    }
+                  : null
+          }
+          closeForm={(reportId, button) => (
+            <form action={submitProductReportClose}>
+              {productIdField}
+              <input type="hidden" name="reportId" value={reportId} />
+              {button}
+            </form>
+          )}
+        />
+      }
       checkSection={
         <AdminProductCheckSection
           state={checkState}

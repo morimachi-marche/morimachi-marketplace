@@ -13,6 +13,15 @@ export const PRODUCER_PAYOUT_PATH = "/producer/payout";
 // 森びとの情報(SCR-039)。基本設定の中のページ。
 export const PRODUCER_PROFILE_PATH = "/producer/profile";
 
+// 商品の報告に答えるページ(Issue #465)。「お知らせ」の中のページ。
+export const PRODUCER_REPORTS_PATH = "/producer/reports";
+// 報告に答えたあとの「お知らせ」のページ。
+export const PRODUCER_REPORT_ANSWERED_PATH = `${PRODUCER_NOTICES_PATH}?result=report_answered`;
+
+export function producerReportPath(reportId: string): string {
+  return `${PRODUCER_REPORTS_PATH}/${encodeURIComponent(reportId)}`;
+}
+
 export type ProducerMenuKey =
   "notices" | "orders" | "products" | "sales" | "settings";
 
@@ -63,11 +72,11 @@ export function producerMenuLabel(item: {
 }
 
 // 今のページが、メニューのどの項目の中にあるかを返す。森びとの画面でないパスでは null。
-// 商品の登録と編集の画面は「商品管理」、森びとの情報と売上の受け取りは「基本設定」の中にある。
+// 商品の報告に答えるページは「お知らせ」、商品の登録と編集の画面は「商品管理」、森びとの情報と売上の受け取りは「基本設定」の中にある。
 export function producerMenuKeyOf(pathname: string): ProducerMenuKey | null {
   const inside = (base: string) =>
     pathname === base || pathname.startsWith(`${base}/`);
-  if (pathname === PRODUCER_NOTICES_PATH) {
+  if (pathname === PRODUCER_NOTICES_PATH || inside(PRODUCER_REPORTS_PATH)) {
     return "notices";
   }
   if (inside(PRODUCER_ORDERS_PATH)) {

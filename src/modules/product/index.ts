@@ -12,6 +12,7 @@ import { getProducerRecipient } from "@/modules/producer";
 import * as photos from "./photos";
 import * as productCheck from "./product-check";
 import * as productHide from "./product-hide";
+import * as productReport from "./product-report";
 import * as products from "./products";
 import * as publicProducts from "./public-products";
 import * as shippingRateTable from "./shipping-rate-table";
@@ -618,6 +619,139 @@ export function listOwnNotedProducts(
 // 気づいた点を伝える通知の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
 export function getProductAdminNoteRecipient(notificationId: string) {
   return productCheck.getProductAdminNoteRecipient(
+    { db: createAdminClient(), getProducerRecipient },
+    notificationId,
+  );
+}
+
+export type {
+  AdminProductReport,
+  AnswerProductReportResult,
+  CheckProductReportResult,
+  CloseProductReportResult,
+  OwnProductReport,
+  OwnUnansweredReport,
+  ProductReportAnswer,
+  ProductReportKind,
+  ProductReportRefusal,
+  SendProductReportResult,
+} from "./product-report";
+export {
+  formatAnswerDue,
+  PRODUCT_REPORT_ANSWER_LABELS,
+  PRODUCT_REPORT_KIND_LABELS,
+  PRODUCT_REPORT_TEXT_MAX_LENGTH,
+} from "./product-report";
+
+function createProductReportReadDeps() {
+  return {
+    createUserClient,
+    todayInJapan: () => shippingRateTable.todayInJapan(),
+  };
+}
+
+// 会員が、その商品を報告できるか(報告のページを開いたとき)。
+export function checkProductReport(accessToken: string, productId: string) {
+  return productReport.checkProductReport(
+    { createUserClient },
+    accessToken,
+    productId,
+  );
+}
+
+// 会員が、商品を報告する。種類と内容は、画面に入れられた文字のまま渡す。
+export function sendProductReport(
+  accessToken: string,
+  productId: string,
+  input: { kind: string; body: string },
+): Promise<productReport.SendProductReportResult> {
+  return productReport.sendProductReport(
+    { createUserClient },
+    accessToken,
+    productId,
+    input,
+  );
+}
+
+// 森びとの「お知らせ」のページに並べる、まだ答えていない報告。
+export function listOwnUnansweredReports(
+  owner: products.ProductOwner,
+): Promise<productReport.OwnUnansweredReport[]> {
+  return productReport.listOwnUnansweredReports(
+    createProductReportReadDeps(),
+    owner,
+  );
+}
+
+// 森びとが、自分の商品への報告を1件読む(答える画面)。
+export function getOwnProductReport(
+  owner: products.ProductOwner,
+  reportId: string,
+): Promise<productReport.OwnProductReport | null> {
+  return productReport.getOwnProductReport(
+    createProductReportReadDeps(),
+    owner,
+    reportId,
+  );
+}
+
+// 森びとが、自分の商品への報告に答える。答えと理由は、画面に入れられた文字のまま渡す。
+export function answerProductReport(
+  accessToken: string,
+  reportId: string,
+  input: { answer: string; reason: string },
+): Promise<productReport.AnswerProductReportResult> {
+  return productReport.answerProductReport(
+    { createUserClient },
+    accessToken,
+    reportId,
+    input,
+  );
+}
+
+// 管理者が、報告を対応済みにする(SCR-049)。
+export function closeProductReport(
+  accessToken: string,
+  productId: string,
+  reportId: string,
+): Promise<productReport.CloseProductReportResult> {
+  return productReport.closeProductReport(
+    { db: createAdminClient(), getSignedInAccount },
+    accessToken,
+    productId,
+    reportId,
+  );
+}
+
+// 対応が要る報告がある商品(SCR-049 の「対応が要る商品」)。管理者だけが読める。
+export function listReportedProducts(
+  accessToken: string,
+): Promise<productHide.AdminProductsPage> {
+  return productReport.listReportedProducts({ createUserClient }, accessToken);
+}
+
+// ダッシュボード(SCR-046)に示す、対応が要る商品の数。
+export function countReportedProducts(accessToken: string): Promise<number> {
+  return productReport.countReportedProducts({ createUserClient }, accessToken);
+}
+
+// 商品への報告と、森びとの答え(SCR-049)。管理者だけが読める。
+export function listProductReports(
+  accessToken: string,
+  productIds: string[],
+  options: { onlyNeeded: boolean },
+): Promise<productReport.AdminProductReport[]> {
+  return productReport.listProductReports(
+    { createUserClient },
+    accessToken,
+    productIds,
+    options,
+  );
+}
+
+// 商品の報告が届いたことを伝える通知の宛先と中身(IF-057)。「通知」が、送るときに呼ぶ。
+export function getProductReportRecipient(notificationId: string) {
+  return productReport.getProductReportRecipient(
     { db: createAdminClient(), getProducerRecipient },
     notificationId,
   );

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { TEXT_LINK_CLASS } from "@/components/text-link";
 
-import { formatAdminDateTime } from "./products/admin-product-list-view";
+import { formatAdminDateTime } from "./date-time";
 
 // 商品の公開停止(SCR-049)と、森びとのページの公開停止(SCR-048)で、同じ形で使う表示。
 // 公開停止は、問題1件ごとの記録で、1つの商品(1つのページ)が、同時に複数持てる(Issue #492)。
