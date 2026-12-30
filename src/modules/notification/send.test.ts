@@ -15,6 +15,7 @@ import {
 } from "../../../tests/support/producer-fixtures";
 import {
   addProductAdminNote,
+  addProductReport,
   addProductHideNotice,
   createProduct,
 } from "../../../tests/support/product-fixtures";
@@ -293,6 +294,42 @@ describe("sendNotification", () => {
       "【森町マルシェ】あなたのページの公開停止を1件、解除しました",
     );
     expect(delivered[3].mail.text).not.toContain("公開に戻りました");
+  });
+
+  it("商品の報告が届いた通知には、記録に残した商品の名前、種類、内容、答える期限と、答えるページへのリンクを入れ、だれが報告したかは入れない", async () => {
+    const producer = await createProducer(db);
+    const reporter = await createMember(db);
+    const productId = await createProduct(producer.producerId, {
+      name: "今の名前",
+      status: "published",
+    });
+    const { reportId, notificationId } = await addProductReport({
+      productId,
+      producerId: producer.producerId,
+      name: "報告したときの名前",
+      reporterMemberId: reporter.memberId,
+      kind: "safety",
+      body: "期限の表示がありません。\n2行目",
+      reportedAt: new Date("2026-12-30T03:00:00Z"),
+    });
+    const { mailSender, delivered } = fakeMailSender();
+    const deps = createTestNotificationDeps(db, {
+      mailSender,
+      allowedRecipients: [producer.email],
+    });
+
+    expect(await sendNotification(deps, notificationId)).toBe("sent");
+
+    const { mail } = delivered[0];
+    expect(mail.to).toBe(producer.email);
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「報告したときの名前」について、お客さんから報告が届きました",
+    );
+    expect(mail.text).toContain("報告の種類: 安全に関わること");
+    expect(mail.text).toContain("答える期限: 1月2日 23:59");
+    expect(mail.text).toContain("報告の内容:\n期限の表示がありません。\n2行目");
+    expect(mail.text).toContain(`/producer/reports/${reportId}`);
+    expect(`${mail.subject}${mail.text}`).not.toContain(reporter.email);
   });
 
   it("気づいた点を伝える通知には、記録に残した商品の名前と内容と、商品の更新の画面へのリンクを入れる", async () => {
@@ -639,6 +676,7 @@ describe("sendNotification", () => {
       getProductAdminNoteRecipient: async () => null,
       getProductHideUnresolvedRecipient: async () => null,
       getProducerPageHideUnresolvedRecipient: async () => null,
+      getProductReportRecipient: async () => null,
     };
 
     expect(await sendNotification(deps, application.notificationId)).toBe(

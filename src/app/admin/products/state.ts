@@ -59,16 +59,23 @@ export function adminProductUnresolvedPath(
 // (ダッシュボードの件数と、開いた先に並ぶ数を、同じにするため。森びとの一覧の ?filter=payments_stopped と同じ形)。
 //   unchecked: 新しく公開した商品のうち、まだ確認していないもの。
 //   edited: 気づいた点を伝えたあとに、森びとが編集した商品。
-export type AdminProductsFilter = "unchecked" | "edited" | "fix_reported";
+//   fix_reported: 公開停止の修正の報告があった商品。
+//   reported: お客さんからの報告で、対応が要る商品(Issue #465)。
+export type AdminProductsFilter =
+  "unchecked" | "edited" | "fix_reported" | "reported";
 
 export const ADMIN_UNCHECKED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=unchecked`;
 export const ADMIN_EDITED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=edited`;
 export const ADMIN_FIX_REPORTED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=fix_reported`;
+export const ADMIN_REPORTED_PRODUCTS_PATH = `${ADMIN_PRODUCTS_PATH}?filter=reported`;
 
 export function readAdminProductsFilter(
   value: string | string[] | undefined,
 ): AdminProductsFilter | null {
-  return value === "unchecked" || value === "edited" || value === "fix_reported"
+  return value === "unchecked" ||
+    value === "edited" ||
+    value === "fix_reported" ||
+    value === "reported"
     ? value
     : null;
 }
@@ -140,6 +147,12 @@ export const ADMIN_PRODUCT_RESULTS = {
   unresolved_report_changed:
     "森びとが、もう一度、修正を報告したため、何も伝えていません。内容を確かめ直してください。",
   unresolved_removed: "役割が外れた森びとには、伝えられません。",
+  // お客さんからの報告を、対応済みにした結果(Issue #465)。
+  report_closed: "報告を対応済みにしました。",
+  report_already_closed:
+    "この報告は、すでに対応済みのため、何も変えていません。",
+  report_not_needed:
+    "この報告は、対応が要る報告ではないため、何も変えていません。",
 } as const;
 
 // 気づいた点を森びとに伝えるフォームの状態(Issue #466)。伝えたときと、相手の状態が違ったときは、詳細のページへ移るため、状態は返さない。

@@ -49,6 +49,7 @@ export function ProductPageView({
   purchase,
   purchaseAction,
   showShare = true,
+  reportPath = null,
 }: {
   product: PublicProduct;
   photoUrls: readonly string[];
@@ -66,6 +67,8 @@ export function ProductPageView({
   purchaseAction?: ReactNode;
   // 「この商品をシェアする」を示すか。管理者が内容を確かめる表示(SCR-049)では、示さない(公開停止の商品のアドレスは開けないため)。
   showShare?: boolean;
+  // 商品の報告のページ(Issue #465)。渡さないときは、「この商品について報告する」を示さない(管理者が内容を確かめる表示)。
+  reportPath?: string | null;
 }) {
   const pickup = product.fulfillmentMethod === "pickup";
   const view = (
@@ -293,6 +296,18 @@ export function ProductPageView({
           </h2>
           <ProductGrid products={moreProducts} showSeller={false} />
         </section>
+      ) : null}
+      {/* 商品ページは、商品の魅力を伝える場所のため、報告のリンクは、小さく、ページのいちばん下に置く(Issue #465) */}
+      {reportPath ? (
+        <p className="mx-auto mt-8 w-full max-w-content px-4 tablet:px-6 pc:px-8">
+          <Link
+            href={reportPath}
+            rel="nofollow"
+            className="inline-flex min-h-11 items-center text-note text-text-muted underline"
+          >
+            この商品について報告する
+          </Link>
+        </p>
       ) : null}
       {purchase ? (
         <PurchaseBar action={purchaseAction} />

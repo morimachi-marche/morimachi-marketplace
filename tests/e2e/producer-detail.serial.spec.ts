@@ -5,6 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   type Admin,
+  createMember,
   createStaff,
   replaceOwner,
 } from "../support/account-fixtures";
@@ -27,8 +28,10 @@ import {
 } from "../support/producer-fixtures";
 import {
   addProductHideNotice,
+  addProductReport,
   clearHideFixReports,
   clearProductChecks,
+  clearProductReports,
   createProduct,
   reportProductHideFix,
 } from "../support/product-fixtures";
@@ -43,6 +46,7 @@ import {
 // 管理者のダッシュボード(SCR-046)の、Stripe が支払いの受け付けを止めている生産者の件数(FR-136。Issue #484)も、ここで確かめる。
 // 新しく公開した商品の確認と、気づいた点を森びとに伝える流れ(Issue #466)も、ダッシュボードの件数を使うため、ここで確かめる。
 // 公開停止の修正の報告があった商品と、森びとのページの件数(Issue #478)も、ここで確かめる。
+// お客さんが商品を報告し、森びとが答え、管理者が対応済みにする流れ(Issue #465)も、ダッシュボードの件数を使うため、ここで確かめる。
 // オーナーは1人だけで、運賃表とダッシュボードの件数もサイトに1つだけのため、このファイルは、ほかの E2E テストが終わってから動かす
 // (playwright.config.ts の chromium-serial。TST-023)。ファイルの中のテストも、順に動かす。
 // Next.js は、前に開いたページを見えない状態で残すため、登録の情報の値は、詳細のページの項目(dd)から探す。
@@ -215,6 +219,7 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
   // ダッシュボードの、商品の2つの行も、0件にする(ほかのテストが、画面から公開した商品を、確認済みにする)。
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
+  await clearProductReports(staff.adminId);
   const stopped = await createProducer(db);
   // 表示名がなく、表記の氏名だけがある森びと。一覧の名前に、氏名を示す(Issue #497)。
   const stoppedName = `止まった農園の氏名 ${randomUUID()}`;
@@ -343,6 +348,7 @@ test("管理者は、新しく公開した商品を確認し、気づいた点�
   await clearStripePaymentsStopped();
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
+  await clearProductReports(staff.adminId);
   // 支払いの受け付けが有効な森びとと、新しく公開した、まだ確認していない商品を2つ作る。
   // Stripe のアカウントがあり、求めのない森びとにする(お知らせがないときに、ないことが出る)。
   const producer = await createProducer(db, {
@@ -580,6 +586,7 @@ test("ダッシュボードに、公開停止の修正の報告があった商�
   await clearStripePaymentsStopped();
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
+  await clearProductReports(staff.adminId);
   // 報告のある商品(公開停止が2件)、報告のない公開停止の商品、役割が外れた森びとの、報告のある商品。
   const producer = await createProducer(db);
   const other = await createProducer(db);
@@ -728,6 +735,207 @@ test("ダッシュボードに、公開停止の修正の報告があった商�
 
   // 後片付け。ほかのテストの件数に、残さない。
   await clearHideFixReports();
+  await clearProductReports(staff.adminId);
+});
+
+test("お客さんが商品を報告すると、森びとに届く。安全に関わる報告と、期限までに答えのない報告だけが、管理者の画面に出る。対応済みにすると外れる(FR-357〜FR-361、FR-136)", async ({
+  page,
+  browser,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  await clearStripePaymentsStopped();
+  await clearProductChecks(staff.adminId);
+  await clearHideFixReports();
+  await clearProductReports(staff.adminId);
+  const producer = await createProducer(db, { password });
+  await setProducerPage(producer.producerId, {
+    displayName: "報告の確かめ農園",
+  });
+  const reporter = await createMember(db, { password });
+  const word = `e2e${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+  const names = {
+    display: `${word} とうもろこし`,
+    safety: `${word} たまご`,
+    late: `${word} はちみつ`,
+  };
+  const displayId = await createProduct(producer.producerId, {
+    name: names.display,
+    status: "published",
+  });
+  const safetyId = await createProduct(producer.producerId, {
+    name: names.safety,
+    status: "published",
+  });
+  const lateId = await createProduct(producer.producerId, {
+    name: names.late,
+    status: "published",
+  });
+
+  // ログインしていない人が、商品ページの下のリンクを押すと、ログインを求められ、ログインのあと、報告のページに戻る。
+  const buyerContext = await browser.newContext();
+  const buyerPage = await buyerContext.newPage();
+  const buyerMain = buyerPage.getByRole("main");
+  await buyerPage.goto(`/products/${displayId}`);
+  await buyerMain
+    .getByRole("link", { name: "この商品について報告する" })
+    .click();
+  await expect(buyerPage).toHaveURL(/\/login\?/);
+  await logInAsMember(buyerPage, reporter.email, password, {
+    stayOnPage: true,
+  });
+  await expect(buyerPage).toHaveURL(
+    new RegExp(`/products/${displayId}/report$`),
+  );
+  await expect(buyerMain.getByText(names.display)).toBeVisible();
+
+  // 種類と内容を入れないと、送れない。
+  const send = buyerMain.getByRole("button", { name: "報告を送る" });
+  await send.click();
+  await expect(
+    buyerMain.getByText("報告の種類を選んでください。"),
+  ).toBeVisible();
+  await expect(buyerMain.getByText("内容を入力してください。")).toBeVisible();
+
+  // 送ると、受け付けたことが出る。答えが出るまで、同じ商品は、もう一度は報告できない。
+  await buyerMain.getByRole("radio", { name: /表示の誤り/ }).check();
+  await buyerMain
+    .getByRole("textbox", { name: "内容" })
+    .fill("内容量が、名前と説明で違います。");
+  await send.click();
+  await expect(
+    buyerMain.getByRole("heading", { name: "報告を受け付けました" }),
+  ).toBeVisible();
+  await buyerPage.goto(`/products/${displayId}/report`);
+  await expect(
+    buyerMain.getByText("この商品には、あなたの報告が、すでに届いています。"),
+  ).toBeVisible();
+  await expect(send).toHaveCount(0);
+
+  // 期限の前の、安全に関わらない報告は、管理者のダッシュボードの件数に入らない。
+  await signInAsAdmin(page, staff);
+  const main = page.getByRole("main");
+  const row = main
+    .getByRole("list", { name: "対応が必要なものの種類" })
+    .getByRole("link", { name: /お客さんからの報告で、対応が要る商品/ });
+  await expect(row).toContainText("0件");
+
+  // 安全に関わる報告は、すぐに件数に入る。期限を過ぎて答えのない報告も入る。
+  await buyerPage.goto(`/products/${safetyId}/report`);
+  await buyerMain.getByRole("radio", { name: /安全に関わること/ }).check();
+  await buyerMain
+    .getByRole("textbox", { name: "内容" })
+    .fill("アレルギーの表示がありません。");
+  await send.click();
+  await expect(
+    buyerMain.getByRole("heading", { name: "報告を受け付けました" }),
+  ).toBeVisible();
+  await addProductReport({
+    productId: lateId,
+    producerId: producer.producerId,
+    name: names.late,
+    reporterMemberId: reporter.memberId,
+    kind: "display",
+    body: "写真のラベルと、内容量が違います。",
+    reportedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+  });
+  await page.reload();
+  await expect(row).toContainText("2件");
+
+  // 行を押すと、対応が要る商品だけを示す。安全に関わる報告がある商品が、先に並ぶ。
+  await row.click();
+  await expect(page).toHaveURL(/\/admin\/products\?filter=reported$/);
+  await expect(
+    main.getByRole("heading", { level: 2, name: "対応が要る商品(2)" }),
+  ).toBeVisible();
+  const reported = main.getByRole("list", {
+    name: "対応が要る商品",
+    exact: true,
+  });
+  const links = reported.getByRole("link");
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toContainText(names.safety);
+  await expect(links.nth(0)).toContainText("森びと: 報告の確かめ農園");
+  await expect(links.nth(1)).toContainText(names.late);
+  await expect(reported).toContainText("アレルギーの表示がありません。");
+  await expect(reported).toContainText("森びとは、答えていません");
+  await expect(reported).not.toContainText(names.display);
+
+  // 森びとの「お知らせ」に、答えていない報告が、1件につき1行で出る。内容と、だれが報告したかは出ない。
+  const producerContext = await browser.newContext();
+  const producerPage = await producerContext.newPage();
+  await logInAsMember(producerPage, producer.email, password);
+  await expect(producerPage).toHaveURL(/\/second-factor(\?|$)/);
+  await enrollFirstFactor(producerPage, producer.email);
+  await producerPage.goto("/producer");
+  const producerMain = producerPage.getByRole("main");
+  const notices = producerMain.getByRole("list", {
+    name: "まだ答えていない報告",
+  });
+  await expect(notices.getByRole("listitem")).toHaveCount(3);
+  // 答える期限の早い順に並ぶ。
+  await expect(notices.getByRole("listitem").first()).toContainText(names.late);
+  await expect(notices.getByRole("listitem").first()).toContainText(
+    "答える期限を過ぎています",
+  );
+  await expect(notices).not.toContainText("内容量が、名前と説明で違います。");
+
+  // 「問題ありません」と答えるには、理由が要る。答えると、「お知らせ」の行が消える。
+  await notices.getByRole("link", { name: new RegExp(names.display) }).click();
+  await expect(producerPage).toHaveURL(/\/producer\/reports\/[0-9a-f-]+$/);
+  const reportUrl = producerPage.url();
+  await expect(
+    producerMain.getByText("内容量が、名前と説明で違います。"),
+  ).toBeVisible();
+  await expect(producerMain).not.toContainText(reporter.email);
+  await producerMain.getByRole("radio", { name: /問題ありません/ }).check();
+  await producerMain.getByRole("button", { name: "答えを送る" }).click();
+  await expect(
+    producerMain.getByText("理由を入力してください。"),
+  ).toBeVisible();
+  await producerMain
+    .getByRole("textbox", { name: "問題がない理由" })
+    .fill("説明のとおりの内容量です。");
+  await producerMain.getByRole("button", { name: "答えを送る" }).click();
+  await expect(producerPage).toHaveURL(/\/producer\?result=report_answered$/);
+  await expect(producerMain.getByText("報告に答えました。")).toBeVisible();
+  await expect(notices.getByRole("listitem")).toHaveCount(2);
+
+  // 答えた報告を開き直すと、送った答えが出て、もう一度は答えられない。
+  await producerPage.goto(reportUrl);
+  await expect(
+    producerMain.getByText("説明のとおりの内容量です。"),
+  ).toBeVisible();
+  await expect(
+    producerMain.getByRole("button", { name: "答えを送る" }),
+  ).toHaveCount(0);
+
+  // 管理者が、安全に関わる報告を開くと、報告した会員が分かる。「対応済み」を押すと、並びと件数から外れる。
+  await links.nth(0).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/products/${safetyId}$`));
+  const reports = main.getByRole("list", { name: "この商品への報告" });
+  await expect(reports).toContainText(`報告した会員: ${reporter.email}`);
+  await reports.getByRole("button", { name: "対応済み" }).click();
+  await expect(page).toHaveURL(/\?result=report_closed$/);
+  await expect(
+    page.getByRole("status").filter({ hasText: "報告を対応済みにしました。" }),
+  ).toBeVisible();
+  await expect(reports).toContainText(`押した管理者: ${staff.email}`);
+  await expect(reports.getByRole("button", { name: "対応済み" })).toHaveCount(
+    0,
+  );
+  await clickInAdminMenu(page, "ダッシュボード");
+  await expect(row).toContainText("1件");
+
+  // 期限までに答えた報告は、対応が要らないが、商品の詳細で、森びとの答えとともに読める。
+  await page.goto(`/admin/products/${displayId}`);
+  await expect(reports).toContainText("問題ありません");
+  await expect(reports).toContainText("説明のとおりの内容量です。");
+  await expect(reports.getByRole("button", { name: "対応済み" })).toHaveCount(
+    0,
+  );
+  await buyerContext.close();
+  await producerContext.close();
 });
 
 test("ログインしていない人は、生産者の詳細を開けず、管理者の入口へ移る(AUTH-008)", async ({

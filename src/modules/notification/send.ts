@@ -14,6 +14,7 @@ import {
   productAdminNoteMail,
   productHiddenMail,
   productHideUnresolvedMail,
+  productReportMail,
   productUnhiddenMail,
   producerStripeRequirementsMail,
   registrationConfirmationMail,
@@ -96,6 +97,15 @@ export type RecipientReader = {
     to: string;
     reason: string;
     body: string;
+  } | null>;
+  // 中身は、商品の報告の記録に残した、商品の名前、種類、内容と、答える期限である(IF-105)。だれが報告したかは、入らない。
+  getProductReportRecipient(notificationId: string): Promise<{
+    to: string;
+    reportId: string;
+    productName: string;
+    kindLabel: string;
+    body: string;
+    answerDue: string;
   } | null>;
 };
 
@@ -443,6 +453,25 @@ async function compose(
         recipient.reason,
         recipient.body,
         new URL("/producer/profile", deps.siteUrl).toString(),
+      );
+    }
+    case "product_report": {
+      // 宛先は生産者である(表の決まり sent_notifications_kind_recipient_check)。中身は、通知の id で読む。
+      requireRecipient(notification.recipient_producer_id, notification);
+      const recipient = await deps.recipients.getProductReportRecipient(
+        notification.id,
+      );
+      if (!recipient) {
+        return recipient;
+      }
+      // 報告に答える画面。ログインしていないときは、ログインのページを経て、ここに戻る。
+      return productReportMail(
+        recipient.to,
+        recipient,
+        new URL(
+          `/producer/reports/${recipient.reportId}`,
+          deps.siteUrl,
+        ).toString(),
       );
     }
   }

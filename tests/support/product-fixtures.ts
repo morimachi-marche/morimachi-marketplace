@@ -256,3 +256,54 @@ export async function addProductAdminNote(
     await sql.end();
   }
 }
+
+// 商品の報告の記録と、その通知を作る(Issue #465)。報告は、会員のログインの状態が要るため、記録だけが要るテスト
+// (通知の文面、期限を過ぎた報告の一覧)では、データベースに直接接続して作る。reportedAt で、答える期限が決まる。
+export async function addProductReport(report: {
+  productId: string;
+  producerId: string;
+  // 報告したときの商品の名前。
+  name: string;
+  reporterMemberId: string;
+  kind: "display" | "safety" | "other";
+  body: string;
+  reportedAt: Date;
+}): Promise<{ reportId: string; notificationId: string }> {
+  const notificationId = randomUUID();
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      insert into public.sent_notifications (id, kind, recipient_producer_id)
+      values (${notificationId}, 'product_report', ${report.producerId})
+    `;
+    const [row] = await sql<{ id: string }[]>`
+      insert into public.product_reports (
+        product_id, producer_id, reporter_member_id, kind, body, product_name, notification_id, reported_at
+      )
+      values (
+        ${report.productId}, ${report.producerId}, ${report.reporterMemberId}, ${report.kind}, ${report.body},
+        ${report.name}, ${notificationId}, ${report.reportedAt}
+      )
+      returning id
+    `;
+    return { reportId: row.id, notificationId };
+  } finally {
+    await sql.end();
+  }
+}
+
+// 対応済みでない商品の報告を、すべて対応済みにする(Issue #465)。
+// 管理者のダッシュボードの件数(サイトに1つ)を、0件から確かめるためである。
+// すべての記録を変えるため、ほかの E2E テストが終わってから動くテスト(*.serial.spec.ts)だけが使う(TST-023)。
+export async function clearProductReports(adminId: string): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`
+      update public.product_reports
+      set closed_at = now(), closed_by_admin_id = ${adminId}
+      where closed_at is null
+    `;
+  } finally {
+    await sql.end();
+  }
+}

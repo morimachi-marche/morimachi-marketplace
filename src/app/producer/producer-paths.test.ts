@@ -4,6 +4,7 @@ import {
   PRODUCER_MENU_ITEMS,
   producerMenuKeyOf,
   producerMenuLabel,
+  producerReportPath,
 } from "./producer-paths";
 
 describe("森びとの画面のメニュー", () => {
@@ -19,6 +20,7 @@ describe("森びとの画面のメニュー", () => {
 
   test.each([
     ["/producer", "notices"],
+    [producerReportPath("abc"), "notices"],
     ["/producer/orders", "orders"],
     ["/producer/products", "products"],
     ["/producer/products/new", "products"],
@@ -36,5 +38,6 @@ describe("森びとの画面のメニュー", () => {
     expect(producerMenuKeyOf("/")).toBeNull();
     expect(producerMenuKeyOf("/producers")).toBeNull();
     expect(producerMenuKeyOf("/producer/productsx")).toBeNull();
+    expect(producerMenuKeyOf("/producer/reportsx")).toBeNull();
   });
 });

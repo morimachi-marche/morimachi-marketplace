@@ -21,7 +21,7 @@ import {
   summarizeShippingFee,
 } from "@/modules/product";
 
-import { productPagePath } from "../paths";
+import { productPagePath, productReportPath } from "../paths";
 import { shippingOriginOf, toProductCards } from "../product-cards";
 import { ProductPageView } from "./product-page-view";
 import { purchaseDeliveryOf } from "./purchase-delivery";
@@ -124,6 +124,7 @@ async function Product({
         requireEnv("SITE_URL"),
       ).toString()}
       shippingRatesPath="/shipping-rates"
+      reportPath={productReportPath(product.productId)}
       moreProducts={more ? await toProductCards(more.products) : []}
     />
   );

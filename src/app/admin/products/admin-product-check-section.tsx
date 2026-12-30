@@ -4,7 +4,7 @@ import { buttonClass } from "@/components/button";
 import { Notice } from "@/components/notice";
 import type { ProductCheckState } from "@/modules/product";
 
-import { formatAdminDateTime } from "./admin-product-list-view";
+import { formatAdminDateTime } from "../date-time";
 
 // 商品の詳細(SCR-049)の「商品の確認」(Issue #466)。新しく公開した商品を確認済みにする操作と、気づいた点を森びとに伝える操作、
 // その記録を示す。

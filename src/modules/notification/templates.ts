@@ -383,6 +383,39 @@ export function productAdminNoteMail(
   };
 }
 
+// お客さんから、商品についての報告が届いたことを、生産者に伝える通知(Issue #465)。内容は、報告した会員が入れた文のまま入れる。
+// だれが報告したかは入れない。商品の名前は、報告したときの名前である(送り直しでも同じ文面にするため。IF-105)。
+export function productReportMail(
+  to: string,
+  report: {
+    productName: string;
+    kindLabel: string;
+    body: string;
+    answerDue: string;
+  },
+  reportUrl: string,
+): Mail {
+  return {
+    to,
+    subject: `【${siteName}】商品「${report.productName}」について、お客さんから報告が届きました`,
+    text: [
+      `お客さんから、あなたの商品「${report.productName}」について、報告が届きました。`,
+      "",
+      `報告の種類: ${report.kindLabel}`,
+      `答える期限: ${report.answerDue}`,
+      "",
+      "報告の内容:",
+      report.body,
+      "",
+      "次のページを開いて、内容を確かめ、「対応しました」か「問題ありません」で答えてください。ログインしていないときは、ログインを求められます。",
+      "",
+      reportUrl,
+      "",
+      `あなたの答えは、お客さんには届きません。安全に関わる報告と、期限までに答えのない報告は、${siteName}が確認します。`,
+    ].join("\n"),
+  };
+}
+
 // 管理者が、商品の公開停止の1件について、修正が済んでいないことを伝える通知(IF-113。FR-354)。
 // 生産者が修正を報告したあと、管理者が確認して、まだ解除できないときに送る。公開停止は、解除していない。
 // 公開停止は、同時に複数あることがあるため、どの公開停止についてかが分かるように、その理由を入れる。

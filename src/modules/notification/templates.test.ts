@@ -9,6 +9,7 @@ import {
   productAdminNoteMail,
   productHiddenMail,
   productHideUnresolvedMail,
+  productReportMail,
   productUnhiddenMail,
   secondFactorAllRemovedMail,
   secondFactorRemovedMail,
@@ -283,6 +284,35 @@ describe("productAdminNoteMail", () => {
     );
     expect(mail.text).toContain(productUrl);
     expect(mail.text).not.toContain("公開停止");
+  });
+});
+
+// 商品の報告が届いたことを伝える通知(IF-114)の文面。商品の名前と内容は、報告の記録に残した値である(IF-105)。
+describe("productReportMail", () => {
+  it("商品の名前、種類、答える期限、内容、答えるページへのリンク、答えがお客さんに届かないことを書く", () => {
+    const reportUrl = "https://example.com/producer/reports/r1";
+    const mail = productReportMail(
+      "p@example.com",
+      {
+        productName: "平飼い たまご 10個",
+        kindLabel: "表示の誤り",
+        body: "内容量が、名前と説明で違います。\n2行目",
+        answerDue: "1月2日 23:59",
+      },
+      reportUrl,
+    );
+
+    expect(mail.to).toBe("p@example.com");
+    expect(mail.subject).toBe(
+      "【森町マルシェ】商品「平飼い たまご 10個」について、お客さんから報告が届きました",
+    );
+    expect(mail.text).toContain("報告の種類: 表示の誤り");
+    expect(mail.text).toContain("答える期限: 1月2日 23:59");
+    expect(mail.text).toContain(
+      "報告の内容:\n内容量が、名前と説明で違います。\n2行目\n",
+    );
+    expect(mail.text).toContain(reportUrl);
+    expect(mail.text).toContain("あなたの答えは、お客さんには届きません。");
   });
 });
 
