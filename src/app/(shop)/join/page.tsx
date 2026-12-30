@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import {
@@ -27,6 +28,8 @@ export default function JoinPage() {
 }
 
 async function Join() {
+  // ビルドのときに森びとを読んでページを作らず、リクエストのたびに読むことを示す。
+  await connection();
   const producers = await listNewestPublicProducers(NEW_PRODUCERS_COUNT);
   return (
     <JoinView
