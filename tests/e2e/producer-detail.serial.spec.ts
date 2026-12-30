@@ -3,20 +3,25 @@ import { readFileSync } from "node:fs";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { createLinkToken } from "@/modules/account/link-token";
+
 import {
   type Admin,
   createMember,
   createStaff,
   replaceOwner,
+  uniqueEmail,
 } from "../support/account-fixtures";
 import {
   clickInAdminMenu,
   clickSettingRow,
   enrollFirstFactor,
+  linkTokenSecret,
   logInAsMember,
 } from "../support/e2e-member";
 import {
   addProducerPageHideNotice,
+  clearShopApplications,
   clearStripePaymentsStopped,
   createProducer,
   removeProducerRole,
@@ -47,6 +52,7 @@ import {
 // 新しく公開した商品の確認と、気づいた点を森びとに伝える流れ(Issue #466)も、ダッシュボードの件数を使うため、ここで確かめる。
 // 公開停止の修正の報告があった商品と、森びとのページの件数(Issue #478)も、ここで確かめる。
 // お客さんが商品を報告し、森びとが答え、管理者が対応済みにする流れ(Issue #465)も、ダッシュボードの件数を使うため、ここで確かめる。
+// 出店の案内のページから申し込み、管理者が招待を送る流れ(Issue #434)も、ダッシュボードの件数を使うため、ここで確かめる。
 // オーナーは1人だけで、運賃表とダッシュボードの件数もサイトに1つだけのため、このファイルは、ほかの E2E テストが終わってから動かす
 // (playwright.config.ts の chromium-serial。TST-023)。ファイルの中のテストも、順に動かす。
 // Next.js は、前に開いたページを見えない状態で残すため、登録の情報の値は、詳細のページの項目(dd)から探す。
@@ -220,6 +226,7 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
   await clearProductReports(staff.adminId);
+  await clearShopApplications();
   const stopped = await createProducer(db);
   // 表示名がなく、表記の氏名だけがある森びと。一覧の名前に、氏名を示す(Issue #497)。
   const stoppedName = `止まった農園の氏名 ${randomUUID()}`;
@@ -349,6 +356,7 @@ test("管理者は、新しく公開した商品を確認し、気づいた点�
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
   await clearProductReports(staff.adminId);
+  await clearShopApplications();
   // 支払いの受け付けが有効な森びとと、新しく公開した、まだ確認していない商品を2つ作る。
   // Stripe のアカウントがあり、求めのない森びとにする(お知らせがないときに、ないことが出る)。
   const producer = await createProducer(db, {
@@ -587,6 +595,7 @@ test("ダッシュボードに、公開停止の修正の報告があった商�
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
   await clearProductReports(staff.adminId);
+  await clearShopApplications();
   // 報告のある商品(公開停止が2件)、報告のない公開停止の商品、役割が外れた森びとの、報告のある商品。
   const producer = await createProducer(db);
   const other = await createProducer(db);
@@ -736,6 +745,7 @@ test("ダッシュボードに、公開停止の修正の報告があった商�
   // 後片付け。ほかのテストの件数に、残さない。
   await clearHideFixReports();
   await clearProductReports(staff.adminId);
+  await clearShopApplications();
 });
 
 test("お客さんが商品を報告すると、森びとに届く。安全に関わる報告と、期限までに答えのない報告だけが、管理者の画面に出る。対応済みにすると外れる(FR-357〜FR-361、FR-136)", async ({
@@ -748,6 +758,7 @@ test("お客さんが商品を報告すると、森びとに届く。安全に�
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
   await clearProductReports(staff.adminId);
+  await clearShopApplications();
   const producer = await createProducer(db, { password });
   await setProducerPage(producer.producerId, {
     displayName: "報告の確かめ農園",
@@ -1068,4 +1079,158 @@ test("スタッフは、運賃表を CSV でダウンロードし、直した CS
       where id`;
     await sql.end();
   }
+});
+
+test("ログインしていない人が、出店の案内のページから申し込み、管理者が、ダッシュボードの件数から一覧を開いて、招待を送るか、招待しないかを選ぶ(FR-001、FR-136)", async ({
+  page,
+  browser,
+}) => {
+  const db = createTestSupabase();
+  const staff = await createStaff(db, { password });
+  await clearShopApplications();
+  // 新しく出店した森びととして並ぶ、いちばん新しい森びと。
+  const producer = await createProducer(db);
+  const producerName = `新しい店 ${randomUUID()}`;
+  await setProducerPage(producer.producerId, { displayName: producerName });
+
+  // ログインしていない人は、別のブラウザの画面で開く。入口は、ページの下の枠である(SCR-059)。
+  const visitor = await browser.newContext();
+  try {
+    const join = await visitor.newPage();
+    join.setDefaultTimeout(10_000);
+    await join.goto("/");
+    await join
+      .getByRole("contentinfo")
+      .getByRole("link", { name: "出店について" })
+      .click();
+    await expect(join).toHaveURL(/\/join$/);
+    const main = join.getByRole("main");
+    await expect(
+      main.getByRole("heading", {
+        level: 1,
+        name: "森町マルシェに出店しませんか",
+      }),
+    ).toBeVisible();
+    await expect(
+      main
+        .getByRole("region", { name: "新しく出店した森びと" })
+        .getByRole("link", { name: producerName }),
+    ).toHaveAttribute("href", `/producers/${producer.producerId}`);
+
+    // 必須の欄が空のときは、送れず、空の欄が分かる。入れた値は残る。
+    const name = main.getByRole("textbox", { name: "お名前" });
+    const shopName = main.getByRole("textbox", {
+      name: "お店の名前、またはお仕事の内容",
+    });
+    const email = main.getByRole("textbox", { name: "メールアドレス" });
+    const items = main.getByRole("textbox", { name: "商品やサービス" });
+    const submit = main.getByRole("button", { name: "出店を申し込む" });
+    await name.fill("見本 花子");
+    await submit.click();
+    await expect(
+      main.getByText("お店の名前、またはお仕事の内容を入力してください。"),
+    ).toBeVisible();
+    await expect(
+      main.getByText("メールアドレスを入力してください。"),
+    ).toBeVisible();
+    await expect(
+      main.getByText("商品やサービスを入力してください。"),
+    ).toBeVisible();
+    await expect(main.getByText("お名前を入力してください。")).toHaveCount(0);
+    await expect(name).toHaveValue("見本 花子");
+
+    // 申し込む。1人目は招待し、2人目は招待しない。
+    const invitedEmail = uniqueEmail();
+    const invitedShop = `農作物の販売 ${randomUUID().slice(0, 8)}`;
+    const declinedShop = `別の店 ${randomUUID().slice(0, 8)}`;
+    const accepted = main.getByText("お申し込みを受け付けました。");
+    await shopName.fill(invitedShop);
+    await email.fill(invitedEmail);
+    await items.fill("とうもろこし\n季節の野菜");
+    await submit.click();
+    await expect(accepted).toBeVisible();
+    await join.reload();
+    await name.fill("見本 太郎");
+    await shopName.fill(declinedShop);
+    await email.fill(uniqueEmail());
+    await items.fill("宿泊");
+    await submit.click();
+    await expect(accepted).toBeVisible();
+
+    // 管理者。ダッシュボードの件数から、一覧を開く。
+    await signInAsAdmin(page, staff);
+    const admin = page.getByRole("main");
+    const row = admin
+      .getByRole("list", { name: "対応が必要なものの種類" })
+      .getByRole("link", { name: /出店の申し込みで、まだ対応していないもの/ });
+    await expect(row).toContainText("2件");
+    await expect(row).toContainText("森びと管理");
+    await row.click();
+    await expect(page).toHaveURL(/\/admin\/producers\/applications$/);
+    const open = admin.getByRole("region", {
+      name: "まだ対応していない申し込み",
+    });
+    const handled = admin.getByRole("region", { name: "対応した申し込み" });
+    // 古い順に並べ、書かれた中身を示す。
+    await expect(open.getByRole("heading", { level: 3 })).toHaveText([
+      invitedShop,
+      declinedShop,
+    ]);
+    await expect(open).toContainText(invitedEmail);
+    await expect(open).toContainText("季節の野菜");
+    await expect(handled).toHaveCount(0);
+
+    // 招待を送る。メールは読まず(TST-021)、送ったリンクで、招待を受ける画面が開けることを確かめる。
+    await open
+      .getByRole("button", { name: `${invitedShop}に招待を送る` })
+      .click();
+    await expect(page).toHaveURL(/\?result=invited$/);
+    await expect(admin.getByText("招待を送りました。")).toBeVisible();
+    await expect(open.getByRole("heading", { level: 3 })).toHaveText([
+      declinedShop,
+    ]);
+    await expect(handled).toContainText(invitedShop);
+    await expect(handled).toContainText("招待を送った");
+    const { data: invitation, error } = await db
+      .from("producer_invitations")
+      .select("id, expiring_links(id)")
+      .eq("email", invitedEmail)
+      .single();
+    if (error) {
+      throw error;
+    }
+    expect(invitation.expiring_links).toHaveLength(1);
+    await join.goto(
+      `/producer-invitation?token=${createLinkToken(linkTokenSecret(), invitation.expiring_links[0].id)}`,
+    );
+    await expect(join.getByText(invitedEmail)).toBeVisible();
+
+    // 招待しない。
+    await open
+      .getByRole("button", { name: `${declinedShop}を招待しない` })
+      .click();
+    await expect(page).toHaveURL(/\?result=declined$/);
+    await expect(
+      admin.getByText("まだ対応していない申し込みは、ありません。"),
+    ).toBeVisible();
+    // 対応した日時の新しい順に並べる。
+    await expect(handled.getByRole("heading", { level: 3 })).toHaveText([
+      declinedShop,
+      invitedShop,
+    ]);
+
+    await clickInAdminMenu(page, "ダッシュボード");
+    await expect(row).toContainText("0件");
+  } finally {
+    await visitor.close();
+    // 後片付け。ほかのテストの件数に、残さない。
+    await clearShopApplications();
+  }
+});
+
+test("ログインしていない人は、出店の申し込みの一覧を開けず、管理者の入口へ移る(AUTH-008)", async ({
+  page,
+}) => {
+  await page.goto("/admin/producers/applications");
+  await expect(page).toHaveURL(/\/admin\/login$/);
 });

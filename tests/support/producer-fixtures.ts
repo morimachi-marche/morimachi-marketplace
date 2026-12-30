@@ -397,3 +397,14 @@ export async function reportPageHideFix(
     await sql.end();
   }
 }
+
+// 出店の申し込みを、すべて消す(Issue #434)。管理者のダッシュボードの件数(サイトに1つ)を、0件から確かめるためである。
+// すべての記録を消すため、ほかの E2E テストが終わってから動くテスト(*.serial.spec.ts)だけが使う(TST-023)。
+export async function clearShopApplications(): Promise<void> {
+  const sql = openTestDatabase();
+  try {
+    await sql`delete from public.producer_applications`;
+  } finally {
+    await sql.end();
+  }
+}
