@@ -11,6 +11,7 @@ import {
   getProducerDetail,
   getProducerPage,
   getProducerProfile,
+  producerNameForAdmin,
   listProducerPageHideRecords,
   listProducerPageOpenHides,
   missingForPublicPage,
@@ -28,6 +29,7 @@ import {
   SECOND_FACTOR_REMOVAL_MESSAGES,
   secondFactorRemovalPath,
 } from "../state";
+import { producerNameText } from "../../producer-identity";
 import { FeeRateForm } from "./fee-rate-form";
 import { PageVisibilitySection } from "./page-visibility-section";
 import { RegistrationSection } from "./registration-section";
@@ -106,6 +108,9 @@ async function Detail({
           {message}
         </p>
       )}
+      <p className="mt-6 text-body font-bold break-words">
+        {producerNameText(producerNameForAdmin(profile))}
+      </p>
       <RegistrationSection producer={producer} />
       <PublicProfileSection
         removed={producer.removedAt !== null}

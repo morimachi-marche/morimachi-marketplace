@@ -22,10 +22,12 @@ export type ManagementDeps = {
 };
 
 // 生産者の一覧の1行。email は、会員のアカウントが消えているとき(退会した会員)は null である。
+// name は、表示名で、ないときは、特定商取引法に基づく表記の氏名(名称)である。どちらもないときは null である(Issue #497)。
 // paymentsStoppedAt は、Stripe が支払いの受け付けを止めた日時で、止まっていないときと、
 // 売上の受け取りの登録をまだ終えていないときは null である(Issue #484)。
 export type ProducerSummary = {
   id: string;
+  name: string | null;
   email: string | null;
   roleGrantedAt: string;
   removedAt: string | null;
@@ -50,6 +52,7 @@ export async function listProducers(
   }
   return data.map((row) => ({
     id: row.producer_id,
+    name: nullable(row.producer_name),
     email: nullable(row.email),
     roleGrantedAt: row.role_granted_at,
     removedAt: nullable(row.removed_at),

@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { getProducerDetail } from "@/modules/producer";
+import {
+  getProducerDetail,
+  getProducerProfile,
+  producerNameForAdmin,
+} from "@/modules/producer";
 
 import { adminAccessToken } from "../../../../access-token";
+import { ProducerIdentity } from "../../../../producer-identity";
 import {
   FEE_RATE_MESSAGES,
   producerDetailPath,
@@ -79,12 +84,13 @@ async function Confirmation({
     );
   }
 
+  const profile = await getProducerProfile(accessToken, producer.id);
   return (
     <>
-      <dl className="mt-6">
-        <dt className="text-note text-text-muted">森びとのメールアドレス</dt>
-        <dd className="break-all">{producer.email ?? "なし"}</dd>
-      </dl>
+      <ProducerIdentity
+        name={producerNameForAdmin(profile)}
+        email={producer.email}
+      />
       <p className="mt-6">消すと、次のことが起きます。</p>
       <ul className="mt-2 list-disc space-y-1 pl-6">
         <li>この森びとの2段階認証の手段の登録が、すべて消えます。</li>

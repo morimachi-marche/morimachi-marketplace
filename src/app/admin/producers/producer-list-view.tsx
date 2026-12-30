@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
 import { isPaymentsStopped, type ProducerSummary } from "@/modules/producer";
 
+import { producerEmailText, producerNameText } from "../producer-identity";
 import { producerDetailPath, PRODUCERS_PATH } from "./state";
 
 const dateTimeFormat = new Intl.DateTimeFormat("ja-JP", {
@@ -67,7 +68,8 @@ export function ProducerList({
   );
 }
 
-// 役割が外れた生産者も示し、外れた日時を示す(FR-196)。メールアドレスがないのは、会員のアカウントが消えたとき(退会)である。
+// 生産者の名前を見出しにし、その下にメールアドレスを示す(Issue #497)。名前がまだない生産者は、メールアドレスで見分ける。
+// 役割が外れた生産者も示し、外れた日時を示す(FR-196)。
 // Stripe が支払いの受け付けを止めている生産者には、止まっていることと、止まった日時を示す(FR-136)。
 // 止まっている生産者だけの一覧では、見出しが同じことを示すため、札は出さず、止まった日時だけを示す。
 // ページが公開停止の生産者にだけ、「ページを公開停止中」の札を示す(Issue #478)。「公開停止」だけでは、生産者本人が
@@ -80,16 +82,18 @@ function ProducerItem({
   producer: ProducerSummary;
   showStoppedBadge: boolean;
 }) {
-  const label = producer.email ?? "メールアドレスなし(退会した会員)";
   return (
     <li>
       <Card className="p-4">
         <Link
           href={producerDetailPath(producer.id)}
-          className={`font-bold break-all ${TEXT_LINK_CLASS}`}
+          className={`font-bold break-words ${TEXT_LINK_CLASS}`}
         >
-          {label}
+          {producerNameText(producer.name)}
         </Link>
+        <p className="text-card break-all">
+          {producerEmailText(producer.email)}
+        </p>
         {isPaymentsStopped(producer) && producer.paymentsStoppedAt && (
           <p className="mt-2">
             {showStoppedBadge && (

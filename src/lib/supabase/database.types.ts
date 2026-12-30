@@ -1145,7 +1145,7 @@ isOneToOne: true
                            },
 "producer_list_producers":
 { Args: Record<PropertyKey, never>; Returns: {
-              "email": string,"page_fix_reported_at": string,"page_hidden": boolean,"producer_id": string,"removed_at": string,"role_granted_at": string,"stripe_payments_stopped_at": string
+              "email": string,"page_fix_reported_at": string,"page_hidden": boolean,"producer_id": string,"producer_name": string,"removed_at": string,"role_granted_at": string,"stripe_payments_stopped_at": string
             }[]
                            },
 "producer_list_public":

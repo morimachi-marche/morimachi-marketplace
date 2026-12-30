@@ -5,6 +5,7 @@ import { BackLink, TEXT_LINK_CLASS } from "@/components/text-link";
 
 import type { AdminProductDetail } from "../../admin-product-detail-view";
 import { adminProductPath, adminProductPreviewPath } from "../../state";
+import { producerNameText } from "../../../producer-identity";
 import { ShownHide } from "../../../shown-hide";
 import { ReasonForm } from "./reason-form";
 
@@ -21,9 +22,7 @@ export function TargetSummary({ detail }: { detail: AdminProductDetail }) {
       </div>
       <div>
         <dt className="text-note text-text-muted">森びと</dt>
-        <dd className="break-words">
-          {detail.producerName ?? "(表示名は、まだありません)"}
-        </dd>
+        <dd className="break-words">{producerNameText(detail.producerName)}</dd>
       </div>
     </dl>
   );

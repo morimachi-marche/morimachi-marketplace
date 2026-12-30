@@ -1,7 +1,7 @@
 -- 生産者の一覧と詳細、アプリケーション手数料の率の変更(Issue #320)の表と関数を確かめる。
 -- ログインしている人の求めは、立場を authenticated にし、アクセストークンの中身(request.jwt.claims)を置いて確かめる。
 begin;
-select plan(47);
+select plan(50);
 
 -- 表と関数の権限(AUTH-039〜AUTH-041、TST-036)。
 select ok(
@@ -280,6 +280,34 @@ select is(
   (select stripe_payments_stopped_at from public.producer_get_detail('30000000-0000-0000-0000-000000000001')),
   now() - interval '1 day',
   '生産者の詳細は、止まった日時を返す'
+);
+
+-- 一覧に示す、生産者の名前(Issue #497)。管理者の商品の一覧の関数の producer_name と、同じ決まりである。
+select results_eq(
+  $$select producer_id, producer_name from public.producer_list_producers()$$,
+  $$values ('30000000-0000-0000-0000-000000000001'::uuid, null::text),
+    ('30000000-0000-0000-0000-000000000002'::uuid, null::text)$$,
+  '生産者の一覧は、表示名も、特定商取引法に基づく表記の氏名(名称)もない生産者を、名前を空にして返す'
+);
+reset role;
+update public.producer_profiles set
+  seller_type = 'individual', seller_name = '氏名の' || right(producer_id::text, 1),
+  postal_code = '4370215', prefecture_code = 22, address_line = '周智郡森町森1-1', phone = '0538000000';
+set local role authenticated;
+select results_eq(
+  $$select producer_id, producer_name from public.producer_list_producers()$$,
+  $$values ('30000000-0000-0000-0000-000000000001'::uuid, '氏名の1'::text),
+    ('30000000-0000-0000-0000-000000000002'::uuid, '氏名の2'::text)$$,
+  '生産者の一覧は、表示名がない生産者の名前に、特定商取引法に基づく表記の氏名(名称)を返す(役割が外れた生産者も)'
+);
+reset role;
+update public.producer_profiles set display_name = '見本農園' where producer_id = '30000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select results_eq(
+  $$select producer_id, producer_name from public.producer_list_producers()$$,
+  $$values ('30000000-0000-0000-0000-000000000001'::uuid, '見本農園'::text),
+    ('30000000-0000-0000-0000-000000000002'::uuid, '氏名の2'::text)$$,
+  '生産者の一覧は、表示名がある生産者の名前に、表示名を返す'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000b1", "session_id": "10000000-0000-0000-0000-0000000000b1", "role": "authenticated", "aal": "aal2"}';

@@ -65,21 +65,42 @@ async function signInAsAdmin(page: Page, admin: Admin): Promise<void> {
   await expect(page).toHaveURL(/\/admin$/);
 }
 
+// 「森びと管理」の一覧の、その森びとの行。名前は同じことがあるため、メールアドレスで探す(Issue #497)。
+function producerItem(page: Page, email: string) {
+  return page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: email });
+}
+
+const noName = "(表示名は、まだありません)";
+
 test("オーナーは、生産者の一覧から詳細を開き、率を変え、変えた記録を見られる(FR-015、FR-196、FR-279)", async ({
   page,
 }) => {
   const db = createTestSupabase();
   const owner = await replaceOwner(db, { password });
   const producer = await createProducer(db);
+  const displayName = `一覧の確かめ農園 ${randomUUID()}`;
+  await setProducerPage(producer.producerId, { displayName, published: false });
   await signInAsAdmin(page, owner);
 
+  // 一覧では、名前(表示名)が見出しで、その下にメールアドレスを示す。名前を押すと、詳細に移り、上に名前を示す(Issue #497)。
   await clickInAdminMenu(page, "森びと管理");
-  await page.getByRole("link", { name: producer.email }).click();
+  const item = producerItem(page, producer.email);
+  await expect(item).toHaveCount(1);
+  await item.getByRole("link", { name: displayName, exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`/admin/producers/${producer.producerId}$`),
   );
   await expect(
     page.getByRole("definition").filter({ hasText: producer.email }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("paragraph")
+      .filter({ hasText: displayName }),
   ).toBeVisible();
   await expect(page.getByText("今の率: 15%")).toBeVisible();
   await expect(page.getByText("率を変えた記録はありません。")).toBeVisible();
@@ -195,6 +216,16 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
   await clearProductChecks(staff.adminId);
   await clearHideFixReports();
   const stopped = await createProducer(db);
+  // 表示名がなく、表記の氏名だけがある森びと。一覧の名前に、氏名を示す(Issue #497)。
+  const stoppedName = `止まった農園の氏名 ${randomUUID()}`;
+  await setProducerLegalNotice(stopped.producerId, {
+    sellerName: stoppedName,
+    postalCode: "9000001",
+    prefectureCode: 47,
+    addressLine: "那覇市1-1",
+    phone: "0981112222",
+    shippingPrefectureCode: 47,
+  });
   const notOnboarded = await createProducer(db);
   const removed = await createProducer(db, { removed: true });
   await setStripePaymentsStoppedAt(removed.producerId, new Date());
@@ -239,18 +270,21 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
       name: "Stripe が支払いの受け付けを止めている森びと",
     }),
   ).toBeVisible();
-  await expect(main.getByRole("link", { name: stopped.email })).toBeVisible();
-  await expect(main.getByText("止まった日時: 2026/12/27 10:30")).toBeVisible();
   await expect(
-    main.getByRole("link", { name: notOnboarded.email }),
-  ).toHaveCount(0);
-  await expect(main.getByRole("link", { name: removed.email })).toHaveCount(0);
+    producerItem(page, stopped.email).getByRole("link", {
+      name: stoppedName,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(main.getByText("止まった日時: 2026/12/27 10:30")).toBeVisible();
+  await expect(producerItem(page, notOnboarded.email)).toHaveCount(0);
+  await expect(producerItem(page, removed.email)).toHaveCount(0);
   await expect(
     main.getByRole("heading", { name: "森びとを招待する" }),
   ).toHaveCount(0);
 
   // 詳細に、止まっていることと、止まった日時、情報を出す期限を示す。
-  await main.getByRole("link", { name: stopped.email }).click();
+  await producerItem(page, stopped.email).getByRole("link").click();
   await expect(page).toHaveURL(
     new RegExp(`/admin/producers/${stopped.producerId}$`),
   );
@@ -269,17 +303,18 @@ test("管理者は、ダッシュボードで、Stripe が支払いの受け付�
     main.getByRole("heading", { name: "森びとを招待する" }),
   ).toBeVisible();
   await expect(
-    main
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("link", { name: stopped.email }) })
-      .getByText("支払いの受け付けが止まっています"),
+    producerItem(page, stopped.email).getByText(
+      "支払いの受け付けが止まっています",
+    ),
   ).toBeVisible();
+  // 名前がまだない森びとは、そのことを示し、メールアドレスで見分ける(Issue #497)。
+  const notOnboardedItem = producerItem(page, notOnboarded.email);
   await expect(
-    main
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("link", { name: notOnboarded.email }) })
-      .getByText("支払いの受け付けが止まっています"),
-  ).toHaveCount(0);
+    notOnboardedItem.getByRole("link", { name: noName, exact: true }),
+  ).toBeVisible();
+  await expect(notOnboardedItem).not.toContainText(
+    "支払いの受け付けが止まっています",
+  );
 
   // 役割が外れた生産者の詳細には、止まっていることの案内を出さない。
   await page.goto(`/admin/producers/${removed.producerId}`);
@@ -676,10 +711,10 @@ test("ダッシュボードに、公開停止の修正の報告があった商�
       name: "ページの修正の報告があった森びと",
     }),
   ).toBeVisible();
-  await expect(main.getByRole("link", { name: producer.email })).toBeVisible();
+  await expect(producerItem(page, producer.email)).toBeVisible();
   await expect(main.getByText("ページを公開停止中")).toHaveCount(1);
-  await expect(main.getByRole("link", { name: other.email })).toHaveCount(0);
-  await expect(main.getByRole("link", { name: removed.email })).toHaveCount(0);
+  await expect(producerItem(page, other.email)).toHaveCount(0);
+  await expect(producerItem(page, removed.email)).toHaveCount(0);
   await expect(
     main.getByRole("heading", { name: "森びとを招待する" }),
   ).toHaveCount(0);
@@ -687,7 +722,7 @@ test("ダッシュボードに、公開停止の修正の報告があった商�
   // すべての森びとの一覧では、ページが公開停止の森びとにだけ、札が出る。
   await main.getByRole("link", { name: "すべての森びとを見る" }).click();
   await expect(page).toHaveURL(/\/admin\/producers$/);
-  const otherItem = main.getByRole("listitem").filter({ hasText: other.email });
+  const otherItem = producerItem(page, other.email);
   await expect(otherItem).toContainText("ページを公開停止中");
   await expect(otherItem).not.toContainText("修正の報告があります");
 

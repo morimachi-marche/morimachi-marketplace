@@ -13,9 +13,10 @@ import {
   listUncheckedProducts,
   productPhotoUrl,
 } from "@/modules/product";
-import { getProducerProfile } from "@/modules/producer";
+import { getProducerProfile, producerNameForAdmin } from "@/modules/producer";
 
 import { adminAccessToken } from "../access-token";
+import { producerNameText } from "../producer-identity";
 import {
   AdminProductFilteredView,
   AdminProductListView,
@@ -172,10 +173,7 @@ async function Products({
         producerId
           ? {
               id: producerId,
-              name:
-                profile?.displayName ??
-                profile?.legalNotice?.sellerName ??
-                "(表示名は、まだありません)",
+              name: producerNameText(producerNameForAdmin(profile)),
             }
           : null
       }

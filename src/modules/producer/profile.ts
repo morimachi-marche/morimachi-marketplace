@@ -63,6 +63,15 @@ export type ProducerProfile = {
   yamatoCreditContract: boolean | null;
 };
 
+// 管理者の画面に示す、生産者の名前(Issue #497)。表示名で、ないときは、特定商取引法に基づく表記の氏名(名称)である。
+// どちらもないときは null を返す。データベースの関数(producer_list_producers、product_admin_list など)の
+// producer_name と、同じ決まりである。
+export function producerNameForAdmin(
+  profile: Pick<ProducerProfile, "displayName" | "legalNotice"> | null,
+): string | null {
+  return profile?.displayName ?? profile?.legalNotice?.sellerName ?? null;
+}
+
 // 生産者の公開の情報を読む。読めないとき(記録にない生産者、役割が外れた生産者を管理者でない人が読むとき)は null を返す。
 export async function getProducerProfile(
   deps: ProducerProfileDeps,

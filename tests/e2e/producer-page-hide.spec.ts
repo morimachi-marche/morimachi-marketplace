@@ -107,6 +107,9 @@ test("スタッフが、理由を入れて、生産者のページを公開停�
   await expect(
     page.getByRole("definition").filter({ hasText: producer.email }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("definition").filter({ hasText: "公開停止の確かめ農園" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: hideButton, exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "理由を入力してください。" }),
