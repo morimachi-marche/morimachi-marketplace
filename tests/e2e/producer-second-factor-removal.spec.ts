@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { type Admin, createStaff } from "../support/account-fixtures";
 import { enrollFirstFactor, logInAsMember } from "../support/e2e-member";
-import { createProducer } from "../support/producer-fixtures";
+import { createProducer, setProducerPage } from "../support/producer-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
 // 管理者が、生産者の詳細(SCR-048)から、生産者の2段階認証の手段の登録をすべて消す流れを、本番と同じビルドで、
@@ -52,6 +52,10 @@ test("スタッフが、生産者の2段階認証の手段の登録をすべて�
   const db = createTestSupabase();
   const staff = await createStaff(db, { password });
   const producer = await createProducer(db, { password });
+  await setProducerPage(producer.producerId, {
+    displayName: "手段の確かめ農園",
+    published: false,
+  });
 
   const producerContext = await browser.newContext();
   const producerPage = await producerContext.newPage();
@@ -72,6 +76,12 @@ test("スタッフが、生産者の2段階認証の手段の登録をすべて�
   );
   await expect(
     page.getByRole("definition").filter({ hasText: producer.email }),
+  ).toBeVisible();
+  // 相手の森びとを、名前でも示す(Issue #497)。
+  await expect(
+    visibleMain(page)
+      .getByRole("definition")
+      .filter({ hasText: "手段の確かめ農園" }),
   ).toBeVisible();
   await page
     .getByRole("link", { name: "消さずに、森びとの詳細に戻る" })

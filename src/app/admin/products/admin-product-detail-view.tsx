@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { BackLink, TEXT_LINK_CLASS, TextLink } from "@/components/text-link";
 import type { ProductHideRecord } from "@/modules/product";
 
+import { producerNameText } from "../producer-identity";
 import { producerDetailPath } from "../producers/state";
 import { HideRecordList, type OpenHide, OpenHideList } from "../shown-hide";
 import {
@@ -107,7 +108,7 @@ export function AdminProductDetailView({
               href={producerDetailPath(product.producerId)}
               className={TEXT_LINK_CLASS}
             >
-              {product.producerName ?? "(表示名は、まだありません)"}
+              {producerNameText(product.producerName)}
             </Link>
           </dd>
         </div>

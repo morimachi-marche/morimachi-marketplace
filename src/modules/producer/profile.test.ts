@@ -14,6 +14,7 @@ import {
   legalNoticeDefaults,
   listPublicProducerSellers,
   type LegalNoticeInput,
+  producerNameForAdmin,
   type ProducerProfileDeps,
   type PublicProducerProfileDeps,
   readLegalNoticeDefaults,
@@ -494,6 +495,35 @@ describe("getProducerProfile", () => {
     await expect(
       getProducerProfile(fake.deps, ACCESS_TOKEN, PRODUCER_ID),
     ).rejects.toBe(error);
+  });
+});
+
+describe("producerNameForAdmin", () => {
+  const legalNotice = {
+    sellerType: "individual" as const,
+    sellerName: "山田 太郎",
+    representativeName: null,
+    postalCode: "1000001",
+    prefectureCode: 13,
+    addressLine: "千代田区千代田1-1",
+    building: null,
+    phone: "0311112222",
+  };
+
+  it("表示名を返し、表示名がないときは、表記の氏名(名称)を返す", () => {
+    expect(producerNameForAdmin({ displayName: "見本農園", legalNotice })).toBe(
+      "見本農園",
+    );
+    expect(producerNameForAdmin({ displayName: null, legalNotice })).toBe(
+      "山田 太郎",
+    );
+  });
+
+  it("どちらもないときと、公開の情報を読めないときは、null を返す", () => {
+    expect(
+      producerNameForAdmin({ displayName: null, legalNotice: null }),
+    ).toBeNull();
+    expect(producerNameForAdmin(null)).toBeNull();
   });
 });
 

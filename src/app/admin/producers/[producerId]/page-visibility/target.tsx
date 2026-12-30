@@ -7,9 +7,11 @@ import {
   getProducerProfile,
   type ProducerDetail,
   type ProducerPage,
+  producerNameForAdmin,
 } from "@/modules/producer";
 
 import { adminAccessToken } from "../../../access-token";
+import { ProducerIdentity } from "../../../producer-identity";
 import {
   FEE_RATE_MESSAGES,
   producerDetailPath,
@@ -20,6 +22,8 @@ import {
 export type PageVisibilityTarget = {
   producer: ProducerDetail;
   page: ProducerPage;
+  // 相手を示す名前(表示名、ないときは氏名(名称))。displayName は、お客さんに出る表示名で、確かめるページと、公開の条件に使う。
+  name: string | null;
   displayName: string | null;
 };
 
@@ -38,7 +42,14 @@ export async function readPageVisibilityTarget(
     getProducerPage(accessToken, producer.id),
   ]);
   // ページの情報の行は、森びとの役割が付くときに作るため、行がないことは起きない。起きたときは、見つからないと示す。
-  return page && { producer, page, displayName: profile?.displayName ?? null };
+  return (
+    page && {
+      producer,
+      page,
+      name: producerNameForAdmin(profile),
+      displayName: profile?.displayName ?? null,
+    }
+  );
 }
 
 // 記録にない森びとは、このページの中に、見つからないと示す(森びとの詳細のページと同じ形)。
@@ -77,20 +88,7 @@ export function TargetUnavailable({
   );
 }
 
-// 相手の森びと。表示名がまだないときは、メールアドレスだけを示す。
+// 相手の森びと。
 export function TargetSummary({ target }: { target: PageVisibilityTarget }) {
-  return (
-    <dl className="mt-6 space-y-3">
-      <div>
-        <dt className="text-note text-text-muted">森びとの表示名</dt>
-        <dd className="break-all">
-          {target.displayName ?? "まだ入れていない"}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-note text-text-muted">森びとのメールアドレス</dt>
-        <dd className="break-all">{target.producer.email ?? "なし"}</dd>
-      </div>
-    </dl>
-  );
+  return <ProducerIdentity name={target.name} email={target.producer.email} />;
 }

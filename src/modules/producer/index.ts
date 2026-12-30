@@ -70,6 +70,7 @@ export type {
 } from "./profile";
 export {
   DISPLAY_NAME_MAX_LENGTH,
+  producerNameForAdmin,
   REPRESENTATIVE_NAME_MAX_LENGTH,
   SELLER_ADDRESS_LINE_MAX_LENGTH,
   SELLER_BUILDING_MAX_LENGTH,

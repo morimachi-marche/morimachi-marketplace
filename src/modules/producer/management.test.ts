@@ -110,6 +110,7 @@ describe("listProducers", () => {
               stripe_payments_stopped_at: null,
               page_hidden: false,
               page_fix_reported_at: null,
+              producer_name: null,
             },
             {
               producer_id: OTHER_PRODUCER_ID,
@@ -119,6 +120,7 @@ describe("listProducers", () => {
               stripe_payments_stopped_at: "2026-12-27T00:00:00+00:00",
               page_hidden: true,
               page_fix_reported_at: "2026-12-29T03:00:00+00:00",
+              producer_name: "見本農園",
             },
           ],
           error: null,
@@ -129,6 +131,7 @@ describe("listProducers", () => {
     await expect(listProducers(d, ACCESS_TOKEN)).resolves.toEqual([
       {
         id: PRODUCER_ID,
+        name: null,
         email: null,
         roleGrantedAt: "2026-12-04T00:00:00+00:00",
         removedAt: "2026-12-08T00:00:00+00:00",
@@ -138,6 +141,7 @@ describe("listProducers", () => {
       },
       {
         id: OTHER_PRODUCER_ID,
+        name: "見本農園",
         email: "p2@example.com",
         roleGrantedAt: "2026-12-03T00:00:00+00:00",
         removedAt: null,

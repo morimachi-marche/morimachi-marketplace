@@ -13,6 +13,7 @@ import type {
   UncheckedProduct,
 } from "@/modules/product";
 
+import { producerNameText } from "../producer-identity";
 import {
   ADMIN_PRODUCTS_PATH,
   adminProductPath,
@@ -548,7 +549,7 @@ function ProductRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body font-bold break-words">{product.name}</p>
         <p className="text-note break-words text-text-muted">
-          森びと: {product.producerName ?? "(表示名は、まだありません)"}
+          森びと: {producerNameText(product.producerName)}
         </p>
         {badge ? (
           <div>

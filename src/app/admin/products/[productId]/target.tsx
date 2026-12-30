@@ -6,7 +6,11 @@ import {
   getAdminProduct,
   productPhotoUrl,
 } from "@/modules/product";
-import { getProducerDetail, getProducerProfile } from "@/modules/producer";
+import {
+  getProducerDetail,
+  getProducerProfile,
+  producerNameForAdmin,
+} from "@/modules/producer";
 
 import { adminAccessToken } from "../../access-token";
 import type { AdminProductDetail } from "../admin-product-detail-view";
@@ -56,8 +60,7 @@ export async function readAdminProductTarget(
           ? admin.updatedAt
           : null,
       producerId: product.producerId,
-      producerName:
-        profile?.displayName ?? profile?.legalNotice?.sellerName ?? null,
+      producerName: producerNameForAdmin(profile),
       // 森びとの行は、商品が指すため、ないことは起きない。起きたときは、役割が外れたものとして扱う(公開停止にする入口を出さない)。
       producerRemoved: producer === null || producer.removedAt !== null,
     },
