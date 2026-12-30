@@ -44,7 +44,7 @@ async function NewProduct() {
           initialTarget={null}
           savedMessage={null}
           published={false}
-          shownHideIds={[]}
+          fixReportPending={false}
           applicationFeePercent={applicationFeePercent}
           limits={productFormLimits}
         />

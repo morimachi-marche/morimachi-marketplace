@@ -37,7 +37,9 @@ const unhideButton = "この公開停止を解除する";
 // 修正が済んでいないことを伝える操作(Issue #478)も、入口とボタンの言葉を分けてある。
 const unresolvedLink = "修正が済んでいないことを伝える手続きに進む";
 const unresolvedButton = "修正が済んでいないことを伝える";
-const reportButton = "保存して、修正を報告する";
+const reportButton = "修正を報告する";
+const saveButton = "変更を保存する";
+const reportGuide = "下の「修正を報告する」を押してください。";
 const hideReason =
   "アレルギーの表示がありません。\n原材料を、すべて書いてください。";
 
@@ -297,7 +299,7 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await expect(otherItem.getByText("販売中", { exact: true })).toBeVisible();
 
   // 公開停止の間も、森びとは、商品を編集できる(FR-181)。保存しても、表示には戻らない(FR-203)。
-  // 保存のボタンは「保存して、修正を報告する」の1つで、保存と一緒に、修正を森町マルシェに報告する(FR-353)。
+  // 保存と報告は、分かれている。保存のボタンは、保存だけを行い、報告は、案内の中の「修正を報告する」で行う(FR-353)。
   await notice.getByRole("link", { name: "この商品を編集する" }).click();
   await expect(producerPage).toHaveURL(
     new RegExp(`/producer/products/${productId}$`),
@@ -318,32 +320,48 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await visibleMain(producerPage)
     .getByRole("textbox", { name: "商品の名前" })
     .fill(editedName);
-  await expect(
-    visibleMain(producerPage).getByRole("button", { name: "変更を保存する" }),
-  ).toHaveCount(0);
+  const productNotice = visibleMain(producerPage).getByRole("note").filter({
+    hasText: "この商品は、公開停止になっています",
+  });
+  const reportInNotice = productNotice.getByRole("button", {
+    name: reportButton,
+    exact: true,
+  });
+  await expect(productNotice).toContainText(reportGuide);
+  // 保存しただけでは、報告にならない。保存した結果に、次に行うこと(報告)が出る。
   await visibleMain(producerPage)
-    .getByRole("button", { name: reportButton })
+    .getByRole("button", { name: saveButton, exact: true })
     .click();
-  await expect(producerPage).toHaveURL(/\?result=fix_reported$/);
+  await expect(producerPage).toHaveURL(/\?result=saved_fix_pending$/);
   await expect(
     visibleMain(producerPage).getByText(
-      "変更を保存し、森町マルシェに修正を報告しました。確認をお待ちください。",
+      "変更を保存しました。修正が済んだら、ページの上の「修正を報告する」を押してください。",
     ),
   ).toBeVisible();
+  await expect(
+    visibleMain(producerPage)
+      .getByRole("list", { name: "公開停止の理由" })
+      .getByRole("listitem"),
+  ).not.toContainText("修正を報告しました(");
+  await reportInNotice.click();
+  await expect(producerPage).toHaveURL(/\?result=fix_reported$/);
+  await expect(productNotice).toContainText(
+    "森町マルシェに修正を報告しました。確認をお待ちください。",
+  );
   // 公開停止の案内の、その理由の下に、報告したことが出る。
   await expect(
     visibleMain(producerPage)
       .getByRole("list", { name: "公開停止の理由" })
       .getByRole("listitem"),
   ).toContainText("修正を報告しました(");
-  // 報告が済んだあとは、報告を求める文を出さない。保存のボタンは、残る。
-  const productNotice = visibleMain(producerPage).getByRole("note").filter({
-    hasText: "この商品は、公開停止になっています",
-  });
-  const reportGuide = "「保存して、修正を報告する」を押してください。";
+  // 報告が済んだあとは、まだ報告していないように見えないよう、報告のボタンと、報告を求める文を出さない。保存のボタンは、残る。
+  await expect(reportInNotice).toHaveCount(0);
   await expect(productNotice).not.toContainText(reportGuide);
   await expect(
-    visibleMain(producerPage).getByRole("button", { name: reportButton }),
+    visibleMain(producerPage).getByRole("button", {
+      name: saveButton,
+      exact: true,
+    }),
   ).toBeVisible();
   // シークレットキーは、商品の表を読めないため、データベースに直接接続して確かめる。
   const sql = openTestDatabase();
@@ -441,11 +459,10 @@ test("スタッフが、商品をさがし、理由を入れて公開停止に�
   await expect(reasonItem).not.toContainText("修正を報告しました(");
   await expect(productNotice).toContainText(reportGuide);
   // 森びとは、修正して、もう一度報告できる。管理者の画面に、もう一度、札が出る。
-  await visibleMain(producerPage)
-    .getByRole("button", { name: reportButton })
-    .click();
+  await reportInNotice.click();
   await expect(producerPage).toHaveURL(/\?result=fix_reported$/);
   await expect(reasonItem).toContainText("修正を報告しました(");
+  await expect(reportInNotice).toHaveCount(0);
   await expect(productNotice).not.toContainText(reportGuide);
   await page.goto(detailPath);
   await expect(openHide).toContainText("修正の報告があります");
