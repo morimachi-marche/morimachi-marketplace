@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ADMIN_EDITED_PRODUCTS_PATH,
   ADMIN_PRODUCT_CHECK_RESULTS,
+  ADMIN_REPORTED_PRODUCTS_PATH,
   ADMIN_UNCHECKED_PRODUCTS_PATH,
   adminProductAddHidePath,
   adminProductCheckMessage,
@@ -101,11 +102,15 @@ describe("ダッシュボードの件数から開く道", () => {
       "/admin/products?filter=unchecked",
     );
     expect(ADMIN_EDITED_PRODUCTS_PATH).toBe("/admin/products?filter=edited");
+    expect(ADMIN_REPORTED_PRODUCTS_PATH).toBe(
+      "/admin/products?filter=reported",
+    );
   });
 
   it("知っている絞り込みだけを読み、ほかの値、並び、値がないときは、null を返す", () => {
     expect(readAdminProductsFilter("unchecked")).toBe("unchecked");
     expect(readAdminProductsFilter("edited")).toBe("edited");
+    expect(readAdminProductsFilter("reported")).toBe("reported");
     expect(readAdminProductsFilter("payments_stopped")).toBeNull();
     expect(readAdminProductsFilter(["edited"])).toBeNull();
     expect(readAdminProductsFilter(undefined)).toBeNull();
