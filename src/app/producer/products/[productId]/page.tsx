@@ -19,7 +19,7 @@ import {
 import { AdminNoteNotice } from "../admin-note-notice";
 import { HiddenProductNotice } from "../hidden-notice";
 import { ProductForm } from "../product-form";
-import { productEditPath, PRODUCT_RESULTS } from "../state";
+import { isFixReported, productEditPath, PRODUCT_RESULTS } from "../state";
 
 export const metadata: Metadata = {
   title: "商品を編集する",
@@ -77,18 +77,29 @@ async function EditProduct({
             [product.productId],
           )
         ).get(product.productId) ?? []);
-  // 修正を報告した結果の文は、答えを待っている報告があるときだけ示す。管理者が答えたあとや、解除したあとに、
-  // 同じアドレスを開き直したときに、「確認をお待ちください。」と出さないためである。
+  // まだ修正を報告していない公開停止があるか。ある間は、保存した結果に、次に行うこと(報告)を添える。
+  const fixReportPending = hides.length > 0 && !isFixReported(hides);
+  // 保存した結果の文。修正を報告した結果は、公開停止の案内の中(報告のボタンのあった場所)に示すため、ここでは扱わない。
+  // 報告を促す文は、まだ報告していない公開停止があるときだけ示す(報告のあとに、同じアドレスを開き直したときに出さない)。
+  const savedResult =
+    result === "saved_fix_pending" && !fixReportPending ? "saved" : result;
   const message =
-    typeof result === "string" &&
-    Object.hasOwn(PRODUCT_RESULTS, result) &&
-    (result !== "fix_reported" ||
-      hides.some((hide) => hide.fixReportedAt !== null))
-      ? PRODUCT_RESULTS[result as keyof typeof PRODUCT_RESULTS]
+    typeof savedResult === "string" &&
+    savedResult !== "fix_reported" &&
+    Object.hasOwn(PRODUCT_RESULTS, savedResult)
+      ? PRODUCT_RESULTS[savedResult as keyof typeof PRODUCT_RESULTS]
       : null;
   const hiddenNotice =
     product.hiddenAt === null ? null : (
-      <HiddenProductNotice hides={hides} className="mt-6" />
+      <HiddenProductNotice
+        hides={hides}
+        report={{
+          productId: product.productId,
+          result:
+            result === "fix_reported" ? PRODUCT_RESULTS.fix_reported : null,
+        }}
+        className="mt-6"
+      />
     );
   // 森町マルシェから、気づいた点が届いている商品では、その内容を示す(Issue #466)。公開停止の商品では、公開停止の案内だけを示す。
   const adminNote =
@@ -139,7 +150,7 @@ async function EditProduct({
           }}
           savedMessage={copied ? null : message}
           published={published}
-          shownHideIds={hides.map((hide) => hide.recordId)}
+          fixReportPending={fixReportPending}
           applicationFeePercent={applicationFeePercent}
           limits={productFormLimits}
         />

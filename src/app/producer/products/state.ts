@@ -120,8 +120,10 @@ export function productPublishedPath(productId: string): string {
 export const PRODUCT_RESULTS = {
   draft_saved: "下書きに保存しました。お客さんには、まだ見えません。",
   saved: "変更を保存しました。",
-  fix_reported:
-    "変更を保存し、森町マルシェに修正を報告しました。確認をお待ちください。",
+  // 公開停止の商品を保存したあと。保存は、保存だけで、報告は「修正を報告する」で行うため、次に行うことを示す(Issue #478)。
+  saved_fix_pending:
+    "変更を保存しました。修正が済んだら、ページの上の「修正を報告する」を押してください。",
+  fix_reported: "森町マルシェに修正を報告しました。確認をお待ちください。",
   copied:
     "商品をコピーして、新しい下書きを作りました。内容を確かめて、公開してください。",
 } as const;
@@ -202,4 +204,14 @@ export function missingMessage(field: ProductField): string {
 // 購入者が見る商品ページ(SCR-009)の URL のパス。ページは「商品の一覧と商品ページ」の作業で作る。
 export function productPagePath(productId: string): string {
   return `/products/${productId}`;
+}
+
+// すべての公開停止について、修正の報告が済み、森町マルシェの確認を待っているか(Issue #478)。
+// 済んでいる間は、報告を求める文とボタンを出さない(報告が、まだ済んでいないように見えるため)。
+// 森町マルシェが、修正が済んでいないことを伝えたときと、公開停止を追加したときは、まだ報告していない理由があるため、false に戻る。
+// 公開停止の記録を読めなかったとき(空)は、false である。
+export function isFixReported(
+  hides: readonly { fixReportedAt: string | null }[],
+): boolean {
+  return hides.length > 0 && hides.every((hide) => hide.fixReportedAt !== null);
 }

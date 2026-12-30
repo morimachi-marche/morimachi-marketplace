@@ -306,8 +306,8 @@ describe("productHideUnresolvedMail と producerPageHideUnresolvedMail", () => {
     expect(mail.text).toContain(
       "公開停止の理由:\n写真が、ほかのサイトの写真と同じです。\n\nまだ済んでいない点:\n2枚目の写真が、\nまだ前のままです。",
     );
-    // 商品の編集の画面は、保存と報告が、1つのボタンである。
-    expect(mail.text).toContain("「保存して、修正を報告する」");
+    // 保存と報告のボタンは、分かれている。保存しただけでは、報告にならない。
+    expect(mail.text).toContain("保存したあと、ページの上の「修正を報告する」");
     expect(mail.text).toContain(productUrl);
   });
 
@@ -328,7 +328,7 @@ describe("productHideUnresolvedMail と producerPageHideUnresolvedMail", () => {
     expect(mail.text).toContain(
       "公開停止の理由:\n紹介文に、ほかの店を悪く言う文があります。\n\nまだ済んでいない点:\n2行目が、まだ前のままです。",
     );
-    // 森びとの情報の画面は、保存と報告のボタンが分かれている。
+    // 商品と同じく、保存と報告のボタンは、分かれている。
     expect(mail.text).toContain("保存したあと、ページの上の「修正を報告する」");
     expect(mail.text).toContain(profileUrl);
   });
@@ -363,7 +363,7 @@ describe("productHiddenMail", () => {
     expect(mail.text).toContain("公開停止の間も編集できます");
     // 修正したあとに、報告しないと、管理者に伝わらない(Issue #478)。
     expect(mail.text).toContain(
-      "内容を修正して、いちばん下の「保存して、修正を報告する」を押してください。",
+      "内容を修正して保存したあと、ページの上の「修正を報告する」を押してください。",
     );
     expect(mail.text).toContain(productUrl);
     expect(mail.text).not.toContain("追加");
@@ -388,7 +388,7 @@ describe("productHiddenMail", () => {
       "理由:\n3枚目の写真に、別の商品が写っています。",
     );
     expect(mail.text).toContain(
-      "すべての理由について、内容を修正して、いちばん下の「保存して、修正を報告する」を押してください。",
+      "すべての理由について、内容を修正して保存したあと、ページの上の「修正を報告する」を押してください。",
     );
     // もう一度、公開停止が始まったと受け取られないようにする。
     expect(mail.text).not.toContain("を公開停止にしました。");

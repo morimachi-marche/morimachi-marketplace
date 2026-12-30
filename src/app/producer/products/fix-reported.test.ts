@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { isFixReported, type ShownHideReason } from "./hidden-notice";
+import type { ShownHideReason } from "./hidden-notice";
+import { isFixReported } from "./state";
 
 const hide = (fixReportedAt: string | null): ShownHideReason => ({
   recordId: crypto.randomUUID(),

@@ -83,30 +83,12 @@ export async function saveProductAction(
 
   const savedTarget = { productId: saved.productId, version: saved.version };
   if (intent === "update") {
-    // 公開停止の商品の保存は、「保存して、修正を報告する」である(Issue #478。FR-353)。保存したあとに、画面が示していた
-    // 公開停止について、修正を森町マルシェに報告する。保存できなかったときは、報告しない。
-    // 示していた公開停止が、保存の間にすべて解除されていたときは、報告はなく、保存した結果だけを示す。
-    const shownHideIds = formData
-      .getAll("shownHideId")
-      .filter((value): value is string => typeof value === "string");
-    if (shownHideIds.length > 0) {
-      const reported = await reportProductHideFix(
-        member.accessToken,
-        saved.productId,
-        shownHideIds,
-      );
-      switch (reported) {
-        case "reported":
-          redirect(`${productEditPath(saved.productId)}?result=fix_reported`);
-        case "not_hidden":
-          break;
-        case "not_found":
-          notFound();
-        case "not_producer":
-          redirect(currentPath);
-      }
-    }
-    redirect(`${productEditPath(saved.productId)}?result=saved`);
+    // 公開停止の商品でも、保存は、保存だけを行う。修正の報告は、案内の中の「修正を報告する」で行う(Issue #478。FR-353)。
+    // まだ報告していない公開停止があった画面からの保存では、保存した結果に、次に行うこと(報告)を添える。
+    const fixPending = formData.get("fixReportPending") === "1";
+    redirect(
+      `${productEditPath(saved.productId)}?result=${fixPending ? "saved_fix_pending" : "saved"}`,
+    );
   }
   if (intent !== "publish") {
     redirect(`${productEditPath(saved.productId)}?result=draft_saved`);
@@ -178,4 +160,39 @@ function readInput(formData: FormData): ProductInput {
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
+}
+
+// 公開停止の商品の修正を、森町マルシェに報告する(Issue #478。FR-353)。保存とは分け、すべて直して保存したあとに、1回押す。
+// 報告は、画面が示していた公開停止にだけ記録する。終えたら、編集の画面を開き直し、報告のボタンのあった場所に、結果を示す。
+// 示していた公開停止が、すべて解除されていたときは、今の状態を示すだけにする。
+export async function reportProductFixAction(
+  formData: FormData,
+): Promise<void> {
+  const productId = formData.get("productId");
+  if (typeof productId !== "string") {
+    notFound();
+  }
+  const shownHideIds = formData
+    .getAll("shownHideId")
+    .filter((value): value is string => typeof value === "string");
+  const editPath = productEditPath(productId);
+  const member = await getLoggedInMember();
+  if (!member) {
+    redirect(editPath);
+  }
+  const reported = await reportProductHideFix(
+    member.accessToken,
+    productId,
+    shownHideIds,
+  );
+  switch (reported) {
+    case "reported":
+      redirect(`${editPath}?result=fix_reported`);
+    case "not_hidden":
+      redirect(editPath);
+    case "not_found":
+      notFound();
+    case "not_producer":
+      redirect(editPath);
+  }
 }

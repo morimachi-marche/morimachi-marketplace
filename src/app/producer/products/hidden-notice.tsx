@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 import { Notice } from "@/components/notice";
 import { TextLink } from "@/components/text-link";
 
+import { HideFixReport, HideFixReported } from "../hide-fix-report";
+import { reportProductFixAction } from "./actions";
+import { isFixReported } from "./state";
+
 const dateFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   dateStyle: "long",
@@ -19,13 +23,6 @@ export type ShownHideReason = {
   fixReportedAt: string | null;
   unresolvedNote: { body: string; sentAt: string } | null;
 };
-
-// すべての公開停止について、修正の報告が済み、森町マルシェの確認を待っているか(Issue #478)。
-// 済んでいる間は、報告を求める文とボタンを出さない(報告が、まだ済んでいないように見えるため)。
-// 森町マルシェが、修正が済んでいないことを伝えたときと、公開停止を追加したときは、まだ報告していない理由があるため、false に戻る。
-export function isFixReported(hides: ShownHideReason[]): boolean {
-  return hides.length > 0 && hides.every((hide) => hide.fixReportedAt !== null);
-}
 
 // 解除されていない公開停止の理由を、すべて並べる(FR-180、FR-302。Issue #492)。公開停止は、問題1件ごとの記録で、
 // 森びとは、すべての理由について修正する。理由は、管理者が入れた文のまま示す。
@@ -78,13 +75,18 @@ export function HideReasons({ hides }: { hides: ShownHideReason[] }) {
 // 管理者が公開停止にした商品に示す案内(SCR-037、SCR-038。FR-180、FR-181)。
 // 森びとが、何が起きているか、なぜか、どうすれば戻るかを、通知のメールを開かなくても分かるようにする。
 // 解除されていない公開停止の理由を、すべて示す。記録を読めなかったとき(hides が空)は、理由を出さない。
-// 修正の報告を求める文は、すべての理由について報告が済んでいる間は、出さない(isFixReported)。
+// 保存と報告は、分ける(森びとの情報の画面と同じ形)。商品の編集の画面では、report を渡し、案内の中に「修正を報告する」を置く。
+// 商品の一覧では、report を渡さず、編集の画面で報告するよう案内する。
+// 報告を求める文とボタンは、すべての理由について報告が済んでいる間は、出さない(isFixReported)。
+// 報告した直後だけ、ボタンのあった場所に、結果の文(report.result)を示す。
 export function HiddenProductNotice({
   hides,
+  report,
   children,
   className,
 }: {
   hides: ShownHideReason[];
+  report?: { productId: string; result: string | null };
   // 案内のあとに置く、次の操作へのリンク。
   children?: ReactNode;
   className?: string;
@@ -105,11 +107,27 @@ export function HiddenProductNotice({
         <TextLink href="/producer-terms">利用規約(販売者向け)</TextLink>
         をご確認ください。
       </p>
-      {isFixReported(hides) ? null : (
-        <p className="mt-2">
-          {hides.length > 1 ? "すべての理由について、" : ""}
-          内容を修正して、編集の画面のいちばん下の「保存して、修正を報告する」を押してください。森町マルシェが確認して、公開停止を解除します。
-        </p>
+      {isFixReported(hides) ? (
+        report?.result ? (
+          <HideFixReported result={report.result} />
+        ) : null
+      ) : (
+        <>
+          <p className="mt-3">
+            {hides.length > 1 ? "すべての理由について、" : ""}
+            内容を修正して保存したあと、
+            {report ? "下の" : "編集の画面の"}
+            「修正を報告する」を押してください。森町マルシェが確認して、公開停止を解除します。
+          </p>
+          {report && hides.length > 0 ? (
+            <HideFixReport
+              action={reportProductFixAction}
+              hideRecordIds={hides.map((hide) => hide.recordId)}
+            >
+              <input type="hidden" name="productId" value={report.productId} />
+            </HideFixReport>
+          ) : null}
+        </>
       )}
       {children}
     </Notice>

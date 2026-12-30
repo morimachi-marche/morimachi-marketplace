@@ -8,12 +8,10 @@ import { ErrorFieldLinks, SubmitResult } from "@/components/submit-result";
 import { TextLink } from "@/components/text-link";
 import type { PagePublishField, ProducerPageState } from "@/modules/producer";
 
-import {
-  HideReasons,
-  isFixReported,
-  type ShownHideReason,
-} from "../products/hidden-notice";
-import { PageFixReport, PageFixReported } from "./page-fix-report";
+import { HideFixReport, HideFixReported } from "../hide-fix-report";
+import { HideReasons, type ShownHideReason } from "../products/hidden-notice";
+import { isFixReported } from "../products/state";
+import { reportPageFixAction } from "./actions";
 import { PublishPageButton, UnpublishPage } from "./page-publish-controls";
 import { missingFieldLinks, PAGE_PREVIEW_PATH, PAGE_STATUS_ID } from "./state";
 
@@ -192,7 +190,7 @@ export function PageHiddenNotice({
       </p>
       {isFixReported(hides) ? (
         reportResult ? (
-          <PageFixReported result={reportResult} />
+          <HideFixReported result={reportResult} />
         ) : null
       ) : (
         <>
@@ -201,7 +199,10 @@ export function PageHiddenNotice({
             内容を修正して保存したあと、下の「修正を報告する」を押してください。森町マルシェが確認して、公開停止を解除します。
           </p>
           {hides.length > 0 ? (
-            <PageFixReport hideRecordIds={hides.map((hide) => hide.recordId)} />
+            <HideFixReport
+              action={reportPageFixAction}
+              hideRecordIds={hides.map((hide) => hide.recordId)}
+            />
           ) : null}
         </>
       )}

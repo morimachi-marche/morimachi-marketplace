@@ -406,7 +406,7 @@ export function productHideUnresolvedMail(
       "まだ済んでいない点:",
       body,
       "",
-      "次のページを開いて、商品を修正し、いちばん下の「保存して、修正を報告する」を押してください。ログインしていないときは、ログインを求められます。",
+      "次のページを開いて、商品を修正して保存したあと、ページの上の「修正を報告する」を押してください。ログインしていないときは、ログインを求められます。",
       "",
       productUrl,
     ].join("\n"),
@@ -414,7 +414,7 @@ export function productHideUnresolvedMail(
 }
 
 // 管理者が、生産者のページの公開停止の1件について、修正が済んでいないことを伝える通知(IF-113。FR-356)。
-// 上の productHideUnresolvedMail と同じ作りである。生産者の情報の画面は、保存と報告のボタンが分かれている。
+// 上の productHideUnresolvedMail と同じ作りである。
 export function producerPageHideUnresolvedMail(
   to: string,
   reason: string,
@@ -479,8 +479,8 @@ export function productHiddenMail(
       productUrl,
       "",
       added
-        ? `すべての理由について、内容を修正して、いちばん下の「保存して、修正を報告する」を押してください。${siteName}が確認して、公開停止を解除します。`
-        : `内容を修正して、いちばん下の「保存して、修正を報告する」を押してください。${siteName}が確認して、公開停止を解除します。`,
+        ? `すべての理由について、内容を修正して保存したあと、ページの上の「修正を報告する」を押してください。${siteName}が確認して、公開停止を解除します。`
+        : `内容を修正して保存したあと、ページの上の「修正を報告する」を押してください。${siteName}が確認して、公開停止を解除します。`,
     ].join("\n"),
   };
 }
