@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { todayInJapan } from "@/lib/japan-date";
 import {
   COOL_SIZES,
   getShippingRateTable,
   SHIPPING_REGIONS,
   SHIPPING_SIZES,
-  todayInJapan,
 } from "@/modules/product";
 
 import { adminAccessToken } from "../access-token";

@@ -364,6 +364,9 @@
 | FR-364 | SYS-034、TRN-069、TRN-070、AUTH-039、AUTH-040、AUTH-041、ENT-044、IF-090、SCR-077 |  |  | `tests/e2e/producer-detail.serial.spec.ts`「ログインしていない人が、出店の案内のページから申し込み、管理者が、ダッシュボードの件数から一覧を開いて、招待を送るか、招待しないかを選ぶ(FR-001、FR-136)」<br>`tests/e2e/producer-detail.serial.spec.ts`「ログインしていない人は、出店の申し込みの一覧を開けず、管理者の入口へ移る(AUTH-008)」 |
 | FR-365 | SYS-034、AUTH-042、ENT-044、SCR-076 |  |  |  |
 | FR-366 | SYS-034、ENT-044、SCR-077、OPS-052 |  |  |  |
+| FR-367 | SYS-034、TRN-041、ENT-005、ENT-045、AUTH-039、AUTH-040、SCR-039 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、定休日を曜日のボタンで、臨時の休みをカレンダーで選んで保存でき、自分のページと、店で受け取る商品の商品ページに出る(FR-367、FR-368)」 |
+| FR-368 | SYS-034、SYS-035、ENT-005、ENT-045、AUTH-039、SCR-009、SCR-010 |  |  | `tests/e2e/producer-profile.spec.ts`「生産者は、定休日を曜日のボタンで、臨時の休みをカレンダーで選んで保存でき、自分のページと、店で受け取る商品の商品ページに出る(FR-367、FR-368)」 |
+| FR-369 | SYS-034、ENT-005、ENT-045 |  |  |  |
 | NFR-001 | SYS-004、SYS-033、AUTH-022 | `src/modules/account/second-factor.test.ts`「6桁の数字でないコード(%s)は、Supabase の認証に送らず、間違いとして数えない(AUTH-022)」 |  |  |
 | NFR-002 | SYS-033、ENT-003、AUTH-016、AUTH-023 | `src/modules/account/registration.test.ts`「新しいメールアドレスでは、アカウントを作り、1時間の期限のリンクと、登録の確認の知らせを記録する(FR-139、FR-140)」<br>`src/modules/account/registration.test.ts`「期限を過ぎたリンクでは、会員にしない(FR-220)」 |  |  |
 | NFR-003 | SYS-034、TRN-041、TRN-059、IF-047 |  |  |  |
@@ -387,4 +390,4 @@
 | NFR-021 | TRN-062、OPS-015、OPS-016、OPS-017、OPS-018、OPS-019、OPS-020、OPS-021、OPS-022、OPS-023、OPS-024、OPS-025、OPS-026、OPS-027、OPS-028 |  |  |  |
 | NFR-022 | SYS-007、SYS-009、SYS-024、IF-002、IF-048、IF-054、IF-097、IF-105、IF-108、OPS-029、OPS-030、OPS-031、OPS-032、OPS-033、OPS-034、OPS-035、OPS-036、OPS-037、OPS-038、OPS-039、OPS-040、OPS-041、OPS-042、OPS-043、OPS-044、OPS-045、OPS-046、OPS-047、OPS-048、OPS-049、OPS-052 | `src/modules/notification/send.serial.test.ts`「送れなかった知らせを、同じ鍵で送り直す(IF-105)」<br>`src/modules/account/cleanup.serial.test.ts`「作ってから1時間を過ぎた、確認されなかった申し込みを、リンクと知らせごと消す(AUTH-019)」<br>`src/app/api/cron/every-5-minutes/route.test.ts`「秘密の値のない呼び出しと、違う値の呼び出しは、401 を返し、処理を呼ばない(TST-037)」<br>`src/app/api/cron/every-5-minutes/route.test.ts`「秘密の値が合う呼び出しは、メールの送り直しを呼び、成功を返す(OPS-035)」<br>`src/app/api/cron/every-5-minutes/route.test.ts`「メールの送り直しが例外を投げたときは、500 を返す」 |  |  |
 | NFR-023 | SYS-009、SYS-024、TRN-061、ENT-023、AUTH-016、IF-027、IF-058、IF-104、IF-106、OPS-031、OPS-032、OPS-034、OPS-035、OPS-036、OPS-037、OPS-038、OPS-039、OPS-040、OPS-041、OPS-042、OPS-043、OPS-052 | `src/modules/notification/send.test.ts`「リンクの期限を過ぎていたら、送らず、送らないと決めた日時を入れる(IF-106)」<br>`src/modules/notification/send.serial.test.ts`「期限を過ぎたリンクのメールは、送り直さない(IF-106)」<br>`src/modules/account/cleanup.serial.test.ts`「使われたリンクと、期限を過ぎたリンクを、知らせごと消し、使えるリンクは残す(AUTH-018)」 |  |  |
-| NFR-024 | SYS-034、TRN-041、ENT-005、ENT-036、ENT-037、OPS-043 |  |  |  |
+| NFR-024 | SYS-034、TRN-041、ENT-005、ENT-036、ENT-037、ENT-045、OPS-043 |  |  |  |

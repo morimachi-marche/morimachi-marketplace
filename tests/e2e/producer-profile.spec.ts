@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { addDays, formatDate, todayInJapan, weekdayOf } from "@/lib/japan-date";
+
 import { createMember } from "../support/account-fixtures";
 import {
   clickInProducerMenu,
@@ -8,6 +10,7 @@ import {
 } from "../support/e2e-member";
 import { createPhotoWithLocation } from "../support/photo";
 import { createProducer, setProducerPage } from "../support/producer-fixtures";
+import { createProduct } from "../support/product-fixtures";
 import { createTestSupabase } from "../support/supabase";
 
 // 生産者の情報の画面(SCR-039)で、特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292〜FR-294、FR-332)、発送元の都道府県(FR-028)、
@@ -411,7 +414,7 @@ test("生産者は、プロフィールと、店の情報と SNS を登録し、
     name: "店の情報と SNS を保存する",
   });
   const website = shop.getByRole("textbox", { name: "ウェブサイト" });
-  await shop.getByRole("textbox", { name: "定休日" }).fill("水曜日");
+  await shop.getByRole("textbox", { name: "営業時間" }).fill("10:00〜17:00");
   await shop.getByRole("textbox", { name: "Instagram" }).fill("@mihon_farm");
   await website.fill("http://example.com/");
   await saveShop.click();
@@ -440,7 +443,7 @@ test("生産者は、プロフィールと、店の情報と SNS を登録し、
       )
       .toBeGreaterThan(0);
   }
-  await expect(main.getByText("水曜日")).toBeVisible();
+  await expect(main.getByText("10:00〜17:00")).toBeVisible();
   await expect(
     main.getByRole("link", { name: "ウェブサイト" }),
   ).toHaveAttribute("href", "https://example.com/farm");
@@ -498,6 +501,114 @@ test("生産者は、プロフィールと、店の情報と SNS を登録し、
   await expect(
     visibleMain(page).getByRole("heading", { level: 1, name: "見本農園" }),
   ).toBeVisible();
+});
+
+test("生産者は、定休日を曜日のボタンで、臨時の休みをカレンダーで選んで保存でき、自分のページと、店で受け取る商品の商品ページに出る(FR-367、FR-368)", async ({
+  page,
+}) => {
+  const producer = await createProducer(createTestSupabase(), { password });
+  await setProducerPage(producer.producerId, { displayName: "見本の和菓子店" });
+  const [pickup, shipping] = await Promise.all([
+    createProduct(producer.producerId, {
+      name: "店で受け取る栗きんとん",
+      status: "published",
+      delivery: "pickup",
+    }),
+    createProduct(producer.producerId, {
+      name: "発送する栗きんとん",
+      status: "published",
+    }),
+  ]);
+  await logInAsMember(page, producer.email, password);
+  await expect(page).toHaveURL(/\/second-factor(\?|$)/);
+  await enrollFirstFactor(page, producer.email);
+
+  await page.goto("/producer/profile");
+  const closures = page.getByRole("region", { name: "店の休み" });
+  const calendar = closures.getByRole("group", {
+    name: "臨時の休みを選ぶカレンダー",
+  });
+  const save = closures.getByRole("button", { name: "店の休みを保存する" });
+  await expect(calendar.getByRole("button", { name: "前の月" })).toBeDisabled();
+
+  // 来月の、最初の土曜日と、その2日あとの月曜日を、臨時の休みにする。間の日曜日は、定休日にする。
+  const today = todayInJapan();
+  const nextMonth = addDays(`${today.slice(0, 7)}-01`, 31).slice(0, 7);
+  let saturday = `${nextMonth}-01`;
+  while (weekdayOf(saturday) !== 6) {
+    saturday = addDays(saturday, 1);
+  }
+  const label = (date: string) => formatDate(date, today);
+  const sunday = addDays(saturday, 1);
+  const monday = addDays(saturday, 2);
+  await calendar.getByRole("button", { name: "次の月" }).click();
+  const day = (date: string) =>
+    calendar.getByRole("button", { name: label(date) });
+
+  // 曜日のボタンを押すと、カレンダーのその曜日が定休日になり、押せなくなる。
+  await expect(day(sunday)).toBeEnabled();
+  await closures.getByRole("button", { name: "日曜日", exact: true }).click();
+  await expect(day(sunday)).toBeDisabled();
+  await expect(day(sunday)).toHaveText(/定休$/);
+
+  // 日を押すと臨時の休みになり、もう一度押すと取り消せる。
+  await day(saturday).click();
+  await day(monday).click();
+  const friday = addDays(saturday, 6);
+  await day(friday).click();
+  await expect(day(friday)).toHaveAttribute("aria-pressed", "true");
+  await day(friday).click();
+  await expect(day(friday)).toHaveAttribute("aria-pressed", "false");
+  const period = `${label(saturday)}〜${label(monday)}`;
+  await expect(closures.getByRole("listitem")).toHaveText([period]);
+  await expect(
+    closures.getByText("変更は、まだ保存されていません。"),
+  ).toBeVisible();
+
+  await save.click();
+  await expect(page).toHaveURL(/\?result=shop_closures_saved$/);
+  await expect(closures.getByText("店の休みを保存しました。")).toBeVisible();
+  await expect(
+    closures.getByText("変更は、まだ保存されていません。"),
+  ).toHaveCount(0);
+  await expect(
+    closures.getByRole("button", { name: "日曜日", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(closures.getByRole("listitem")).toHaveText([period]);
+
+  // 自分のページと、店で受け取る商品の商品ページに出る。発送する商品の商品ページには出ない。
+  await page.goto(`/producers/${producer.producerId}`);
+  const shop = visibleMain(page).getByRole("region", {
+    name: "店舗・施設の情報",
+  });
+  await expect(shop.getByRole("term")).toHaveText(["定休日", "臨時の休み"]);
+  await expect(shop.getByRole("definition")).toHaveText(["日曜日", period]);
+  await page.goto(`/products/${pickup}`);
+  const receiving = visibleMain(page)
+    .locator("dl")
+    .filter({ hasText: "受け取る場所" });
+  await expect(receiving).toContainText("日曜日");
+  await expect(receiving).toContainText(period);
+  await page.goto(`/products/${shipping}`);
+  await expect(
+    visibleMain(page).getByRole("heading", { name: "お届けについて" }),
+  ).toBeVisible();
+  await expect(visibleMain(page).getByText("定休日")).toHaveCount(0);
+  await expect(visibleMain(page).getByText("臨時の休み")).toHaveCount(0);
+
+  // どちらも外して保存すると、ページから消える。
+  await page.goto("/producer/profile");
+  await closures.getByRole("button", { name: "日曜日", exact: true }).click();
+  await calendar.getByRole("button", { name: "次の月" }).click();
+  await day(saturday).click();
+  await day(monday).click();
+  await save.click();
+  await expect(page).toHaveURL(/\?result=shop_closures_saved$/);
+  await page.goto(`/producers/${producer.producerId}`);
+  await expect(
+    visibleMain(page).getByRole("heading", { level: 1 }),
+  ).toBeVisible();
+  await expect(shop).toHaveCount(0);
 });
 
 test("ログインしていない人は、生産者の情報の画面を開くとログインのページに移り、生産者の役割がない会員は、ログインしても開けない(AUTH-007、AUTH-030)", async ({

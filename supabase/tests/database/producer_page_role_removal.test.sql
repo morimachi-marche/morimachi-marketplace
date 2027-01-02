@@ -1,7 +1,7 @@
 -- 生産者の役割が外れたときに、生産者のページの情報を削除する(Issue #421。NFR-024、TRN-041)トリガーを確かめる。
 -- 役割を外す操作は、まだない(Issue #278)。役割が外れた日時を、表に直接入れて確かめる。
 begin;
-select plan(49);
+select plan(58);
 
 -- トリガーの関数の権限(TST-036)。
 select ok(
@@ -81,8 +81,11 @@ from generate_series(1, 4) p, generate_series(1, 4) n;
 update public.producer_profiles
 set display_name = '店' || right(producer_id::text, 1),
     seller_type = 'individual', seller_name = '表記の氏名', postal_code = '0600001', prefecture_code = 1,
-    address_line = '札幌市中央区1-1', phone = '0111111111', shipping_prefecture_code = 1
+    address_line = '札幌市中央区1-1', phone = '0111111111', shipping_prefecture_code = 1,
+    closed_weekdays = '{0,3}'
 where true;
+insert into public.producer_temporary_closed_dates (producer_id, closed_on)
+select id, date '2027-05-01' + n from public.producers, generate_series(0, 1) n;
 update public.producer_pages pg
 set introduction = '紹介です。', offerings = '野菜',
     cover_photo_path = pg_temp.photo(right(pg.producer_id::text, 1)::integer, 1),
@@ -121,6 +124,13 @@ create function pg_temp.unhide(p integer, reason text) returns public.producer_p
     reason)
 $$;
 
+-- 店の休みの、定休日と臨時の休みの日の数の合計(Issue #509)。
+create function pg_temp.closures(p integer) returns integer language sql as $$
+  select (select cardinality(closed_weekdays) from public.producer_profiles where producer_id = pg_temp.producer(p))
+    + (select count(*)::integer from public.producer_temporary_closed_dates where producer_id = pg_temp.producer(p))
+$$;
+
+select is(pg_temp.closures(1), 4, '用意: P1 は、定休日を2つと、臨時の休みを2日持つ');
 select is(pg_temp.page_values(1), 12, '用意: P1 のページの情報は、すべての項目に値がある');
 select is(pg_temp.unused_photos(1), 0, '用意: P1 の画像は、使われている間は、削除の対象にならない');
 
@@ -139,6 +149,8 @@ select is(
   null,
   '役割が外れると、表示名を削除する(NFR-024)'
 );
+select is(pg_temp.closures(1), 0, '役割が外れると、定休日と臨時の休みを削除する(NFR-024)');
+select is(pg_temp.closures(2), 4, '役割が外れても、ほかの生産者の定休日と臨時の休みは変わらない');
 select row_eq(
   $$select seller_type, seller_name, postal_code, prefecture_code, address_line, phone, shipping_prefecture_code
     from public.producer_profiles where producer_id = pg_temp.producer(1)$$,
@@ -195,6 +207,7 @@ select is(
   (select display_name from public.producer_profiles where producer_id = pg_temp.producer(4)),
   '店4', '役割を外す書き込みが取り消されると、表示名の削除も取り消される'
 );
+select is(pg_temp.closures(4), 4, '役割を外す書き込みが取り消されると、定休日と臨時の休みの削除も取り消される');
 
 -- 役割が外れた生産者のページの情報には、内容を書き込めない。項目ごとに確かめる。
 create function pg_temp.page_write_is_rejected(p integer, col text, val text) returns boolean language plpgsql as $$
@@ -259,6 +272,21 @@ select lives_ok(
   '役割が外れていない生産者の表示名は、入れられる'
 );
 
+-- 役割が外れた生産者の、定休日と臨時の休み。
+select throws_ok(
+  $$update public.producer_profiles set closed_weekdays = '{3}' where producer_id = pg_temp.producer(1)$$,
+  'P0001', 'producer_role_removed', '役割が外れた生産者の定休日は、入れられない'
+);
+select throws_ok(
+  $$insert into public.producer_temporary_closed_dates (producer_id, closed_on) values (pg_temp.producer(1), '2027-05-01')$$,
+  'P0001', 'producer_role_removed', '役割が外れた生産者の臨時の休みは、足せない'
+);
+select throws_ok(
+  $$update public.producer_temporary_closed_dates set producer_id = pg_temp.producer(1) where producer_id = pg_temp.producer(2)$$,
+  'P0001', 'producer_role_removed', 'ほかの生産者の臨時の休みを、役割が外れた生産者のものに書き換えられない'
+);
+select is(pg_temp.closures(1), 0, '断った書き込みのあとも、役割が外れた生産者の定休日と臨時の休みはない');
+
 -- 役割が外れた生産者は、書き込みの関数でも書き込めない。
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000011", "session_id": "10000000-0000-0000-0000-000000000011", "role": "authenticated", "aal": "aal2"}';
@@ -301,6 +329,10 @@ select ok(not private.producer_page_is_public(pg_temp.producer(3)), '役割が�
 
 -- 生産者の行を消すと、ページの情報の行と記事も消える(残す期間を過ぎたとき。NFR-006)。
 delete from public.producers where id = pg_temp.producer(4);
+select is(
+  (select count(*)::integer from public.producer_temporary_closed_dates where producer_id = pg_temp.producer(4)),
+  0, '生産者の行を消すと、臨時の休みも消える'
+);
 select is(
   (select count(*)::integer from public.producer_pages where producer_id = pg_temp.producer(4)) + pg_temp.articles(4),
   0, '生産者の行を消すと、ページの情報の行と記事も消える'

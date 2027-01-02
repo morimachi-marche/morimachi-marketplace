@@ -30,6 +30,7 @@ import * as profile from "./profile";
 import * as publicList from "./public-list";
 import * as recipients from "./notification-recipients";
 import * as screen from "./screen";
+import * as shopClosures from "./shop-closures";
 import * as stripeAccount from "./stripe-account";
 import * as stripeAccountState from "./stripe-account-state";
 
@@ -106,7 +107,6 @@ export type {
 } from "./page";
 export {
   BUSINESS_HOURS_MAX_LENGTH,
-  CLOSED_DAYS_MAX_LENGTH,
   INTRODUCTION_MAX_LENGTH,
   missingForPublicPage,
   OFFERINGS_MAX_LENGTH,
@@ -153,6 +153,11 @@ export type {
   ProducerScreenSessionResult,
   ProducerScreenState,
 } from "./screen";
+export type {
+  SaveShopClosuresResult,
+  ShopClosures,
+  ShopClosuresInput,
+} from "./shop-closures";
 export type { StripeAccountResult } from "./stripe-account";
 export type { CheckResult, SyncResult } from "./stripe-account-state";
 export { PRODUCER_INVITATION_PATH } from "./invitations";
@@ -642,6 +647,28 @@ export function listPublicProducerSellers(
   producerIds: readonly string[],
 ): Promise<Map<string, profile.PublicProducerSeller>> {
   return profile.listPublicProducerSellers({ createPublicClient }, producerIds);
+}
+
+// 店の休み(定休日と、今日からあとの臨時の休み)を読む(Issue #509)。だれが読んでも同じため、ログインしていない人の立場で読む。
+export function getShopClosures(
+  producerId: string,
+): Promise<shopClosures.ShopClosures> {
+  return shopClosures.getShopClosures(
+    { createPublicClient, now: () => new Date() },
+    producerId,
+  );
+}
+
+// 森びとが、自分の店の休みを保存する(SCR-039)。
+export function saveShopClosures(
+  accessToken: string,
+  input: shopClosures.ShopClosuresInput,
+): Promise<shopClosures.SaveShopClosuresResult> {
+  return shopClosures.saveShopClosures(
+    { createUserClient, now: () => new Date() },
+    accessToken,
+    input,
+  );
 }
 
 // ページを公開している森びとを、日替わりの順に、ログインしていない人の立場で読む(森びとの一覧 SCR-063。FR-296)。

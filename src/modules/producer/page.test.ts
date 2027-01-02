@@ -31,7 +31,6 @@ const emptyPage: PageInput = {
 const emptyShop: ShopInput = {
   shopAddress: "",
   businessHours: "",
-  closedDays: "",
   instagram: "",
   line: "",
   x: "",
@@ -116,7 +115,6 @@ describe("validateShop", () => {
       value: {
         shopAddress: "森町1-1 2階",
         businessHours: null,
-        closedDays: null,
         instagram: "https://www.instagram.com/mori/",
         line: null,
         x: null,
@@ -131,7 +129,6 @@ describe("validateShop", () => {
       validateShop({
         shopAddress: "あ".repeat(101),
         businessHours: "あ".repeat(101),
-        closedDays: "あ".repeat(51),
         instagram: "http://www.instagram.com/a/",
         line: "kojin",
         x: "a-b",
@@ -143,7 +140,6 @@ describe("validateShop", () => {
       errors: {
         shopAddress: "too_long",
         businessHours: "too_long",
-        closedDays: "too_long",
         instagram: "instagram_invalid",
         line: "line_invalid",
         x: "x_invalid",
@@ -159,7 +155,6 @@ describe("validateShop", () => {
         ...emptyShop,
         shopAddress: "あ".repeat(100),
         businessHours: "あ".repeat(100),
-        closedDays: "あ".repeat(50),
       }).ok,
     ).toBe(true);
   });
@@ -248,7 +243,6 @@ describe("ページの情報の読み取り", () => {
     profile_photo_path: null,
     shop_address: "森町1-1",
     business_hours: null,
-    closed_days: "水曜日",
     instagram_url: "https://www.instagram.com/mori/",
     line_url: null,
     x_url: null,
@@ -264,7 +258,6 @@ describe("ページの情報の読み取り", () => {
     profilePhotoPath: null,
     shopAddress: "森町1-1",
     businessHours: null,
-    closedDays: "水曜日",
     links: {
       instagram: "https://www.instagram.com/mori/",
       line: null,
@@ -349,7 +342,6 @@ describe("ページの情報の保存", () => {
     const value = {
       shopAddress: "住所",
       businessHours: "時間",
-      closedDays: "休み",
       instagram: "i",
       line: "l",
       x: "x",
@@ -360,7 +352,6 @@ describe("ページの情報の保存", () => {
     expect(fake.rpc).toHaveBeenCalledWith("producer_save_shop", {
       p_shop_address: "住所",
       p_business_hours: "時間",
-      p_closed_days: "休み",
       p_instagram_url: "i",
       p_line_url: "l",
       p_x_url: "x",

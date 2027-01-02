@@ -15,6 +15,7 @@ import {
   saveProducerShop,
   saveProducerYamatoCreditContract,
   type SavePageResult,
+  saveShopClosures,
   type ShippingOriginInput,
   type ShopInput,
   unpublishProducerPage,
@@ -33,6 +34,7 @@ import {
   PROFILE_PATH,
   type ProfileResult,
   type ShippingOriginFormState,
+  type ShopClosuresFormState,
   type ShopFormState,
   type YamatoCreditContractFormState,
 } from "./state";
@@ -170,7 +172,6 @@ export async function saveShopAction(
   const input: ShopInput = {
     shopAddress: text(formData.get("shopAddress")),
     businessHours: text(formData.get("businessHours")),
-    closedDays: text(formData.get("closedDays")),
     instagram: text(formData.get("instagram")),
     line: text(formData.get("line")),
     x: text(formData.get("x")),
@@ -187,6 +188,27 @@ export async function saveShopAction(
     "shop_saved",
     input,
   );
+}
+
+// 店の休みを、画面で選ばれているとおりに保存する(Issue #509)。
+export async function saveShopClosuresAction(
+  _previous: ShopClosuresFormState,
+  formData: FormData,
+): Promise<ShopClosuresFormState> {
+  const accessToken = await accessTokenOrReopen();
+  const result = await saveShopClosures(accessToken, {
+    weekdays: formData.getAll("weekday").map(text),
+    dates: formData.getAll("closedDate").map(text),
+  });
+  switch (result) {
+    case "saved":
+      redirect(`${PROFILE_PATH}?result=shop_closures_saved`);
+    case "not_producer":
+      redirect(PROFILE_PATH);
+    // 画面からは起きない値(書き換えた値)のとき。入力を消さずに、誤りを示す。
+    case "invalid":
+      return { status: "invalid" };
+  }
 }
 
 export async function saveShippingOriginAction(

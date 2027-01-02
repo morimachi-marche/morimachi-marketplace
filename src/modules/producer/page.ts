@@ -28,7 +28,6 @@ export const INTRODUCTION_MAX_LENGTH = 2000;
 export const OFFERINGS_MAX_LENGTH = 30;
 export const SHOP_ADDRESS_MAX_LENGTH = 100;
 export const BUSINESS_HOURS_MAX_LENGTH = 100;
-export const CLOSED_DAYS_MAX_LENGTH = 50;
 
 export type ProducerPage = {
   introduction: string | null;
@@ -38,7 +37,6 @@ export type ProducerPage = {
   profilePhotoPath: string | null;
   shopAddress: string | null;
   businessHours: string | null;
-  closedDays: string | null;
   // どれも https:// で始まる URL。
   links: Record<PageLinkField, string | null>;
   // 管理者が公開停止にした日時(FR-300)。公開停止にしていないときは null。だれでも読める行(公開しているページ)では、いつも null である。
@@ -74,7 +72,7 @@ async function readProducerPage(
   const { data, error } = await db
     .from("producer_pages")
     .select(
-      "introduction, offerings, cover_photo_path, profile_photo_path, shop_address, business_hours, closed_days, instagram_url, line_url, x_url, facebook_url, website_url, hidden_at, published_at",
+      "introduction, offerings, cover_photo_path, profile_photo_path, shop_address, business_hours, instagram_url, line_url, x_url, facebook_url, website_url, hidden_at, published_at",
     )
     .eq("producer_id", producerId)
     .maybeSingle();
@@ -89,7 +87,6 @@ async function readProducerPage(
       profilePhotoPath: data.profile_photo_path,
       shopAddress: data.shop_address,
       businessHours: data.business_hours,
-      closedDays: data.closed_days,
       links: {
         instagram: data.instagram_url,
         line: data.line_url,
@@ -186,8 +183,7 @@ export function validatePage(
     : { ok: true, value };
 }
 
-export type ShopField =
-  "shopAddress" | "businessHours" | "closedDays" | PageLinkField;
+export type ShopField = "shopAddress" | "businessHours" | PageLinkField;
 export type ShopInput = Record<ShopField, string>;
 export type ShopValue = Record<ShopField, string | null>;
 
@@ -204,7 +200,6 @@ export function validateShop(
       BUSINESS_HOURS_MAX_LENGTH,
       errors,
     ),
-    closedDays: oneLine(input, "closedDays", CLOSED_DAYS_MAX_LENGTH, errors),
     instagram: null,
     line: null,
     x: null,
@@ -308,7 +303,6 @@ export async function saveShop(
     .rpc("producer_save_shop", {
       p_shop_address: value.shopAddress ?? undefined,
       p_business_hours: value.businessHours ?? undefined,
-      p_closed_days: value.closedDays ?? undefined,
       p_instagram_url: value.instagram ?? undefined,
       p_line_url: value.line ?? undefined,
       p_x_url: value.x ?? undefined,

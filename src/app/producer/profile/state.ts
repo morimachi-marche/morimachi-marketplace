@@ -45,6 +45,9 @@ export type YamatoCreditContractFormState = ProfileFormState<
   YamatoCreditContractInput
 >;
 
+// 店の休みのフォーム(Issue #509)。欄ごとの誤りはない。
+export type ShopClosuresFormState = { status: "idle" | "invalid" };
+
 export const initialProfileFormState = { status: "idle" } as const;
 
 // 保存したあとに示す結果(?result=)。
@@ -57,6 +60,7 @@ export const PROFILE_RESULTS = {
   page_publish_missing:
     "入っていない項目があるため、公開できませんでした。下の項目を入力して保存してください。",
   shop_saved: "店の情報と SNS を保存しました。",
+  shop_closures_saved: "店の休みを保存しました。",
   page_fix_reported: "森町マルシェに修正を報告しました。確認をお待ちください。",
   shipping_origin_saved: "発送元の都道府県を保存しました。",
   yamato_credit_contract_saved:

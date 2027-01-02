@@ -351,14 +351,14 @@ isOneToOne: true
                   ]
                 },"producer_profiles": {
                   Row: {
-                    "address_line": string | null,"building": string | null,"display_name": string | null,"phone": string | null,"postal_code": string | null,"prefecture_code": number | null,"producer_id": string,"representative_name": string | null,"seller_name": string | null,"seller_type": string | null,"shipping_prefecture_code": number | null,"updated_at": string,"yamato_credit_contract": boolean | null
+                    "address_line": string | null,"building": string | null,"closed_weekdays": (number)[],"display_name": string | null,"phone": string | null,"postal_code": string | null,"prefecture_code": number | null,"producer_id": string,"representative_name": string | null,"seller_name": string | null,"seller_type": string | null,"shipping_prefecture_code": number | null,"updated_at": string,"yamato_credit_contract": boolean | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line"?: string | null,"building"?: string | null,"display_name"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"prefecture_code"?: number | null,"producer_id": string,"representative_name"?: string | null,"seller_name"?: string | null,"seller_type"?: string | null,"shipping_prefecture_code"?: number | null,"updated_at"?: string,"yamato_credit_contract"?: boolean | null
+                    "address_line"?: string | null,"building"?: string | null,"closed_weekdays"?: (number)[],"display_name"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"prefecture_code"?: number | null,"producer_id": string,"representative_name"?: string | null,"seller_name"?: string | null,"seller_type"?: string | null,"shipping_prefecture_code"?: number | null,"updated_at"?: string,"yamato_credit_contract"?: boolean | null
                   }
                   Update: {
-                    "address_line"?: string | null,"building"?: string | null,"display_name"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"prefecture_code"?: number | null,"producer_id"?: string,"representative_name"?: string | null,"seller_name"?: string | null,"seller_type"?: string | null,"shipping_prefecture_code"?: number | null,"updated_at"?: string,"yamato_credit_contract"?: boolean | null
+                    "address_line"?: string | null,"building"?: string | null,"closed_weekdays"?: (number)[],"display_name"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"prefecture_code"?: number | null,"producer_id"?: string,"representative_name"?: string | null,"seller_name"?: string | null,"seller_type"?: string | null,"shipping_prefecture_code"?: number | null,"updated_at"?: string,"yamato_credit_contract"?: boolean | null
                   }
                   Relationships: [
                     {
@@ -389,6 +389,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     },{
       foreignKeyName: "producer_stripe_notices_producer_id_fkey"
+      columns: ["producer_id"]
+isOneToOne: false
+      referencedRelation: "producers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"producer_temporary_closed_dates": {
+                  Row: {
+                    "closed_on": string,"producer_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_on": string,"producer_id": string
+                  }
+                  Update: {
+                    "closed_on"?: string,"producer_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "producer_temporary_closed_dates_producer_id_fkey"
       columns: ["producer_id"]
 isOneToOne: false
       referencedRelation: "producers"
@@ -1302,6 +1322,9 @@ isOneToOne: true
                            },
 "producer_save_shop":
 { Args: { "p_business_hours"?: string,"p_closed_days"?: string,"p_facebook_url"?: string,"p_instagram_url"?: string,"p_line_url"?: string,"p_shop_address"?: string,"p_website_url"?: string,"p_x_url"?: string }; Returns: string
+                           },
+"producer_save_shop_closures":
+{ Args: { "p_dates": (string)[],"p_weekdays": (number)[] }; Returns: string
                            },
 "producer_save_yamato_credit_contract":
 { Args: { "p_has_contract": boolean }; Returns: string

@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { requireEnv } from "@/lib/env";
+import { todayInJapan } from "@/lib/japan-date";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createUserClient } from "@/lib/supabase/user";
@@ -210,7 +211,6 @@ export type {
   ImportShippingRateTableResult,
   ShippingRateTable,
 } from "./shipping-rate-table";
-export { todayInJapan } from "./shipping-rate-table";
 export {
   prefecturesOfShippingRegion,
   shippingRegionOfPrefecture,
@@ -271,7 +271,7 @@ export function getShippingRateTable(): Promise<shippingRateTable.ShippingRateTa
 // 取り込む前に、CSV と確かめた日を確かめる(SCR-050。FR-029)。何も書き込まない。
 export function checkShippingRateCsv(csv: string, checkedOn: string) {
   return shippingRateTable.checkShippingRateCsv(
-    { todayInJapan: () => shippingRateTable.todayInJapan() },
+    { todayInJapan: () => todayInJapan() },
     csv,
     checkedOn,
   );
@@ -287,7 +287,7 @@ export function importShippingRateTable(
     {
       db: createAdminClient(),
       getSignedInAccount,
-      todayInJapan: () => shippingRateTable.todayInJapan(),
+      todayInJapan: () => todayInJapan(),
     },
     accessToken,
     csv,
@@ -646,7 +646,7 @@ export {
 function createProductReportReadDeps() {
   return {
     createUserClient,
-    todayInJapan: () => shippingRateTable.todayInJapan(),
+    todayInJapan: () => todayInJapan(),
   };
 }
 

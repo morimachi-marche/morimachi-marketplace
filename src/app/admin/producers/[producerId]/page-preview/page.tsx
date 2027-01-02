@@ -5,6 +5,7 @@ import { Notice } from "@/components/notice";
 import { BackLink } from "@/components/text-link";
 import { requireEnv } from "@/lib/env";
 import {
+  getShopClosures,
   listProducerPageArticles,
   missingForPublicPage,
 } from "@/modules/producer";
@@ -14,6 +15,7 @@ import {
   producerPagePath,
 } from "../../../../(shop)/producers/[producerId]/paths";
 import { ProducerPageView } from "../../../../(shop)/producers/[producerId]/producer-page-view";
+import { shopClosureTexts } from "../../../../(shop)/shop-closure-text";
 import { adminAccessToken } from "../../../access-token";
 import { producerDetailPath } from "../../state";
 import {
@@ -91,6 +93,7 @@ async function Preview({
         displayName={displayName ?? "(表示名は、まだありません)"}
         page={page}
         articles={articles}
+        closures={shopClosureTexts(await getShopClosures(producer.id))}
         pageUrl={new URL(
           producerPagePath(producer.id),
           requireEnv("SITE_URL"),
