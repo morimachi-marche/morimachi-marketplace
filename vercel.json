@@ -1,9 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["hnd1"],
-  "crons": [
-    { "path": "/api/cron/every-5-minutes", "schedule": "*/5 * * * *" },
-    { "path": "/api/cron/every-hour", "schedule": "0 * * * *" },
-    { "path": "/api/cron/every-day", "schedule": "0 18 * * *" }
-  ]
+  "schedules": {
+    "every-5-minutes": {
+      "schedule": "*/5 * * * *",
+      "path": "/api/cron/every-5-minutes",
+      "requestMethod": "GET"
+    },
+    "every-hour": {
+      "schedule": "0 * * * *",
+      "path": "/api/cron/every-hour",
+      "requestMethod": "GET"
+    },
+    "every-day": {
+      "schedule": "0 18 * * *",
+      "path": "/api/cron/every-day",
+      "requestMethod": "GET"
+    }
+  }
 }

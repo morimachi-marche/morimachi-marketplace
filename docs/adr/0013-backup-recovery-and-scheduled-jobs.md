@@ -7,6 +7,7 @@
 - 更新(2026-11-27): 保護した環境への Webhook のリクエストの応答を、401 から 302 に直した(検証環境で確かめた結果。「検討した選択肢」と「影響とリスク」)。
 - 更新(2026-11-28): 生産者のアカウントの一覧を読む操作と、復旧した注文の値(OPS-026)を、検証のサンドボックスで確かめた(Issue #221)。「確認できた事実(2026-11-28 の追加、Issue #221)」を足し、「影響とリスク」の「実装のテストで確かめること」の、この2つに、確かめたことを書いた。
 - 更新(2026-11-30): Protection Bypass for Automation のシークレットを、Resend の Webhook(メールが届かなかったことの知らせ。IF-107)の URL にも使うことにした(Issue #235。「決定」の5と「影響とリスク」)。
+- 更新(2027-01-02): 定期実行の設定を、Cron Jobs から Schedules に変えた(Issue #506。「検討した選択肢」の「定期実行の設定方法」、「決定」の5と6、「影響とリスク」)。
 
 ## 背景
 
@@ -44,7 +45,7 @@
 
 | 選択肢 | 判断 |
 |---|---|
-| **Vercel の、決まった時刻にアプリの入口を呼ぶ機能** | **採用**。アプリと同じ置き場所で動き(ADR-0010)、呼び出しに秘密の値を付けられる(Vercel の公式ページ「Managing Cron Jobs」) |
+| **Vercel の、決まった時刻にアプリの入口を呼ぶ機能** | **採用**。アプリと同じ置き場所で動き(ADR-0010)、呼び出しに秘密の値を付けられる(Vercel の公式ページ「Handling Runs from Vercel Schedules」) |
 | **外部の監視のサービスに、処理を終えた合図と失敗の合図を送る** | **採用**。合図が来ないことで、きっかけが止まったことに、アプリの外から気づける。メールを送るサービスが止まっていても、メールでない手段で知らせられる |
 | 保守を担う開発者へのメール(IF-097)だけで知らせる | 採らない。きっかけが止まったときと、メールを送るサービスが止まったときに、知らせが届かない |
 
@@ -64,8 +65,8 @@
 
 | 選択肢 | 判断 |
 |---|---|
-| **`vercel.json` の `crons`(Cron Jobs)** | **採用**。本番のデプロイだけで実行される(OPS-029)。Pro プランでは、指定した分に実行される(Vercel の公式ページ「Schedules」の比較表)。5分ごとの処理(OPS-030)に使える |
-| Schedules | 採用しない。ベータである。実行の時刻が、1分から15分の幅でずれる(同じ表)。Cron Jobs はレガシーの機能とされ、今後 Schedules に移行される。移行は設定の書き換えだけで、ルートのコードは変わらない(Vercel の公式ページ「Migrating from Cron Jobs to Schedules」) |
+| **Schedules(`vercel.json` の `schedules`)** | **採用**。Cron Jobs の後継である。Pro プランでは、実行の時刻は、指定した分から1分の幅に収まる設定が既定で(Vercel の公式ページ「Vercel Schedules Concepts」)、5分ごとの処理(OPS-030)に使える。配信は遅れることがある。処理ごとに、無効にすることと、実行の履歴を見ることができる。呼び出しの形(GET、`CRON_SECRET`)は Cron Jobs と同じにでき、ルートのコードは変わらない(公式ページ「Migrating from Cron Jobs to Vercel Schedules」)。ベータである(2027年1月2日の時点) |
+| Cron Jobs(`vercel.json` の `crons`) | 採用しない(2026年11月26日に採用し、2027年1月2日に変えた)。古い機能とされ、2027年6月30日より後に、Schedules が正式版になってから、自動で Schedules に移される(Vercel の公式ページ「Vercel Cron Jobs will migrate to Schedules」)。無効にしている Cron Jobs が、このときどうなるかは、書かれていない。サイトを公開したあとに自動で移されるのを待たず、会員がいない間に移して、動作を確かめる |
 
 ### 監視サービスの製品
 
@@ -80,8 +81,8 @@
 2. 記録の一部が壊れたときは、本番のデータベースを上書きせず、別のプロジェクトに戻して、壊れた記録だけを本番に写す。全体を失ったときは、同じプロジェクトに戻す。別のプロジェクトを本番の代わりに使うときに作り直すものを、基本設計書に表にした。Supabase の設定は、リポジトリに置いた設定から作り直せるようにする(OPS-015、OPS-016)。
 3. 同じプロジェクトに戻すときは、戻す操作の前から、戻したあとの処理が終わるまで、サイトをメンテナンス中にする。戻したあと、すべてのログインの状態を終わらせ、復旧の突き合わせと、定期の突き合わせを1回行ってから、メンテナンス中を解く(OPS-018〜OPS-021)。
 4. 復旧の突き合わせは、支払いに付けた、購入手続きを見分ける ID の注文が、サイトの記録にない支払いを扱う。確定していなければ、仮押さえを取り消して、購入者と生産者に知らせ(TRN-003)、確定していれば、Stripe から読んだ値と、その支払いの返金、不審請求で、復旧した注文を作る(TRN-062、OPS-020、OPS-022〜OPS-026)。このため、支払いに、購入手続きを見分ける ID に加えて、商品の ID を付ける(SYS-012、IF-021)。
-5. 開発、検証、本番で、Stripe、Supabase、メールを送るサービスの鍵を分ける。本番でない環境に Stripe の本番の鍵が置かれているときは、アプリは Stripe を呼ばない。本番の記録を、開発と検証の環境に写さない(OPS-006〜OPS-013)。検証環境は、本番と別の Vercel プロジェクトにする。検証のプロジェクトの Deployment Protection は、All Deployments を対象にし、Vercel Authentication を使う。本番のプロジェクトの Deployment Protection は、サイトを公開するまでは All Deployments を対象にし、公開するときに、本番のドメインを除いて、すべてのデプロイを保護する設定(Standard Protection)に変える。検証のプロジェクトでは、Stripe と Resend の Webhook は、Protection Bypass for Automation のシークレットを、Webhook の URL のクエリパラメーターに付けて受ける。このシークレットは、Stripe と Resend の Webhook の URL にだけ使い、テストには渡さない(TST-010)。検証のプロジェクトでは、Cron Jobs を無効にする。別のプロジェクトでは、`VERCEL_ENV` が検証環境でも `production` になるため、環境の判別には使わず、サイトの環境変数(`APP_ENV`)で判別する。`APP_ENV` が設定されていないとき、または決めた値でないときは、アプリは Stripe を呼ばない(OPS-010)。
-6. 期限で動く処理は、5分ごと、1時間ごと、1日1回の3つの間隔で、本番だけで動かす(OPS-029〜OPS-043)。`vercel.json` の `crons`(Cron Jobs)で設定する。Schedules は採用しない。
+5. 開発、検証、本番で、Stripe、Supabase、メールを送るサービスの鍵を分ける。本番でない環境に Stripe の本番の鍵が置かれているときは、アプリは Stripe を呼ばない。本番の記録を、開発と検証の環境に写さない(OPS-006〜OPS-013)。検証環境は、本番と別の Vercel プロジェクトにする。検証のプロジェクトの Deployment Protection は、All Deployments を対象にし、Vercel Authentication を使う。本番のプロジェクトの Deployment Protection は、サイトを公開するまでは All Deployments を対象にし、公開するときに、本番のドメインを除いて、すべてのデプロイを保護する設定(Standard Protection)に変える。検証のプロジェクトでは、Stripe と Resend の Webhook は、Protection Bypass for Automation のシークレットを、Webhook の URL のクエリパラメーターに付けて受ける。このシークレットは、Stripe と Resend の Webhook の URL にだけ使い、テストには渡さない(TST-010)。検証のプロジェクトでは、Schedules の3つの処理を無効にする。別のプロジェクトでは、`VERCEL_ENV` が検証環境でも `production` になるため、環境の判別には使わず、サイトの環境変数(`APP_ENV`)で判別する。`APP_ENV` が設定されていないとき、または決めた値でないときは、アプリは Stripe を呼ばない(OPS-010)。
+6. 期限で動く処理は、5分ごと、1時間ごと、1日1回の3つの間隔で、本番だけで動かす(OPS-029〜OPS-043)。`vercel.json` の `schedules`(Schedules)で設定する。Cron Jobs(`crons`)は使わない。
 7. 外部の監視のサービスを1つ使い、処理を終えた合図と失敗の合図を送る。製品は、Healthchecks.io にする。アカウントの作成、チェックと通知先の設定は、リリース・運用の工程で行う(OPS-044〜OPS-049)。
 
 ## 確認できた事実(2026-11-28 の追加、Issue #221)
@@ -118,7 +119,10 @@
   - 復旧の突き合わせで、Checkout Session と支払いから、OPS-026 の値を、すべて読めるか。「確認できた事実(2026-11-28 の追加、Issue #221)」のとおり確かめた。
   - 本番でない環境に、Stripe の本番の鍵を置いたときに、アプリが Stripe を呼ばないこと(OPS-010)。
   - 変換した商品の写真が、Vercel の側にいつまで残るか(OPS-002、OPS-004)。
-- Cron Jobs は、実行が抜けることと、重複することがあり、失敗した実行は再実行されない(Vercel の公式ページ「Managing Cron Jobs」)。OPS-032 の前提を、公式ドキュメントで確認した。
+- Schedules は、実行が遅れること、期限を過ぎた実行を抜かすこと、同じ回を2度呼ぶことがある。パスを呼ぶ処理では、失敗した実行は再実行されない(Vercel の公式ページ「Vercel Schedules Concepts」)。OPS-032 の前提を、公式ドキュメントで確認した。
+- Schedules はベータであり、上限は変わることがある(Vercel の公式ページ「Vercel Schedules Limits by Plan」)。問題があるときは、同じデプロイで、`schedules` を消して `crons` に戻す。両方を書くと、同じ処理が2回ずつ動く(公式ページ「Migrating from Cron Jobs to Vercel Schedules」)。
+- 新しい Schedules の処理は、本番用のデプロイ(Production)で、有効な状態で作られる。Cron Jobs を無効にする設定は、Schedules には効かない(同じページ)。検証のプロジェクトも `main` のデプロイを Production として扱うため、最初のデプロイのあとに、3つの処理を無効にする。無効にした状態は、次のデプロイのあとも残る(公式ページ「Vercel Schedules Concepts」)。
+- Deployment Protection の対象が All Deployments のときに、Schedules の呼び出しが届くかは、公式ドキュメントに記載がない。検証のプロジェクトで、処理を手動で実行して確かめてから、本番に反映する。
 - 本番のプロジェクトは、サイトを公開するまで、Deployment Protection の対象を All Deployments にする。この間に、Cron Jobs のリクエストが届くかは、公式ドキュメントに記載がない。本番環境を作るときに確認する。この間は、Stripe と Resend の本番の Webhook のリクエストも 302(Vercel のログインの画面への転送)になり、受けられない(本番のプロジェクトには、シークレットを置かない)。Stripe と Resend の本番の鍵と Webhook の送信先は、保護の設定を Standard Protection に変えたあとに設定する。
 - 検証のプロジェクトのシークレットは、Webhook のパスだけでなく、検証のプロジェクトのすべてのデプロイの保護を通過できる。シークレットは、Stripe のサンドボックスと Resend の Webhook の URL に含まれる。検証用のサンドボックスと Resend のアカウントを開ける人を、検証環境を開いてよい人に限る。検証環境には、本番の記録を置かない(OPS-013)。漏れたときは、シークレットを作り直す。
 - Vercel Authentication で保護した検証環境を開けるのは、アクセスを許可された Vercel のユーザーと、Shareable Link を受け取った人である(Vercel の公式ページ「Restrict access to deployments with Vercel Authentication」)。主催者は、受入テストで、開発者が発行した Shareable Link から検証環境を開く。リンクは、受入テストの期間だけ有効にし、終わったら取り消す。検証環境には本番のデータを置かないため(OPS-013)、リンクを知っている人が開けることは許容する。
@@ -129,7 +133,7 @@
 
 ## 合意の記録
 
-議事録_2026_1124、議事録_2026_1126、議事録_2026_1128
+議事録_2026_1124、議事録_2026_1126、議事録_2026_1128、議事録_2027_0102
 
 ## 参考にした情報
 
@@ -140,7 +144,6 @@
 - [Stripe: The Checkout Session object](https://docs.stripe.com/api/checkout/sessions/object)
 - [Stripe: Retrieve a Checkout Session's line items](https://docs.stripe.com/api/checkout/sessions/line_items)
 - [Stripe: API keys](https://docs.stripe.com/keys)
-- [Vercel: Managing Cron Jobs](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
 - [Vercel: Image Optimization](https://vercel.com/docs/image-optimization)
 - [Vercel: Managing environment variables across environments](https://vercel.com/docs/environment-variables/manage-across-environments)
 - [Vercel: Deployment Protection on Vercel](https://vercel.com/docs/deployment-protection)
@@ -148,7 +151,12 @@
 - [Vercel: Bypass Deployment Protection for testing, sharing, and automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection)
 - [Vercel: Restrict access to deployments with Vercel Authentication](https://vercel.com/docs/deployment-protection/methods-to-protect-deployments/vercel-authentication)
 - [Vercel: Schedules](https://vercel.com/docs/schedules)
-- [Vercel: Migrating from Cron Jobs to Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs)
+- [Vercel: Migrating from Cron Jobs to Vercel Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs)
+- [Vercel: Vercel Cron Jobs will migrate to Schedules](https://vercel.com/changelog/vercel-cron-jobs-will-migrate-to-schedules)
+- [Vercel: Vercel Schedules Concepts](https://vercel.com/docs/schedules/concepts)
+- [Vercel: Handling Runs from Vercel Schedules](https://vercel.com/docs/schedules/handle-runs)
+- [Vercel: Managing Vercel Schedules](https://vercel.com/docs/schedules/manage)
+- [Vercel: Vercel Schedules Limits by Plan](https://vercel.com/docs/schedules/limits)
 - [Healthchecks.io: Documentation](https://healthchecks.io/docs/)
 - [Healthchecks.io: Configuring Notifications](https://healthchecks.io/docs/configuring_notifications/)
 - [Stripe: List accounts(Accounts v2)](https://docs.stripe.com/api/v2/core/accounts/list)
