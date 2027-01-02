@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { TextLink } from "@/components/text-link";
 import { requireEnv } from "@/lib/env";
 import {
+  getShopClosures,
   getPublicProducerPage,
   getPublicProducerProfile,
   listPublicPageArticles,
@@ -19,6 +20,7 @@ import {
 import { toProductCards } from "../../products/product-cards";
 import { legalNoticePath, producerPagePath } from "./paths";
 import { ProducerPageView } from "./producer-page-view";
+import { shopClosureTexts } from "../../shop-closure-text";
 
 // 生産者のページ(SCR-010)。だれでも開ける(FR-210)。生産者が公開したページ(FR-294、FR-334)には、生産者が登録した項目を示す(FR-295)。
 // 紹介の記事(FR-291)は、「こだわり」として示す。公開していない間は、準備中であることと、特定商取引法に基づく表記へのリンク(FR-013)だけを示す。準備中のページも開けるのは、
@@ -83,6 +85,7 @@ async function Producer({
         displayName={published.displayName}
         page={published.page}
         articles={articles}
+        closures={shopClosureTexts(await getShopClosures(producerId))}
         products={await toProductCards(listed.products)}
         pageUrl={new URL(
           producerPagePath(producerId),

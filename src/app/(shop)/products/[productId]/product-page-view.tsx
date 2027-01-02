@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { TextLink } from "@/components/text-link";
 import type { PublicProduct, ShippingFeeSummary } from "@/modules/product";
 
+import type { ShopClosureTexts } from "../../shop-closure-text";
 import { productListPath } from "../paths";
 import { ProductGrid, yen } from "../product-card";
 import { isLowStock } from "../low-stock";
@@ -43,6 +44,7 @@ export function ProductPageView({
   shipping,
   shippingFrom,
   seller,
+  closures,
   pageUrl,
   shippingRatesPath,
   moreProducts,
@@ -57,6 +59,8 @@ export function ProductPageView({
   // 発送元の都道府県の名前。発送する商品で、森びとが登録しているときだけ。
   shippingFrom: string | null;
   seller: ProductPageSeller;
+  // 店の休み(Issue #509)。店で受け取る商品のときだけ渡す。
+  closures: ShopClosureTexts | null;
   pageUrl: string;
   shippingRatesPath: string;
   // 販売停止中と在庫切れの商品ページの下に並べる、同じ森びとの、今買える商品(議事録_2026_1221)。
@@ -161,6 +165,16 @@ export function ProductPageView({
                     <Row term="受け取る場所">{product.pickupPlace}</Row>
                   ) : null}
                   <Row term="受け取る日">購入手続きで選びます。</Row>
+                  {closures?.weekdays ? (
+                    <Row term="定休日">{closures.weekdays}</Row>
+                  ) : null}
+                  {closures && closures.temporary.length > 0 ? (
+                    <Row term="臨時の休み">
+                      <span className="whitespace-pre-line">
+                        {closures.temporary.join("\n")}
+                      </span>
+                    </Row>
+                  ) : null}
                   {product.cancellationFeePercent !== null ? (
                     <Row term="キャンセル料">
                       {product.cancellationFeePercent === 0

@@ -6,6 +6,7 @@ import { BackLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 import { requireEnv } from "@/lib/env";
 import {
+  getShopClosures,
   getProducerPage,
   getProducerProfile,
   listOwnPageArticles,
@@ -21,6 +22,7 @@ import {
   producerPagePath,
 } from "../../../(shop)/producers/[producerId]/paths";
 import { ProducerPageView } from "../../../(shop)/producers/[producerId]/producer-page-view";
+import { shopClosureTexts } from "../../../(shop)/shop-closure-text";
 import { toProductCards } from "../../../(shop)/products/product-cards";
 import { PAGE_PREVIEW_PATH, PAGE_STATUS_ID, PROFILE_PATH } from "../state";
 
@@ -86,6 +88,7 @@ async function Preview() {
         displayName={profile.displayName ?? "(表示名は、まだありません)"}
         page={page}
         articles={articles}
+        closures={shopClosureTexts(await getShopClosures(producerId))}
         products={await toProductCards(listed.products)}
         pageUrl={new URL(
           producerPagePath(producerId),

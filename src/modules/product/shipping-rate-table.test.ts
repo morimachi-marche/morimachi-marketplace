@@ -14,7 +14,6 @@ import {
   importShippingRateTable,
   type ShippingRateTableImportDeps,
   type ShippingRateTableReadDeps,
-  todayInJapan,
 } from "./shipping-rate-table";
 
 // 運賃表の読み取りと取り込み(SCR-050。FR-029、FR-030)の、モジュールの分岐を確かめる。
@@ -346,12 +345,5 @@ describe("運賃表の取り込み", () => {
         TODAY,
       ),
     ).rejects.toThrow("分かりません");
-  });
-});
-
-describe("日本の今日の日付", () => {
-  it("日本の時刻で日付を返す(UTC の15時は、日本の翌日の0時)", () => {
-    expect(todayInJapan(new Date("2026-12-11T14:59:59Z"))).toBe("2026-12-11");
-    expect(todayInJapan(new Date("2026-12-11T15:00:00Z"))).toBe("2026-12-12");
   });
 });

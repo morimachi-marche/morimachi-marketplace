@@ -8,6 +8,7 @@ import {
 import { productPagePath } from "@/app/(shop)/products/paths";
 import { shippingOriginOf } from "@/app/(shop)/products/product-cards";
 import { ProductPageView } from "@/app/(shop)/products/[productId]/product-page-view";
+import { shopClosureTexts } from "@/app/(shop)/shop-closure-text";
 import { purchaseDeliveryOf } from "@/app/(shop)/products/[productId]/purchase-delivery";
 import { Notice } from "@/components/notice";
 import { BackLink } from "@/components/text-link";
@@ -15,6 +16,7 @@ import { requireEnv } from "@/lib/env";
 import { PREFECTURES } from "@/lib/japanese-address";
 import {
   getPublicProducerPage,
+  getShopClosures,
   listPublicProducerSellers,
   producerPhotoUrl,
 } from "@/modules/producer";
@@ -62,9 +64,12 @@ async function Preview({
   }
   const { detail } = target;
   const { product } = target.admin;
-  const [sellers, page, rateTable] = await Promise.all([
+  const [sellers, page, closures, rateTable] = await Promise.all([
     listPublicProducerSellers([product.producerId]),
     getPublicProducerPage(product.producerId),
+    product.fulfillmentMethod === "pickup"
+      ? getShopClosures(product.producerId)
+      : null,
     product.shippingFeeType === "regional" ? getShippingRateTable() : null,
   ]);
   const seller = sellers.get(product.producerId);
@@ -124,6 +129,7 @@ async function Preview({
           pagePath: producerPagePath(product.producerId),
           legalNoticePath: legalNoticePath(product.producerId),
         }}
+        closures={closures && shopClosureTexts(closures)}
         pageUrl={new URL(
           productPagePath(product.productId),
           requireEnv("SITE_URL"),

@@ -12,6 +12,7 @@ import {
 
 import { ProductGrid } from "../../products/product-card";
 import type { ProductCardData } from "../../products/product-cards";
+import type { ShopClosureTexts } from "../../shop-closure-text";
 import { ArticlesSection } from "./articles-section";
 
 // 公開している生産者のページ(SCR-010)の中身。ページ(page.tsx)が読んだ値を受け取って示すだけにする
@@ -21,6 +22,7 @@ export function ProducerPageView({
   displayName,
   page,
   articles,
+  closures,
   products = [],
   pageUrl,
   legalNoticePath,
@@ -30,6 +32,8 @@ export function ProducerPageView({
   page: ProducerPage;
   // 紹介の記事(FR-291)。ページに並べる順。
   articles: PageArticle[];
+  // 店の休み(Issue #509)。
+  closures: ShopClosureTexts;
   // この森びとが出品している商品(FR-295)。今買える商品が先。販売停止中と在庫切れの商品には、その表示を出す(FR-299)。
   products?: readonly ProductCardData[];
   pageUrl: string;
@@ -116,7 +120,7 @@ export function ProducerPageView({
           }))}
         />
       ) : null}
-      <ShopSection page={page} />
+      <ShopSection page={page} closures={closures} />
       {products.length > 0 ? (
         <section
           aria-labelledby="products-heading"
@@ -152,11 +156,22 @@ const LINK_LABELS: Record<PageLinkField, string> = {
 };
 
 // 店の情報(FR-292)と、SNS とウェブサイトのリンク(FR-293)。
-function ShopSection({ page }: { page: ProducerPage }) {
+function ShopSection({
+  page,
+  closures,
+}: {
+  page: ProducerPage;
+  closures: ShopClosureTexts;
+}) {
   const rows: { term: string; value: string; icon: ReactNode }[] = [
     { term: "所在地", value: page.shopAddress, icon: <PlaceIcon /> },
     { term: "営業時間", value: page.businessHours, icon: <ClockIcon /> },
-    { term: "定休日", value: page.closedDays, icon: <CalendarIcon /> },
+    { term: "定休日", value: closures.weekdays, icon: <CalendarIcon /> },
+    {
+      term: "臨時の休み",
+      value: closures.temporary.join("\n") || null,
+      icon: <CalendarIcon />,
+    },
   ].filter((row): row is typeof row & { value: string } => row.value !== null);
   const links = (Object.keys(LINK_LABELS) as PageLinkField[]).flatMap(
     (field) => {
@@ -179,11 +194,13 @@ function ShopSection({ page }: { page: ProducerPage }) {
         <dl className="max-w-form-wide border-t border-border">
           {rows.map(({ term, value, icon }) => (
             <div key={term} className="flex gap-3 border-b border-border py-3">
-              <dt className="flex w-26 shrink-0 gap-3 font-bold">
+              <dt className="flex w-32 shrink-0 gap-3 font-bold">
                 <span className="mt-0.5 text-brand">{icon}</span>
                 {term}
               </dt>
-              <dd className="min-w-0 break-words">{value}</dd>
+              <dd className="min-w-0 break-words whitespace-pre-line">
+                {value}
+              </dd>
             </div>
           ))}
         </dl>

@@ -7,14 +7,15 @@ import { FormSection } from "@/components/form-section";
 import { BackLink } from "@/components/text-link";
 import { requireProducer } from "@/lib/current-producer";
 import { requireEnv } from "@/lib/env";
+import { oneYearLater, todayInJapan } from "@/lib/japan-date";
 import {
   ARTICLE_MAX_COUNT,
   BUSINESS_HOURS_MAX_LENGTH,
-  CLOSED_DAYS_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   getProducerLegalNoticeDefaults,
   getProducerPage,
   getProducerProfile,
+  getShopClosures,
   INTRODUCTION_MAX_LENGTH,
   listOwnPageArticles,
   listOwnProducerPageOpenHides,
@@ -32,6 +33,7 @@ import {
 import { producerPagePath } from "../../(shop)/producers/[producerId]/paths";
 import { PRODUCER_SETTINGS_PATH } from "../producer-paths";
 import { ARTICLES_PATH } from "./articles/state";
+import { ShopClosuresForm } from "./shop-closures-form";
 import { PageForm, type PageFormLimits, ShopForm } from "./page-forms";
 import { PageHiddenNotice, PageStatus } from "./page-status";
 import {
@@ -59,7 +61,6 @@ const pageLimits: PageFormLimits = {
   introductionMaxLength: INTRODUCTION_MAX_LENGTH,
   shopAddressMaxLength: SHOP_ADDRESS_MAX_LENGTH,
   businessHoursMaxLength: BUSINESS_HOURS_MAX_LENGTH,
-  closedDaysMaxLength: CLOSED_DAYS_MAX_LENGTH,
 };
 
 // 生産者の情報(SCR-039)。特定商取引法に基づく表記(FR-012)、生産者のページの情報(FR-014、FR-289、FR-290、FR-292、FR-332)、紹介の記事の画面への入口(FR-291)、発送元の都道府県(FR-028)、
@@ -83,11 +84,13 @@ async function ProducerProfile({
 }: Pick<PageProps<"/producer/profile">, "searchParams">) {
   const { accessToken, producer } = await requireProducer(PROFILE_PATH);
   const owner = { accessToken, producerId: producer.producerId };
-  const [profile, page, articles] = await Promise.all([
+  const [profile, page, articles, closures] = await Promise.all([
     getProducerProfile(accessToken, producer.producerId),
     getProducerPage(accessToken, producer.producerId),
     listOwnPageArticles(owner),
+    getShopClosures(producer.producerId),
   ]);
+  const today = todayInJapan();
   if (!profile || !page) {
     // 行は、生産者の役割が付くときに作るため、役割が外れていない生産者では起きない。
     throw new Error("生産者の公開の情報の行がありません");
@@ -134,7 +137,6 @@ async function ProducerProfile({
   const shopInitial = {
     shopAddress: page.shopAddress ?? "",
     businessHours: page.businessHours ?? "",
-    closedDays: page.closedDays ?? "",
     instagram: page.links.instagram ?? "",
     line: page.links.line ?? "",
     x: page.links.x ?? "",
@@ -230,6 +232,20 @@ async function ProducerProfile({
               initial={shopInitial}
               savedMessage={savedMessage("shop_saved")}
               limits={pageLimits}
+            />
+          </FormSection>
+          <FormSection
+            id="producer-shop-closures"
+            title="店の休み"
+            description="店が休みの日を、あなたのページと、店で受け取る商品のページに出します。発送する商品は、休みの日も注文を受け付けます。"
+            headingLevel={3}
+          >
+            <ShopClosuresForm
+              key={JSON.stringify(closures)}
+              initial={closures}
+              today={today}
+              lastDay={oneYearLater(today)}
+              savedMessage={savedMessage("shop_closures_saved")}
             />
           </FormSection>
           <FormSection

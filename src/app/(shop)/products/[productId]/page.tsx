@@ -10,6 +10,7 @@ import { requireEnv } from "@/lib/env";
 import { PREFECTURES } from "@/lib/japanese-address";
 import {
   getPublicProducerPage,
+  getShopClosures,
   listPublicProducerSellers,
   producerPhotoUrl,
 } from "@/modules/producer";
@@ -21,6 +22,7 @@ import {
   summarizeShippingFee,
 } from "@/modules/product";
 
+import { shopClosureTexts } from "../../shop-closure-text";
 import { productPagePath, productReportPath } from "../paths";
 import { shippingOriginOf, toProductCards } from "../product-cards";
 import { ProductPageView } from "./product-page-view";
@@ -71,10 +73,13 @@ async function Product({
   if (!product) {
     notFound();
   }
-  const [sellers, page, rateTable, more] = await Promise.all([
+  const [sellers, page, closures, rateTable, more] = await Promise.all([
     listPublicProducerSellers([product.producerId]),
     // ページを公開していない森びとでは、null になる(売っているものと紹介文を示さない)。
     getPublicProducerPage(product.producerId),
+    product.fulfillmentMethod === "pickup"
+      ? getShopClosures(product.producerId)
+      : null,
     product.shippingFeeType === "regional" ? getShippingRateTable() : null,
     product.state === "available"
       ? null
@@ -119,6 +124,7 @@ async function Product({
         pagePath: producerPagePath(product.producerId),
         legalNoticePath: legalNoticePath(product.producerId),
       }}
+      closures={closures && shopClosureTexts(closures)}
       pageUrl={new URL(
         productPagePath(productId),
         requireEnv("SITE_URL"),

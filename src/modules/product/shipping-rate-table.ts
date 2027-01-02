@@ -1,3 +1,4 @@
+import { isDate } from "@/lib/japan-date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database, Json } from "@/lib/supabase/database.types";
@@ -149,22 +150,6 @@ export async function importShippingRateTable(
     default:
       throw new Error(`運賃表を取り込んだ結果が分かりません: ${data}`);
   }
-}
-
-// 日本の今日の日付(YYYY-MM-DD)。
-export function todayInJapan(now: Date = new Date()): string {
-  // sv-SE の日付の形は、YYYY-MM-DD である。
-  return now.toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-}
-
-function isDate(value: string): boolean {
-  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) {
-    return false;
-  }
-  const date = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-  );
 }
 
 // データベースの関数が返した値を、運賃表にする。すべての組み合わせがそろっていないときは、誤りにする。

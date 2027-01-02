@@ -38,7 +38,6 @@ export type PageFormLimits = {
   introductionMaxLength: number;
   shopAddressMaxLength: number;
   businessHoursMaxLength: number;
-  closedDaysMaxLength: number;
 };
 
 export type PagePhotos = {
@@ -182,7 +181,6 @@ export function PageForm({
 const SHOP_LABELS: Record<ShopField, string> = {
   shopAddress: "店の所在地",
   businessHours: "営業時間",
-  closedDays: "定休日",
   instagram: "Instagram",
   line: "LINE 公式アカウント",
   x: "X",
@@ -193,7 +191,6 @@ const SHOP_LABELS: Record<ShopField, string> = {
 const SHOP_HINTS: Record<ShopField, string> = {
   shopAddress: "お客さんに来てもらう店の場所。例: 静岡県周智郡森町森1-1",
   businessHours: "例: 10:00〜17:00",
-  closedDays: "例: 水曜日、第3日曜日",
   instagram: "ユーザーネームか、プロフィールの URL。例: morimachi_coffee",
   line: "@ で始まる ID か、友だち追加の URL。個人の LINE の ID は載せられません。",
   x: "ユーザー名か、プロフィールの URL。例: morimachi_coffee",
@@ -220,7 +217,6 @@ export function ShopForm({
   const maxLengths: Partial<Record<ShopField, number>> = {
     shopAddress: limits.shopAddressMaxLength,
     businessHours: limits.businessHoursMaxLength,
-    closedDays: limits.closedDaysMaxLength,
   };
   const prefix = "producer-shop-form";
 

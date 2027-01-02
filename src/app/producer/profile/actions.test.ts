@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   saveProducerShippingOrigin: vi.fn(),
   saveProducerShop: vi.fn(),
   saveProducerYamatoCreditContract: vi.fn(),
+  saveShopClosures: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -46,6 +47,7 @@ vi.mock("@/modules/producer", async () => {
     saveProducerShippingOrigin: mocks.saveProducerShippingOrigin,
     saveProducerShop: mocks.saveProducerShop,
     saveProducerYamatoCreditContract: mocks.saveProducerYamatoCreditContract,
+    saveShopClosures: mocks.saveShopClosures,
   };
 });
 
@@ -55,6 +57,7 @@ import {
   savePageAction,
   saveShippingOriginAction,
   saveShopAction,
+  saveShopClosuresAction,
   saveYamatoCreditContractAction,
   unpublishPageAction,
 } from "./actions";
@@ -278,7 +281,6 @@ describe("saveShopAction", () => {
   const input = {
     shopAddress: "森町1-1",
     businessHours: "",
-    closedDays: "",
     instagram: "@mori",
     line: "",
     x: "",
@@ -294,7 +296,6 @@ describe("saveShopAction", () => {
     expect(mocks.saveProducerShop).toHaveBeenCalledWith("access-1", {
       shopAddress: "森町1-1",
       businessHours: null,
-      closedDays: null,
       instagram: "https://www.instagram.com/mori/",
       line: null,
       x: null,
@@ -311,6 +312,49 @@ describe("saveShopAction", () => {
       input: bad,
     });
     expect(mocks.saveProducerShop).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveShopClosuresAction", () => {
+  function closuresForm(weekdays: string[], dates: string[]): FormData {
+    const formData = new FormData();
+    weekdays.forEach((value) => formData.append("weekday", value));
+    dates.forEach((value) => formData.append("closedDate", value));
+    return formData;
+  }
+
+  it("選ばれた曜日と日を、すべて渡して保存し、結果を示すページへ移る", async () => {
+    mocks.saveShopClosures.mockResolvedValue("saved");
+    await expect(
+      saveShopClosuresAction(
+        idle,
+        closuresForm(["0", "3"], ["2027-01-09", "2027-01-11"]),
+      ),
+    ).rejects.toThrow("redirect:/producer/profile?result=shop_closures_saved");
+    expect(mocks.saveShopClosures).toHaveBeenCalledWith("access-1", {
+      weekdays: ["0", "3"],
+      dates: ["2027-01-09", "2027-01-11"],
+    });
+  });
+
+  it("断られたときは、移らずに、誤りを返す", async () => {
+    mocks.saveShopClosures.mockResolvedValue("invalid");
+    await expect(
+      saveShopClosuresAction(idle, closuresForm(["9"], [])),
+    ).resolves.toEqual({ status: "invalid" });
+  });
+
+  it("森びとでないときと、ログインしていないときは、ページを開き直す", async () => {
+    mocks.saveShopClosures.mockResolvedValue("not_producer");
+    await expect(
+      saveShopClosuresAction(idle, closuresForm([], [])),
+    ).rejects.toThrow(/^redirect:\/producer\/profile$/);
+    mocks.getLoggedInMember.mockResolvedValue(null);
+    mocks.saveShopClosures.mockClear();
+    await expect(
+      saveShopClosuresAction(idle, closuresForm([], [])),
+    ).rejects.toThrow(/^redirect:\/producer\/profile$/);
+    expect(mocks.saveShopClosures).not.toHaveBeenCalled();
   });
 });
 
