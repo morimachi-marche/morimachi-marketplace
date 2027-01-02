@@ -9,6 +9,9 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 
+# 郵便番号から住所を入れるためのファイル。ビルドのときに、data/utf_ken_all.zip から作る
+/public/postal-codes/
+
 # テストの結果
 /coverage
 /blob-report
