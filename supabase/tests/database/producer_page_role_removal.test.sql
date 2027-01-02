@@ -1,7 +1,7 @@
 -- 生産者の役割が外れたときに、生産者のページの情報を削除する(Issue #421。NFR-024、TRN-041)トリガーを確かめる。
 -- 役割を外す操作は、まだない(Issue #278)。役割が外れた日時を、表に直接入れて確かめる。
 begin;
-select plan(50);
+select plan(49);
 
 -- トリガーの関数の権限(TST-036)。
 select ok(
@@ -79,7 +79,7 @@ select 'producer-photos', pg_temp.photo(p, n), now() - interval '2 days'
 from generate_series(1, 4) p, generate_series(1, 4) n;
 
 update public.producer_profiles
-set display_name = '店' || right(producer_id::text, 1), introduction = '前の列の紹介文',
+set display_name = '店' || right(producer_id::text, 1),
     seller_type = 'individual', seller_name = '表記の氏名', postal_code = '0600001', prefecture_code = 1,
     address_line = '札幌市中央区1-1', phone = '0111111111', shipping_prefecture_code = 1
 where true;
@@ -134,10 +134,10 @@ select is(pg_temp.page_values(2) + pg_temp.articles(2), 14, '役割が外れた�
 update public.producers set removed_at = now() where id = pg_temp.producer(1);
 select is(pg_temp.page_values(1), 0, '役割が外れると、紹介文、売っているもの、画像の場所、店の情報、SNS とウェブサイトを削除する(NFR-024)');
 select is(pg_temp.articles(1), 0, '役割が外れると、紹介の記事を削除する(NFR-024)');
-select row_eq(
-  $$select display_name, introduction from public.producer_profiles where producer_id = pg_temp.producer(1)$$,
-  row(null::text, null::text),
-  '役割が外れると、表示名と、前の列の紹介文を削除する(NFR-024)'
+select is(
+  (select display_name from public.producer_profiles where producer_id = pg_temp.producer(1)),
+  null,
+  '役割が外れると、表示名を削除する(NFR-024)'
 );
 select row_eq(
   $$select seller_type, seller_name, postal_code, prefecture_code, address_line, phone, shipping_prefecture_code
@@ -160,9 +160,9 @@ select is(pg_temp.unused_photos(1), 4, '役割が外れた生産者の画像は�
 -- ほかの生産者は変わらない(TST-036)。
 select is(pg_temp.page_values(2), 12, '役割が外れても、ほかの生産者のページの情報は変わらない');
 select is(pg_temp.articles(2), 2, '役割が外れても、ほかの生産者の記事は変わらない');
-select row_eq(
-  $$select display_name, introduction from public.producer_profiles where producer_id = pg_temp.producer(2)$$,
-  row('店2'::text, '前の列の紹介文'::text),
+select is(
+  (select display_name from public.producer_profiles where producer_id = pg_temp.producer(2)),
+  '店2',
   '役割が外れても、ほかの生産者の表示名は変わらない'
 );
 select is(pg_temp.unused_photos(2), 0, '役割が外れても、ほかの生産者の画像は、削除の対象にならない');
@@ -245,14 +245,10 @@ select lives_ok(
   '役割が外れていない生産者の記事は、書き込める'
 );
 
--- 役割が外れた生産者の、公開の情報。表示名と前の列の紹介文は入れられず、表記は書ける。
+-- 役割が外れた生産者の、公開の情報。表示名は入れられず、表記は書ける。
 select throws_ok(
   $$update public.producer_profiles set display_name = '戻した店' where producer_id = pg_temp.producer(1)$$,
   'P0001', 'producer_role_removed', '役割が外れた生産者の表示名は、入れられない'
-);
-select throws_ok(
-  $$update public.producer_profiles set introduction = '戻した紹介文' where producer_id = pg_temp.producer(1)$$,
-  'P0001', 'producer_role_removed', '役割が外れた生産者の、前の列の紹介文は、入れられない'
 );
 select lives_ok(
   $$update public.producer_profiles set phone = '0122222222' where producer_id = pg_temp.producer(1)$$,
