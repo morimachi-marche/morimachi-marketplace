@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/build-postal-codes.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/build-postal-codes.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -15,6 +17,7 @@
     "test:e2e": "playwright test",
     "test:coverage": "bash scripts/test-coverage.sh all",
     "test:mutation": "stryker run",
+    "postal-codes:download": "curl --fail --location --create-dirs --output data/utf_ken_all.zip https://www.post.japanpost.jp/service/search/zipcode/download/utf/zip/utf_ken_all.zip",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:test": "supabase test db",
