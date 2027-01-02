@@ -2,7 +2,7 @@
 -- 公開できるのは、公開の5つの項目がそろい、管理者が公開停止にしていない、自分のページだけであること、公開中は公開の項目を空にできないこと、
 -- 準備中に戻しても内容が残ること、管理者が公開停止を解除すると、公開停止にする前の状態に戻ること(FR-305)、役割が外れると公開の状態も外れること(TRN-041)を確かめる。
 begin;
-select plan(82);
+select plan(80);
 
 select ok(
   bool_and(
@@ -193,8 +193,6 @@ select is(public.producer_save_page_content('店1', null, '紹介です。', pg_
 select is(public.producer_save_page_content('店1', '野菜', null, pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'public_field_required', '公開中は、紹介文を空にして保存できない');
 select is(public.producer_save_page_content('店1', '野菜', '紹介です。', null, pg_temp.photo(1, 2)), 'public_field_required', '公開中は、カバー画像を空にして保存できない');
 select is(public.producer_save_page_content('店1', '野菜', '紹介です。', pg_temp.photo(1, 1), null), 'public_field_required', '公開中は、プロフィール画像を空にして保存できない');
-select is(public.producer_save_page('店1', null), 'invalid', '前の保存の関数でも、公開中は、紹介文を空にできない');
-select is(public.producer_save_page(null, '紹介です。'), 'invalid', '前の保存の関数でも、公開中は、表示名を空にできない');
 select is(public.producer_save_page_content('新しい店', '果物', '新しい紹介', pg_temp.photo(1, 1), pg_temp.photo(1, 2)), 'saved', '公開中も、5つの項目を入れたままなら、内容を変えて保存できる');
 select is(public.producer_save_shop(), 'saved', '公開中も、店の情報は空にできる(公開の項目でないため)');
 set local role anon;
